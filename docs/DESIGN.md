@@ -1,6 +1,6 @@
 # Bolo Order design system
 
-One design system across every screen (Swing Studio family). Logic, permissions and flows never change for design.
+One design system across every screen, measured from Swing Studio: forest rail #0a4729, primary #0e5f37, success #15803d, gold #f2c21b, sage #f2f5ef, mint #f3f9f5, borders #dbe2d6, ink #121a15, secondary #4d5c52. Logic, permissions and flows never change for design.
 
 | Token | Use |
 |---|---|
