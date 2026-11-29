@@ -169,7 +169,7 @@
 }
 .app .os-empty { min-height: 200px; display: grid; place-items: center }
 /* The left rail stays in place and runs the full height of the window while the page scrolls */
-.app .desk.with-rail > .rail { position: sticky; top: 16px; align-self: start; height: calc(100dvh - 32px); align-content: start; overflow-y: auto; z-index: 3 }
+@media (min-width: 761px) { .app .desk.with-rail > .rail { position: sticky; top: 16px; align-self: start; height: calc(100dvh - 32px); align-content: start; overflow-y: auto; z-index: 3 } }
 /* signed-in person: avatar, name, role */
 .app .whoami { display: flex; align-items: center; gap: 10px }
 .app .person { display: inline-flex; align-items: center; gap: 10px; padding: 4px 12px 4px 4px; border-radius: var(--pill); background: var(--card); border: 1px solid var(--line) }
