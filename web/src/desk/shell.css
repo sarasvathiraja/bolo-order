@@ -11,10 +11,11 @@
 
 /* ---------- desk: icon rail + content ---------- */
 .app .desk.with-rail { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 18px; align-items: start }
-.app .rail { position: sticky; top: 16px; display: grid; gap: 6px; padding: 10px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow) }
-.app .rail button { display: grid; justify-items: center; gap: 4px; min-height: 60px; padding: 8px 4px; border-radius: 12px; background: transparent; color: var(--mute); font-size: 12px; font-weight: 500; position: relative }
-.app .rail button:hover { background: var(--surface2); color: var(--ink) }
-.app .rail button[aria-pressed=true] { background: var(--primarySoft); color: var(--primary) }
+.app .rail { position: sticky; top: 16px; display: grid; gap: 6px; padding: 12px 8px; background: var(--rail); border: 0; border-radius: 18px; box-shadow: var(--shadow) }
+.app .rail button { display: grid; justify-items: center; gap: 4px; min-height: 60px; padding: 8px 4px; border-radius: 12px; background: transparent; color: rgba(255,255,255,.78); font-size: 12px; font-weight: 500; position: relative }
+.app .rail button:hover { background: rgba(255,255,255,.10); color: #fff }
+.app .rail button[aria-pressed=true] { background: rgba(255,255,255,.16); color: #fff }
+.app .rail button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
 .app .rail .badge { position: absolute; top: 4px; right: 10px; margin: 0 }
 .app .desk-main { display: grid; gap: 16px; min-width: 0 }
 .app .desk-title { display: flex; align-items: baseline; gap: 10px; color: var(--mute); font-size: 13px; margin: 0 2px }
