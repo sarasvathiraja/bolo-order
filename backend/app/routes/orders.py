@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from .. import orders
 from ..config import settings
-from ..deps import DESK, MANAGER, OPERATOR, OWNER, bad_request, store
+from ..deps import DESK, MANAGER, OPERATOR, OWNER, STAFF, bad_request, store
 from ..observability import metrics as ops_metrics
 from ..security import PERMS
 
@@ -18,6 +18,15 @@ class LineIn(BaseModel):
 
 class ApproveIn(BaseModel):
     reason: str | None = Field(default=None, max_length=200)
+
+
+class QtyIn(BaseModel):
+    qty: int = Field(ge=1, le=orders.MAX_QTY)
+
+
+class FlagIn(BaseModel):
+    flag: bool = True
+    note: str = Field(default="", max_length=200)
 
 
 class PolicyIn(BaseModel):
@@ -101,6 +110,51 @@ def reject(oid: str, user: dict = MANAGER):
 def export(oid: str, user: dict = MANAGER):
     csv = _as(user, oid, orders.export_csv)
     return PlainTextResponse(csv, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{oid}.csv"'})
+
+
+@router.post("/orders/{oid}/lines/{i}/qty")
+def line_qty(oid: str, i: int, body: QtyIn, user: dict = DESK):
+    """Change an item's quantity before billing; total, credit and stock are checked again."""
+    _order(oid)
+    _as(user, oid, orders.edit_quantity, i, body.qty)
+    return _order(oid)  # signed with who did it
+
+
+@router.post("/orders/{oid}/lines/{i}/remove")
+def line_remove(oid: str, i: int, user: dict = DESK):
+    _order(oid)
+    _as(user, oid, orders.remove_line, i)
+    return _order(oid)  # signed with who did it
+
+
+@router.post("/orders/{oid}/lines/{i}/flag")
+def line_flag(oid: str, i: int, body: FlagIn, user: dict = DESK):
+    """Flag an item for a second look (a ready order goes back to Needs review), or clear the flag."""
+    _order(oid)
+    _as(user, oid, orders.flag_line, i, body.flag, body.note)
+    return _order(oid)  # signed with who did it
+
+
+@router.post("/orders/{oid}/lines/{i}/change")
+def line_change(oid: str, i: int, body: LineIn, user: dict = DESK):
+    """Change the matched product; on a ready order it goes back to Needs review to be approved again."""
+    _order(oid)
+    _as(user, oid, orders.change_product, i, body.sku)
+    return _order(oid)  # signed with who did it
+
+
+@router.post("/orders/{oid}/whatsapp")
+def order_whatsapp(oid: str, user: dict = STAFF):
+    """The latest update about this order as a WhatsApp click-to-chat link; noted in the order history."""
+    _order(oid)
+    return _as(user, oid, orders.whatsapp_for_order)
+
+
+@router.get("/orders/{oid}/transcript")
+def order_transcript(oid: str):
+    """The chat messages that led to this order. Voice notes are kept only as their text."""
+    _order(oid)
+    return bad_request(orders.transcript, store(), oid)
 
 
 @router.get("/handoffs")

@@ -1,7 +1,10 @@
 import { CheckCircle2, MessageCircle, Search, ShieldAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { rupee } from '../api.js'
+import { permsOf } from '../roles.js'
 import { Panel, Segmented, StatusChip, day } from '../ui.jsx'
+import StateTip from './order/StateTip.jsx'
+import { useMe } from './order/useMe.js'
 import './ops.css'
 
 const openLines = (o) => o.lines.filter((l) => !l.ok && !l.approved && !l.removed).length
@@ -35,18 +38,26 @@ export default function OrderList({ orders, selected, onSelect, fresh, filter: a
   const base = when === 'today' ? orders.filter(isToday) : orders
   const counts = useCounts(base)
   const filter = FILTERS.some((x) => x[0] === asked) ? asked : counts.action ? 'action' : 'all'
-  const setFilter = (k) => onFilter?.(k)
+  // Picking a group keeps the open order if it is in that group; otherwise the first order of the group opens.
+  const setFilter = (k) => {
+    const cur = orders.find((o) => o.id === selected)
+    onFilter?.(k, cur && !FILTERS.find((x) => x[0] === k)[2](cur) ? { id: '' } : {})
+  }
   const [q, setQ] = useState(q0)
+  const perms = permsOf(useMe())
+  const search = (v) => { setQ(v); onFilter?.(filter, { q: v }) }  // kept in the address bar, like the filter
   const match = (o) => {
     if (!q) return true
-    const words = o.lines.map((l) => products[l.sku]?.name || l.phrase).join(' ')
+    const words = o.lines.map((l) => (products[l.sku]?.name || '') + ' ' + (l.phrase || '')).join(' ')
     return (o.id + ' ' + o.retailer_name + ' ' + words).toLowerCase().includes(q.toLowerCase())
   }
   const shown = base.filter(FILTERS.find((x) => x[0] === filter)[2]).filter(match)
   useEffect(() => {
     if (!shown.length || shown.some((o) => o.id === selected)) return
     // An order opened from elsewhere (e.g. Today) stays selected: show all orders instead of jumping away.
-    if (selected && orders.some((o) => o.id === selected)) { if (filter !== 'all') setFilter('all') }
+    // (Only when the group hides it; a search that hides it opens the first match instead.)
+    const cur = orders.find((o) => o.id === selected)
+    if (cur && !q && filter !== 'all' && !FILTERS.find((x) => x[0] === filter)[2](cur)) onFilter?.('all')
     else onSelect(shown[0].id, true)
   }, [shown.map((o) => o.id).join(), selected])
 
@@ -57,16 +68,17 @@ export default function OrderList({ orders, selected, onSelect, fresh, filter: a
         <Segmented className="pills" label="Filter orders" value={filter} onChange={setFilter}
           options={FILTERS.map(([k, l]) => [k, l, <span className="cnt"> {counts[k]}</span>])} />
         <label className="searchbox"><Search className="icon sm" aria-hidden="true" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search order, shop or product" aria-label="Search orders" /></label>
+          <input value={q} onChange={(e) => search(e.target.value)} placeholder="Search order, shop or product" aria-label="Search orders" /></label>
       </div>
       {orders.length === 0 ? <p className="empty">No orders yet.</p>
         : shown.length === 0 ? <p className="empty">{q ? `No orders match "${q}".` : filter === 'action' ? 'Nothing needs action. All caught up.' : when === 'today' ? 'No orders today in this group.' : 'No orders in this group.'}</p>
         : <div className="scroll"><table className="t olist"><thead><tr><th>Order</th><th>Shop</th><th>Items</th><th className="n">Value</th><th>Delivery</th><th>Next</th></tr></thead>
           <tbody>{shown.map((o) => (
-            <tr key={o.id} className={'click' + (selected === o.id ? ' sel' : '') + (fresh.includes(o.id) ? ' fresh' : '')} onClick={() => onSelect(o.id)}>
+            <tr key={o.id} className={'click' + (selected === o.id ? ' sel' : '') + (fresh.includes(o.id) ? ' fresh' : '')} onClick={() => onSelect(o.id)}
+              tabIndex={0} aria-current={selected === o.id ? "true" : undefined} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect(o.id) } }}>
               <td><b>{o.id}</b> {fresh.includes(o.id) && <span className="chip info">new</span>}</td><td><a className="shop-link" href={'#/shop/' + o.retailer_id} onClick={(e) => e.stopPropagation()}>{o.retailer_name}</a></td>
               <td>{o.lines.filter((l) => !l.free && !l.removed).length}</td><td className="n money">{rupee(o.total)}</td>
-              <td><small>{day(o.delivery_date)}</small></td><td><OrderState o={o} /></td></tr>))}
+              <td><small>{day(o.delivery_date)}</small></td><td><StateTip o={o} perms={perms}><OrderState o={o} /></StateTip></td></tr>))}
           </tbody></table></div>}
     </Panel>
   )
