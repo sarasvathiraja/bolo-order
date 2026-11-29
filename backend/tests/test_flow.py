@@ -244,6 +244,7 @@ def test_operator_marks_out_of_stock_and_retailer_accepts_substitute(client):
     text, _ = say(client, "Haan, badal do")
     assert "Lux 100 g bhejenge" in text
     o = client.get(f"/api/orders/{o['id']}").json()
+    assert f"Naya total ₹{o['total']:,.0f}." in text  # the retailer sees the revised total, not the original
     assert o["status"] == "Ready for billing" and o["lines"][0]["sku"] == "LX100" and o["lines"][0]["substituted_from"] == "LB125"
 
 
