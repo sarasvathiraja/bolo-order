@@ -92,3 +92,30 @@ test('today: home renders KPIs, sections, empty text and actions from the server
   act(() => [...el.querySelectorAll('button')].find((b) => b.textContent === 'Open order').click())
   expect(opened).toHaveBeenCalledWith('BO-1002')
 })
+
+test('credit override needs a confirm step and sends the reason', async () => {
+  const { default: Review } = await import('../desk/Review.jsx')
+  const calls = []
+  vi.stubGlobal('fetch', vi.fn((url, opts) => {
+    calls.push([url, opts])
+    if (url === '/api/retailers/dues') return json([{ id: 'r2', outstanding: 36500, open: 10800, limit: 40000 }])
+    return json({ ok: true })
+  }))
+  const o = { id: 'BO-1002', retailer_id: 'r2', retailer_name: 'Gupta General Store', status: 'Needs review', over_credit: true, total: 10800,
+    lines: [{ phrase: 'lifebuoy', qty: 5, unit: 'carton', sku: 'LB125', ok: true }], audit: [], engine: 'rules' }
+  const me = { role: 'manager', perms: { approve: true, override: true, reject: true, match: true, export: true, call: true } }
+  act(() => root.render(<Review o={o} products={{ LB125: { name: 'Lifebuoy 125 g' } }} refresh={async () => {}} me={me} />))
+  await settle()
+  expect(el.querySelector('.hero').textContent).toContain('Over by')
+  const btn = [...el.querySelectorAll('button')].find((b) => b.textContent.includes('Approve credit override'))
+  act(() => btn.click())
+  expect(el.querySelector('[aria-label="Confirm credit override"]')).not.toBeNull()
+  expect(calls.some(([u]) => u.endsWith('/approve'))).toBe(false)  // nothing approved yet
+  const input = el.querySelector('.confirm input')
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+  act(() => { setValue.call(input, 'Pays on time'); input.dispatchEvent(new Event('input', { bubbles: true })) })
+  act(() => [...el.querySelectorAll('button')].find((b) => b.textContent === 'Confirm override').click())
+  await settle()
+  const approve = calls.find(([u]) => u.endsWith('/approve'))
+  expect(JSON.parse(approve[1].body)).toEqual({ reason: 'Pays on time' })
+})

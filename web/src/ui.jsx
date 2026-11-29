@@ -1,3 +1,4 @@
+import { AlertCircle, CheckCircle2, MessageCircle, Receipt, XCircle } from 'lucide-react'
 // Small shared building blocks, reused across the chat and the desk.
 export function Segmented({ options, value, onChange, label, className = 'views' }) {
   return (
@@ -9,8 +10,19 @@ export function Segmented({ options, value, onChange, label, className = 'views'
   )
 }
 
-const TONE = { 'Ready for billing': 'ok', 'Exported to billing': 'info', Rejected: 'bad', 'Cancelled by retailer': 'mute' }
-export const StatusChip = ({ status }) => <span className={'chip ' + (TONE[status] || 'warn')}>{status}</span>
+// Order status: one short name, an icon and a colour that carries meaning (gold = needs someone, mint = done).
+const STATUS = {
+  'Needs review': ['Needs review', 'gold', AlertCircle],
+  'Waiting for retailer': ['Retailer reply', 'info', MessageCircle],
+  'Ready for billing': ['Ready', 'ok', CheckCircle2],
+  'Exported to billing': ['Billed', 'info', Receipt],
+  Rejected: ['Rejected', 'bad', XCircle],
+  'Cancelled by retailer': ['Cancelled', 'mute', XCircle],
+}
+export function StatusChip({ status }) {
+  const [label, tone, Icon] = STATUS[status] || [status, 'warn', AlertCircle]
+  return <span className={'chip ' + tone} title={status}><Icon className="icon sm" aria-hidden="true" />{label}</span>
+}
 
 export const Panel = ({ title, sub, children, className = '', actions }) => (
   <div className={'panel ' + className}>

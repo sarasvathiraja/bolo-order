@@ -1,7 +1,7 @@
 """Distributor order desk: review, approve, substitute, export; insights and settings."""
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import orders
 from ..config import settings
@@ -14,6 +14,10 @@ router = APIRouter(prefix="/api", dependencies=OPERATOR)
 
 class LineIn(BaseModel):
     sku: str | None = None
+
+
+class ApproveIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=200)
 
 
 class PolicyIn(BaseModel):
@@ -71,12 +75,21 @@ def call(oid: str, user: dict = DESK):
 
 
 @router.post("/orders/{oid}/approve")
-def approve(oid: str, user: dict = DESK):
+def approve(oid: str, body: ApproveIn | None = None, user: dict = DESK):
     """Any staff member can approve; an order over the retailer's credit limit needs a manager (credit override)."""
     if _order(oid).get("over_credit") and "override" not in PERMS[user["role"]]:
         raise HTTPException(403, "Over the credit limit: a manager must approve this override. "
                                  f"You are signed in as {user['name']} ({user['role']}).")
-    return _as(user, oid, orders.approve_order)
+    reason = (body.reason or "").strip() if body else ""
+    return _as(user, oid, _approve_with_reason, reason)
+
+
+def _approve_with_reason(s, oid, reason):
+    """Approve, then record the override reason (if any) so it is signed with the approval."""
+    result = orders.approve_order(s, oid)
+    if reason:
+        s.add_audit(oid, f'Override reason: "{reason}"')
+    return result
 
 
 @router.post("/orders/{oid}/reject")
