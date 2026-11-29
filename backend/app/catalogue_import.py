@@ -58,6 +58,26 @@ def _num(v, kind, field):
     return int(x) if kind is int else round(x, 2)
 
 
+def normalize(rec: dict) -> dict:
+    """One product row (strings) to a clean product; raises ValueError with a plain reason."""
+    rec = {k: str(v if v is not None else "").strip() for k, v in rec.items()}
+    sku = re.sub(r"\s+", "", rec.get("sku", "")).upper()
+    if not re.fullmatch(r"[A-Z0-9_\-]{1,30}", sku):
+        raise ValueError("SKU must be letters, numbers, - or _ (up to 30)")
+    name = rec.get("name", "")[:80]
+    if not name:
+        raise ValueError("name is empty")
+    brand = (rec.get("brand") or name.split()[0]).lower()[:40]
+    aliases = [a.strip().lower()[:60] for a in (rec.get("aliases") or "").split("|") if a.strip()][:20]
+    return {
+        "sku": sku, "name": name, "cat": (rec.get("category") or "other").lower()[:30], "brand": brand,
+        "rank": _num(rec.get("pack_rank") or "1", int, "pack_rank") or 1,
+        "per_carton": _num(rec.get("per_carton") or "1", int, "per_carton") or 1,
+        "price": _num(rec.get("price", ""), float, "price"), "stock": _num(rec.get("stock", ""), int, "stock"),
+        "aliases": list(dict.fromkeys([*aliases, brand])), "active": True,
+    }
+
+
 def parse(data: bytes, filename: str):
     """Returns (products, errors). Each error is {"row": n, "reason": "..."}; good rows are still imported."""
     head, body = _rows(data, filename)
@@ -65,24 +85,11 @@ def parse(data: bytes, filename: str):
     for n, r in enumerate(body, start=2):
         rec = {h: (r[i].strip() if i < len(r) else "") for i, h in enumerate(head)}
         try:
-            sku = re.sub(r"\s+", "", rec["sku"]).upper()
-            if not re.fullmatch(r"[A-Z0-9_\-]{1,30}", sku):
-                raise ValueError("SKU must be letters, numbers, - or _ (up to 30)")
-            if sku in seen:
-                raise ValueError(f"SKU {sku} appears twice")
-            name = rec["name"][:80]
-            if not name:
-                raise ValueError("name is empty")
-            brand = (rec.get("brand") or name.split()[0]).lower()[:40]
-            aliases = [a.strip().lower()[:60] for a in (rec.get("aliases") or "").split("|") if a.strip()][:20]
-            products.append({
-                "sku": sku, "name": name, "cat": (rec.get("category") or "other").lower()[:30], "brand": brand,
-                "rank": _num(rec.get("pack_rank") or "1", int, "pack_rank") or 1,
-                "per_carton": _num(rec.get("per_carton") or "1", int, "per_carton") or 1,
-                "price": _num(rec["price"], float, "price"), "stock": _num(rec["stock"], int, "stock"),
-                "aliases": list(dict.fromkeys([*aliases, brand])),
-            })
-            seen.add(sku)
+            p = normalize(rec)
+            if p["sku"] in seen:
+                raise ValueError(f"SKU {p['sku']} appears twice")
+            products.append(p)
+            seen.add(p["sku"])
         except ValueError as e:
             errors.append({"row": n, "reason": str(e)})
     return products, errors

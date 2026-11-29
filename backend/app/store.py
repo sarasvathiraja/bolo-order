@@ -104,7 +104,7 @@ class Store:
 
     def catalogue(self, exclude_order=None) -> Catalogue:
         """Products with stock = on hand minus what open orders have already committed."""
-        products = list(self.db.products.find({"distributor_id": self.did}, {"_id": 0}))
+        products = list(self.db.products.find({"distributor_id": self.did, "active": {"$ne": False}}, {"_id": 0}))
         by_sku = {p["sku"]: p for p in products}
         for o in self.open_orders(exclude_order):
             for ln in o["lines"]:
@@ -112,6 +112,11 @@ class Store:
                 if p and not ln.get("removed") and ln.get("qty"):
                     p["stock"] -= units_of(p, ln["qty"], ln["unit"])
         return Catalogue(products)
+
+    def set_product_active(self, sku, active: bool) -> bool:
+        """Remove a product from ordering (or bring it back). Kept on file so past orders still show its name."""
+        r = self.db.products.update_one({"distributor_id": self.did, "sku": sku}, {"$set": {"active": active}})
+        return bool(r.matched_count)
 
     def products(self):
         return list(self.db.products.find({"distributor_id": self.did}, {"_id": 0}).sort("name"))

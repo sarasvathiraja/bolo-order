@@ -59,3 +59,19 @@ def test_balance_reply_has_upi_link_and_payment_receipt():
     assert rep.get("pay") is None  # nothing owed, no pay button
     assert c.post("/api/settings/upi", json={"upi_id": "not a upi"}).status_code == 422
     assert c.post("/api/settings/upi", json={"upi_id": "agarwal@okaxis"}).status_code == 200
+
+
+def test_owner_can_add_edit_remove_and_restore_a_product():
+    client_ = client()
+    r = client_.put("/api/products/TEST1", json={"name": "Test Soap 100 g", "price": 25, "stock": 10, "aliases": "test sabun"})
+    assert r.status_code == 200 and r.json()["added"] is True
+    r = client_.put("/api/products/TEST1", json={"name": "Test Soap 100 g", "price": 27, "stock": 12})
+    assert r.json()["added"] is False
+    p = next(x for x in client_.get("/api/products").json() if x["sku"] == "TEST1")
+    assert p["price"] == 27 and p["active"] is True
+    assert client_.delete("/api/products/TEST1").status_code == 200
+    assert main.store().catalogue().get("TEST1") is None  # removed products can't be ordered
+    assert client_.post("/api/products/TEST1/restore").status_code == 200
+    assert client_.delete("/api/products/NOPE").status_code == 404
+    bad = client_.put("/api/products/TEST2", json={"name": "", "price": -1, "stock": 1})
+    assert bad.status_code == 422

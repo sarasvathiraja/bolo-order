@@ -7,19 +7,47 @@ const setToken = (t) => { try { t ? store.setItem(KEY, t) : store.removeItem(KEY
 
 const authHeader = () => (getToken() ? { 'X-Operator-Token': getToken() } : {})
 
+// Plain-language errors: the server's own sentence, or the field that needs fixing.
+const FIELD = { name: 'Name', price: 'Price', stock: 'Stock', aliases: 'Words shops say', sku: 'SKU', password: 'Password',
+  username: 'Username', amount: 'Amount', reason: 'Reason', pack_rank: 'Pack size order', per_carton: 'Units per carton' }
+function message(status, data) {
+  if (typeof data?.detail === 'string') return data.detail
+  if (Array.isArray(data?.detail) && data.detail.length) {
+    return data.detail.slice(0, 3).map((e) => {
+      const f = FIELD[e.loc?.[e.loc.length - 1]] || 'A field'
+      const t = e.type || ''
+      if (t.includes('missing') || t.includes('too_short')) return `${f} is required.`
+      if (t.includes('too_long')) return `${f} is too long.`
+      if (t.includes('greater_than') || t.includes('less_than')) return `${f} is out of range.`
+      if (t.includes('parsing') || t.includes('type')) return `${f} must be a number.`
+      return `${f}: ${e.msg}`
+    }).join(' ')
+  }
+  if (status === 403) return 'Your role cannot do this. Ask the owner or a manager.'
+  if (status === 404) return 'Not found. It may have been removed.'
+  if (status === 413) return 'The file is too large.'
+  if (status >= 500) return 'The server had a problem. Please try again in a moment.'
+  return 'Something went wrong. Please try again.'
+}
+
 async function request(path, { json, form, method = json || form ? "POST" : "GET" } = {}) {
-  const r = await fetch(path, {
-    method,
-    headers: { ...authHeader(), ...(json ? { 'Content-Type': 'application/json' } : {}) },
-    body: json ? JSON.stringify(json) : form,
-  })
+  let r
+  try {
+    r = await fetch(path, {
+      method,
+      headers: { ...authHeader(), ...(json ? { 'Content-Type': 'application/json' } : {}) },
+      body: json ? JSON.stringify(json) : form,
+    })
+  } catch {
+    throw new Error("Can't reach the server. Check your connection and try again.")
+  }
   if (r.status === 401 && path !== '/api/login') {
     setToken('')
     window.dispatchEvent(new Event('bolo:login'))  // App shows the login screen
   }
   if (r.status === 429) throw new Error('Too many requests. Please wait a moment.')
   const data = r.headers.get('content-type')?.includes('json') ? await r.json() : await r.text()
-  if (!r.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'Something went wrong. Please try again.')
+  if (!r.ok) throw new Error(message(r.status, data))
   return data
 }
 
@@ -66,6 +94,9 @@ export const api = {
   demoReset: () => post('/api/demo/reset'),
   // catalogue
   products: () => request('/api/products'),
+  saveProduct: (sku, p) => request(`/api/products/${encodeURIComponent(sku)}`, { json: p, method: 'PUT' }),
+  removeProduct: (sku) => request(`/api/products/${encodeURIComponent(sku)}`, { method: 'DELETE' }),
+  restoreProduct: (sku) => post(`/api/products/${encodeURIComponent(sku)}/restore`),
   importProducts: (file) => upload('/api/products/import', { file }),
   // retailers: dues, UPI, WhatsApp
   dues: () => request('/api/retailers/dues'),

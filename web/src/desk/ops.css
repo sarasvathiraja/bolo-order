@@ -80,3 +80,14 @@ button.wa { background: #25d366; color: #05301a }
 .timeline li { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; padding-left: 12px; font-size: 13.5px; position: relative }
 .timeline li::before { content: ''; position: absolute; left: -6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary) }
 .timeline time { color: var(--mute); font-variant-numeric: tabular-nums } .timeline .by { font-size: 12.5px; color: var(--ink) }
+/* products: add / edit / remove */
+.pform { display: grid; grid-template-columns: 140px 1fr 120px 120px; gap: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 12px 0 }
+.pform label { display: grid; gap: 4px; font-size: 13px; font-weight: 500 } .pform .full { grid-column: 1 / -1 } .pform small { color: var(--mute); font-weight: 400 }
+.pform input:disabled { background: var(--surface2); color: var(--mute) }
+@media (max-width: 760px) { .pform { grid-template-columns: 1fr 1fr } .pform .wide { grid-column: 1 / -1 } }
+.good { color: var(--ok); font-size: 13.5px; margin: 8px 0 0 }
+.row-acts { white-space: nowrap; text-align: right }
+.icon-btn { min-height: 32px; width: 32px; padding: 0; background: transparent; color: var(--mute) } .icon-btn:hover { background: var(--surface2); color: var(--ink) }
+.icon-btn.danger:hover { background: var(--badBg); color: var(--bad) }
+button.link { background: none; padding: 0; min-height: 0; color: var(--primary); text-decoration: underline; font-size: inherit }
+.pform input { width: 100%; min-width: 0; box-sizing: border-box } .pform label { min-width: 0 }

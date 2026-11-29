@@ -4,7 +4,7 @@ import { useState } from 'react'
 export default function ProductPicker({ line, products, value, onChange }) {
   const [q, setQ] = useState('')
   const suggested = [...new Set([...(line.candidates || []), ...(line.suggest || [])])].filter((s) => products[s])
-  const rest = Object.values(products).filter((p) => !suggested.includes(p.sku) && (!q || (p.name + ' ' + p.sku).toLowerCase().includes(q.toLowerCase())))
+  const rest = Object.values(products).filter((p) => p.active !== false && !suggested.includes(p.sku) && (!q || (p.name + ' ' + p.sku).toLowerCase().includes(q.toLowerCase())))
   return (
     <div className="picker">
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product" aria-label="Search product" />
