@@ -39,12 +39,23 @@ def _rupee(x):
 # ---------- read-only tools (the only things the co-pilot can do) ----------
 def _rhythm(store, r):
     """Days since the last order and the shop's usual gap between orders."""
+    h = history(store, r)
+    return h["since"], h["every"]
+
+
+def history(store, r):
+    """The shop's order rhythm, from orders placed in the app when there are any, else from the distributor's records
+    (seed `last_order_days` / `every_days`). The usual gap needs at least three app orders; until then it's the record."""
     past = [o for o in store.retailer_orders(r["id"], limit=10) if not o["status"].startswith(("Cancelled", "Rejected"))]
     base = _SEED.get(r["id"], {})
-    since = (now() - _at(past[0])).days if past else r.get("last_order_days", base.get("last_order_days", 7))
     gaps = [(_at(a) - _at(b)).days for a, b in pairwise(past)]
-    every = round(sum(gaps) / len(gaps)) if gaps and sum(gaps) else r.get("every_days", base.get("every_days", 7))
-    return since, max(1, every)
+    from_app = len(gaps) >= 2 and sum(gaps) >= len(gaps)
+    every = round(sum(gaps) / len(gaps)) if from_app else r.get("every_days", base.get("every_days", 7))
+    last = past[0] if past else None
+    since = (now() - _at(last)).days if last else r.get("last_order_days", base.get("last_order_days", 7))
+    return {"since": since, "every": max(1, every), "every_basis": "app" if from_app else "records",
+            "last_order_id": last["id"] if last else None, "last_order_at": _at(last).isoformat() if last else None,
+            "last_order_source": "app" if last else "before_app"}
 
 
 def shops_not_ordered(store, days: int = 7):
@@ -53,7 +64,7 @@ def shops_not_ordered(store, days: int = 7):
     for r in store.retailers():
         since, _ = _rhythm(store, r)
         if since >= days:
-            out.append({"shop": r["name"], "days_since_last_order": since})
+            out.append({"id": r["id"], "shop": r["name"], "days_since_last_order": since})
     return sorted(out, key=lambda x: -x["days_since_last_order"])
 
 
@@ -62,7 +73,7 @@ def top_dues(store, n: int = 5):
     rows = [store.retailer(r["id"]) for r in store.retailers()]
     rows = [r for r in rows if r["outstanding"] > 0]
     rows.sort(key=lambda r: -r["outstanding"])
-    return [{"shop": r["name"], "dues": r["outstanding"], "open_orders": r.get("open", 0),
+    return [{"id": r["id"], "shop": r["name"], "dues": r["outstanding"], "open_orders": r.get("open", 0),
              "credit_used_pct": round(100 * (r["outstanding"] + r.get("open", 0)) / r["limit"]) if r["limit"] else None}
             for r in rows[:n]]
 
@@ -88,33 +99,199 @@ def orders_summary(store, days: int = 7):
     return {"days": days, "orders": len(recent), "value": round(sum(o["total"] for o in recent)), "by_status": by_status}
 
 
-def reorder_due(store):
+def recent_orders(store, n: int = 5):
+    """The latest orders: ID, shop, value and status."""
+    names = {r["id"]: r["name"] for r in store.retailers()}
+    return [{"order_id": o["id"], "retailer_id": o["retailer_id"], "shop": names.get(o["retailer_id"], o["retailer_id"]),
+             "value": round(o["total"]), "status": o["status"]} for o in store.orders()[:n]]
+
+
+HIGH_OUTSTANDING = 20000   # "High outstanding": this much or more due
+NEAR_LIMIT_PCT = 80        # "Approaching credit limit": this much of the credit limit used (dues + open orders)
+RECENT_HOURS = 24          # a reminder sent this recently shows "Sent today" and asks before sending again
+CATEGORIES = {
+    "overdue": "Overdue payment",
+    "near_limit": "Approaching credit limit",
+    "high": "High outstanding",
+    "due": "Payment reminder due",
+}
+RULES = {
+    "collections": ("Overdue payment: part of the dues is past the due date. Approaching credit limit: 80% or more of the "
+                    "credit limit used (dues plus open orders). High outstanding: ₹20,000 or more due. Otherwise: payment "
+                    "reminder due. Order: overdue first, then credit used, then amount due."),
+    "reorder": ("Shops later than their usual gap between orders, most days late first. The gap comes from orders placed in "
+                "Bolo Order once a shop has three, otherwise from your records."),
+    "next_actions": ("Ranked by money at stake: the overdue amount, or all dues for a shop at 80% or more of its credit "
+                     "limit, or the value of a late shop's usual order. Collecting comes before a reorder push for the "
+                     "same shop. Reminders sent in the last 24 hours drop off this list."),
+}
+_MODEL_KEYS = ("id", "shop", "days_since", "usual_every_days", "overdue_days", "items", "dues", "overdue",
+               "credit_used_pct", "category", "collect_first", "usual_order_value")
+
+
+def _iso(t):
+    return (t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)).isoformat()
+
+
+def last_reminders(store):
+    """{retailer_id: {kind: ISO time of the latest reminder logged}}."""
+    out = {}
+    for x in store.db.reminders.find({"distributor_id": store.did}, {"_id": 0}).sort("at", -1):
+        out.setdefault(x["retailer_id"], {}).setdefault(x["kind"], _iso(x["at"]))
+    return out
+
+
+def _recent(iso):
+    return bool(iso) and (now() - dt.datetime.fromisoformat(iso)).total_seconds() < RECENT_HOURS * 3600
+
+
+def shop_context(store):
+    """One money and rhythm picture per shop, shared by both agents so their advice agrees."""
+    cat, sent, out = store.catalogue(), last_reminders(store), {}
+    for x in store.retailers():
+        r = store.retailer(x["id"])
+        pct = round(100 * (r["outstanding"] + r.get("open", 0)) / r["limit"]) if r.get("limit") else None
+        overdue = min(r.get("overdue", 0) or 0, r["outstanding"])  # never more than what is still owed
+        usual = sum(units_of(p, q, u) * p["price"] for s, q, u in r["last"] if (p := cat.get(s)))
+        out[r["id"]] = {"r": r, "pct": pct, "overdue": overdue, "outstanding": r["outstanding"], "open": r.get("open", 0),
+                        "usual_order_value": round(usual), "history": history(store, r), "sent": sent.get(r["id"], {})}
+    return out
+
+
+def _collect_first(c):
+    if c["overdue"] > 0:
+        return f"{_inr(c['overdue'])} overdue — collect first"
+    if (c["pct"] or 0) >= NEAR_LIMIT_PCT:
+        return f"Credit {c['pct']}% used — collect first"
+    return None
+
+
+def reorder_due(store, ctx=None):
     """Shops past their usual reorder day, most overdue first, each with a drafted reminder in their language."""
+    ctx = ctx or shop_context(store)
     cat = store.catalogue()
     out = []
-    for r in store.retailers():
-        since, every = _rhythm(store, r)
+    for rid, c in ctx.items():
+        r, h = c["r"], c["history"]
+        since, every = h["since"], h["every"]
         if since < every:
             continue
+        late = since - every
         items = ", ".join(f"{q} {u} {cat.get(s)['name']}" for s, q, u in r["last"][:3] if cat.get(s))
         text = f"Namaste {r['name']}! Aapka pichla order {since} din pehle aaya tha. Aapke usual items: {items}. " \
                f"Wahi phir bhej dein? Bas 'haan' boliye."
-        out.append({"id": r["id"], "shop": r["name"], "days_since": since, "usual_every_days": every,
-                    "overdue_days": since - every, "items": items, **_draft(store, r, text)})
+        when = "in Bolo Order" if h["last_order_source"] == "app" else "before using Bolo Order"
+        reason = (f"Usually orders every {every} days. Last order was {since} days ago ({when}), "
+                  + (f"{late} day{'s' if late != 1 else ''} later than usual." if late else "so it's due today."))
+        first = _collect_first(c)
+        action = (f"Collect {_inr(c['overdue'] or c['outstanding'])} first, then take the order" if first
+                  else "Send the reminder; take the order when they reply")
+        out.append({"id": rid, "shop": r["name"], "days_since": since, "usual_every_days": every, "overdue_days": late,
+                    "every_basis": h["every_basis"], "last_order_id": h["last_order_id"], "last_order_at": h["last_order_at"],
+                    "last_order_source": h["last_order_source"], "items": items, "usual_order_value": c["usual_order_value"],
+                    "reason": reason, "outstanding": c["outstanding"], "overdue": c["overdue"], "credit_used_pct": c["pct"],
+                    "collect_first": bool(first), "context": first, "suggested_action": action,
+                    "last_reminder_at": c["sent"].get("reorder"), **_draft(store, r, text)})
     return sorted(out, key=lambda x: -x["overdue_days"])
 
 
-def collections_due(store):
-    """Shops with dues, highest first, each with a drafted polite reminder and the UPI ID."""
+def category(c):
+    """One data-backed label per shop with dues. High credit use is never called overdue."""
+    if c["overdue"] > 0:
+        return "overdue"
+    if (c["pct"] or 0) >= NEAR_LIMIT_PCT:
+        return "near_limit"
+    if c["outstanding"] >= HIGH_OUTSTANDING:
+        return "high"
+    return "due"
+
+
+_ACTIONS = {
+    "overdue": lambda c: f"Ask for the {_inr(c['overdue'])} overdue first",
+    "near_limit": lambda c: "Ask for a part payment before the next order",
+    "high": lambda c: "Send a friendly reminder with your UPI",
+    "due": lambda c: "Send a gentle reminder with your UPI",
+}
+
+
+def priority(row):
+    """Overdue first, then credit used, then amount due."""
+    return (-(row["overdue"] > 0), -(row["credit_used_pct"] or 0), -row["dues"])
+
+
+def collections_due(store, ctx=None):
+    """Shops with dues, highest first, each with a category, a suggested action and a drafted reminder with the UPI ID.
+    (Sorted by amount here, as the Today screen expects; the Agents screen sorts by `priority`.)"""
+    ctx = ctx or shop_context(store)
+    late = {x["id"]: x for x in reorder_due(store, ctx)}
     out = []
-    for row in top_dues(store, n=50):
-        r = next(x for x in store.retailers() if x["name"] == row["shop"])
+    for rid, c in ctx.items():
+        r = c["r"]
+        if c["outstanding"] <= 0:
+            continue
         pay = orders.upi_pay(store, r)
         upi = pay["upi_id"] if pay else "UPI"
         text = f"Namaste {r['name']}! Aapka {_rupee(r['outstanding'])} bakaya hai. Suvidha ho to UPI se bhej dein: {upi}. Dhanyavaad!"
-        out.append({"id": r["id"], "shop": r["name"], "dues": r["outstanding"], "credit_used_pct": row["credit_used_pct"],
-                    "near_limit": (row["credit_used_pct"] or 0) >= 80, **_draft(store, r, text)})
-    return out
+        key = category(c)
+        reo = late.get(rid)
+        out.append({"id": rid, "shop": r["name"], "dues": c["outstanding"], "overdue": c["overdue"], "limit": r.get("limit", 0),
+                    "open": c["open"], "credit_used_pct": c["pct"], "near_limit": (c["pct"] or 0) >= NEAR_LIMIT_PCT,
+                    "category_key": key, "category": CATEGORIES[key], "suggested_action": _ACTIONS[key](c),
+                    "reorder_late_days": reo["overdue_days"] if reo else None,
+                    "last_reminder_at": c["sent"].get("collections"), **_draft(store, r, text)})
+    return sorted(out, key=lambda x: -x["dues"])
+
+
+def _days(n):
+    return f"{n} day{'s' if n != 1 else ''}"
+
+
+def _late(days):
+    return f"{_days(days)} late" if days else "due"
+
+
+def next_actions(store, ctx=None, board=None, n=5):
+    """The few things most worth doing now, across both agents, ranked by money at stake (see RULES)."""
+    ctx = ctx or shop_context(store)
+    reo, col = board or (reorder_due(store, ctx), collections_due(store, ctx))
+    reo, col = {x["id"]: x for x in reo}, {x["id"]: x for x in col}
+    out = []
+    for rid, c in ctx.items():
+        name = c["r"]["name"]
+        if rid in col and (c["overdue"] > 0 or (c["pct"] or 0) >= NEAR_LIMIT_PCT):
+            d = col[rid]
+            if _recent(d["last_reminder_at"]):
+                continue
+            also = (f" Also {_late(reo[rid]['overdue_days'])} to reorder; collect first." if rid in reo else "")
+            if c["overdue"] > 0:
+                title, impact = f"Collect {_inr(c['overdue'])} overdue from {name}", c["overdue"]
+                why = f"{_inr(c['outstanding'])} due in all, {c['pct']}% of the credit limit used.{also}"
+            else:
+                title, impact = f"Collect dues from {name} before the credit limit", c["outstanding"]
+                why = (f"{c['pct']}% of the {_inr(c['r']['limit'])} limit used; orders over the limit wait for a manager. "
+                       f"{_inr(c['outstanding'])} due.{also}")
+            out.append({"kind": "collections", "retailer_id": rid, "shop": name, "title": title, "why": why, "impact": impact,
+                        "button": "Send payment reminder", "text": d["text"], "link": d["link"], "lang": d["lang"]})
+        elif rid in reo:
+            x = reo[rid]
+            if _recent(x["last_reminder_at"]):
+                continue
+            late = f"{_days(x['overdue_days'])} later than usual" if x["overdue_days"] else "due today"
+            out.append({"kind": "reorder", "retailer_id": rid, "shop": name,
+                        "title": f"Remind {name} to reorder (usual order about {_inr(x['usual_order_value'])})",
+                        "why": f"Usually orders every {x['usual_every_days']} days; last order {x['days_since']} days ago, {late}.",
+                        "impact": x["usual_order_value"], "button": "Send reorder reminder",
+                        "text": x["text"], "link": x["link"], "lang": x["lang"]})
+    return sorted(out, key=lambda a: -a["impact"])[:n]
+
+
+def board(store):
+    """Everything the Agents screen shows, from one shared picture of each shop (one request per refresh)."""
+    ctx = shop_context(store)
+    reo, col = reorder_due(store, ctx), collections_due(store, ctx)
+    col_sorted = sorted(col, key=priority)
+    return {"reorder": reo, "collections": col_sorted, "next_actions": next_actions(store, ctx, (reo, col)),
+            "rules": RULES, "high_outstanding": HIGH_OUTSTANDING, "near_limit_pct": NEAR_LIMIT_PCT}
 
 
 def _draft(store, r, text):
@@ -128,6 +305,7 @@ TOOLS = {
     "top_dues": (top_dues, "Shops that owe the most money, with credit used", {"n": "integer"}),
     "low_stock": (low_stock, "Products closest to running out, in cartons", {"n": "integer"}),
     "orders_summary": (orders_summary, "Orders in the last N days: count, value, status", {"days": "integer"}),
+    "recent_orders": (recent_orders, "The latest orders with order ID, shop, value and status", {"n": "integer"}),
     "reorder_due": (reorder_due, "Shops past their usual reorder day", {}),
     "collections_due": (collections_due, "Shops with dues and a drafted reminder", {}),
 }
@@ -139,7 +317,7 @@ def _run_tool(store, name, args):
     clean = {k: max(1, min(60, int(v))) for k, v in (args or {}).items() if k in allowed and str(v).lstrip("-").isdigit()}
     result = fn(store, **clean)
     if name in ("reorder_due", "collections_due"):  # the model needs the facts, not the long drafts
-        result = [{k: v for k, v in x.items() if k not in ("text", "link")} for x in result]
+        result = [{k: v for k, v in x.items() if k in _MODEL_KEYS} for x in result]
     return clean, result
 
 
@@ -167,7 +345,38 @@ def table(name, res):
         return [{"Shop": x["shop"], "Days since": x["days_since"], "Usually every": x["usual_every_days"]} for x in res]
     if name == "orders_summary":
         return [{"Status": k, "Orders": v} for k, v in res["by_status"].items()]
+    if name == "recent_orders":
+        return [{"Order": x["order_id"], "Shop": x["shop"], "Value": _inr(x["value"]), "Status": x["status"]} for x in res]
     return []
+
+
+def links(name, res):
+    """Per table row, what each cell points to, so the screen can link it: a shop, an order, or payment history."""
+    if not isinstance(res, list):
+        return []
+    out = []
+    for x in res:
+        rid = x.get("id") or x.get("retailer_id")
+        row = {"Shop": {"shop": rid}} if rid else {}
+        if x.get("order_id"):
+            row["Order"] = {"order": x["order_id"]}
+        if rid and name in ("top_dues", "collections_due"):
+            row["payments"] = rid
+        out.append(row)
+    return out
+
+
+def entities(results):
+    """Shops and orders the tools returned, so names and order IDs in the answer text can be linked."""
+    shops, order_ids = {}, []
+    for _, res in results:
+        for x in res if isinstance(res, list) else []:
+            rid = x.get("id") or x.get("retailer_id")
+            if rid and x.get("shop"):
+                shops[x["shop"]] = rid
+            if x.get("order_id"):
+                order_ids.append(x["order_id"])
+    return {"shops": [{"name": k, "id": v} for k, v in shops.items()], "orders": sorted(set(order_ids))}
 
 
 def summary(name, res, fallback):
@@ -187,6 +396,8 @@ def summary(name, res, fallback):
         return f"{len(res)} shop{'s have' if len(res) != 1 else ' has'} not ordered recently."
     if name == "orders_summary":
         return f"{res['orders']} orders worth {_inr(res['value'])} in the last {res['days']} days."
+    if name == "recent_orders" and res:
+        return f"Latest order: {res[0]['order_id']} from {res[0]['shop']}, {_inr(res[0]['value'])}."
     return (fallback or "").split("\n")[0]
 
 
@@ -225,7 +436,7 @@ def copilot(store, question: str) -> dict:
 def _copilot_llm(store, question):
     start = time.perf_counter()
     msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
-    steps, last = [], (None, None)
+    steps, last, seen = [], (None, None), []
     for _ in range(MAX_STEPS):
         r = httpx.post(f"{ai.GROQ}/chat/completions", timeout=settings.ai_timeout_s,
                        headers={"Authorization": f"Bearer {settings.groq_api_key}"},
@@ -239,7 +450,8 @@ def _copilot_llm(store, question):
             ops_metrics.incr("copilot_ok")
             answer = (msg.get("content") or "").strip()
             rows = table(*last) if last[0] else []
-            return {"answer": answer, "summary": answer.split("\n")[0], "rows": rows, "steps": steps, "engine": "AI agent",
+            return {"answer": answer, "summary": answer.split("\n")[0], "rows": rows, "links": links(*last) if last[0] else [],
+                    "entities": entities(seen), "steps": steps, "engine": "AI agent",
                     "latency_ms": round((time.perf_counter() - start) * 1000)}
         msgs.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls})
         for c in calls[:3]:
@@ -249,6 +461,7 @@ def _copilot_llm(store, question):
             else:
                 args, result = _run_tool(store, name, json.loads(c["function"].get("arguments") or "{}"))
                 last = (name, result)
+                seen.append(last)
             steps.append({"tool": name, "args": args, "rows": len(result) if isinstance(result, list) else 1})
             msgs.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(result, default=str)[:6000]})
         if len(steps) >= 3:  # enough looking: ask for the answer now
@@ -261,6 +474,7 @@ _ROUTES = [
     (r"running out|stock|khatam|low|shortage", "low_stock"),
     (r"reorder|due to order|remind", "reorder_due"),
     (r"not ordered|haven.?t ordered|hasn.?t ordered|inactive|no order|order nahi", "shops_not_ordered"),
+    (r"latest orders?|recent orders?|last orders?|new orders?|order ids?", "recent_orders"),
     (r"orders?|sales|today|week|business", "orders_summary"),
 ]
 
@@ -270,8 +484,8 @@ def _copilot_rules(store, question):
     name = next((t for rx, t in _ROUTES if re.search(rx, q)), None)
     if not name:
         hint = ("I can answer: who owes the most, what's running out, which shops haven't ordered this week, "
-                "who is due to reorder, and how many orders came in.")
-        return {"answer": hint, "summary": hint, "rows": [], "steps": [], "engine": "rules"}
+                "who is due to reorder, how many orders came in, and the latest orders.")
+        return {"answer": hint, "summary": hint, "rows": [], "links": [], "entities": entities([]), "steps": [], "engine": "rules"}
     days = re.search(r"(\d+)\s*(?:days?|din)", q)
     args = {"days": int(days.group(1))} if days and name in ("shops_not_ordered", "orders_summary") else {}
     args, res = _run_tool(store, name, args)
@@ -285,7 +499,10 @@ def _copilot_rules(store, question):
         or [f"Every shop has ordered in the last {args.get('days', 7)} days."],
         "orders_summary": lambda: [f"{res['orders']} orders worth {_rupee(res['value'])} in the last {res['days']} days"]
         + [f"{k}: {v}" for k, v in res["by_status"].items()],
+        "recent_orders": lambda: [f"{x['order_id']}: {x['shop']}, {_rupee(x['value'])} ({x['status']})" for x in res]
+        or ["No orders yet."],
     }[name]()
     answer = "\n".join(lines)
-    return {"answer": answer, "summary": summary(name, res, answer), "rows": table(name, res),
-            "steps": [{"tool": name, "args": args, "rows": len(res) if isinstance(res, list) else 1}], "engine": "rules"}
+    return {"answer": answer, "summary": summary(name, res, answer), "rows": table(name, res), "links": links(name, res),
+            "entities": entities([(name, res)]), "engine": "rules",
+            "steps": [{"tool": name, "args": args, "rows": len(res) if isinstance(res, list) else 1}]}
