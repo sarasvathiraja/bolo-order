@@ -104,7 +104,7 @@ def _owner(store, user):
                      _kpi("Shops near credit limit", str(len(near)), "80% or more used", "bad" if near else "ok", "money/risk")],
             "sections": [
                 _section("decisions", "Waiting for a decision", "Orders that can't go to billing until someone decides.",
-                         "Nothing waiting. Every order went straight through.", [_decision_item(store, o, True) for o in review]),
+                         "Nothing waiting right now.", [_decision_item(store, o, True) for o in review]),
                 _section("watch", "Shops to watch", "Close to their credit limit: worth a call before the next big order.",
                          "No shop is near its credit limit.", [_dues_item(d, True) for d in near])],
             "more": money.dashboard(store, today)}

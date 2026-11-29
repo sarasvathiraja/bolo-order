@@ -363,3 +363,13 @@ def test_spoken_pack_size_picks_the_pack(client):
     client.post("/api/chat/r1/reset")
     text, mode = say(client, "Aashirvaad atta 5 kg 10 packet")
     assert mode == "confirm" and "10 packet Aashirvaad Atta 5 kg" in text  # 5 kg is the pack, 10 the quantity
+
+
+def test_desk_keeps_the_shops_own_words_and_language(client):
+    say(client, "kadalai ennai 5 litre 2 dabba", rid="r6")
+    say(client, "ஆமாம்", rid="r6")
+    o = client.get("/api/orders").json()[0]
+    assert o["lines"][0]["said"] and "tel" not in o["lines"][0]["said"]   # what the Tamil shop actually said
+    assert 'Retailer confirmed ("ஆமாம்")' in o["audit"][0]["event"]
+    receipt = [m for m in client.get("/api/chat/r6").json()["messages"] if m.get("receipt")]
+    assert receipt and "kal" not in receipt[-1]["receipt"].get("delivery", "")

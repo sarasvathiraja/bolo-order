@@ -116,7 +116,7 @@ function readyChecks(o, perms) {
   const said = (rx) => o.audit.some((a) => rx.test(a.event))
   const done = [live.length === 1 ? 'The item is matched to a product' : `All ${live.length} items matched to products`]
   done.push(o.over_credit ? 'Over the credit limit: approved as a credit override' : "Within the shop's credit limit")
-  if (said(/^Retailer confirmed/)) done.push('The retailer said "haan"')
+  if (said(/^Retailer confirmed/)) done.push('The retailer confirmed the order')
   done.push(said(/^Rechecked stock/) ? 'Stock, prices and credit rechecked at approval' : 'Stock was available when the order came in')
   const todo = []
   live.filter((l) => basis(l)[0] === 'AI reading' && (confidence(l) && parseInt(confidence(l).value) < 80) && !l.approved)

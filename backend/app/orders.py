@@ -28,10 +28,19 @@ def delivery_date(at):
     return d
 
 
-def delivery_label(d, today=None):
+YES_WORD = {"ta": "ஆமாம்", "hi": "हाँ", "hinglish": "haan"}
+DAYS_TA = ["திங்கள்", "செவ்வாய்", "புதன்", "வியாழன்", "வெள்ளி", "சனி", "ஞாயிறு"]
+DAYS_HI_DEV = ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"]
+_NEAR = {"ta": ("நாளை", "நாளை மறுநாள்"), "hi": ("कल", "परसों")}
+
+
+def delivery_label(d, today=None, lang="hinglish"):
+    """The delivery day in the shop's own language: "kal (01 Dec)", "நாளை (01 Dec)", "कल (01 Dec)"."""
     today = today or dt.datetime.now(IST).date()
     gap = (d - today).days
-    day = "kal" if gap == 1 else ("parson" if gap == 2 else DAYS_HI[d.weekday()])
+    near = _NEAR.get(lang, ("kal", "parson"))
+    days = DAYS_TA if lang == "ta" else DAYS_HI_DEV if lang == "hi" else DAYS_HI
+    day = near[0] if gap == 1 else (near[1] if gap == 2 else days[d.weekday()])
     return f"{day} ({d.strftime('%d %b')})"
 
 
@@ -71,7 +80,7 @@ def submit(store, t, conv, retailer, cat):
         for ln in conv["draft"]:
             ok = line_ok(ln, bar)
             keep_sku = ok or (ln.get("sku") and not ln.get("unknown") and not ln.get("ask"))
-            lines.append({"phrase": ln.get("phrase"), "sku": ln["sku"] if keep_sku else None,
+            lines.append({"phrase": ln.get("phrase"), "said": ln.get("said") or ln.get("phrase"), "sku": ln["sku"] if keep_sku else None,
                           "qty": ln.get("qty"), "unit": ln.get("unit"), "cp": ln.get("cp", ln.get("conf", .2)),
                           "ck": ln.get("ck", ln.get("conf", .2)), "src": ln.get("src", "not matched"), "ok": ok,
                           "cat_chk": ln.get("cat_chk"), "eng": ln.get("eng", "rules"), "ai": ln.get("ai"),
@@ -101,7 +110,8 @@ def submit(store, t, conv, retailer, cat):
                  "retailer_id": retailer["id"], "retailer_name": retailer["name"], "created_at": created,
                  "lines": lines, "total": total, "over_credit": over, "status": status, "reason": reason,
                  "idempotency_key": conv["key"], "engine": conv.get("engine"), "raw_model_output": conv.get("raw"),
-                 "audit": [{"at": now(), "event": f'Retailer confirmed ("haan"). Idempotency key {conv["key"]}. Status: {status}'
+                 "audit": [{"at": now(), "event": f'Retailer confirmed ("{YES_WORD.get(store.language(retailer["id"]), "haan")}"). '
+                                                    f'Idempotency key {conv["key"]}. Status: {status}'
                             + (f" ({reason})" if status == REVIEW else "")}]}
         if not store.insert_order(order):  # same confirmed draft arrived twice at once
             dup = store.order_by_key(conv["key"])
@@ -113,7 +123,8 @@ def submit(store, t, conv, retailer, cat):
     when = delivery_label(dt.date.fromisoformat(order["delivery_date"]))
     if status == READY:
         t.say(f"✅ Order {oid} confirm. {items} item · ₹{total:,.0f}. Delivery {when}. Dhanyavaad!",
-              receipt={"id": oid, "items": items, "total": total, "delivery": when, "status": status})
+              receipt={"id": oid, "items": items, "total": total, "status": status,
+                       "delivery": delivery_label(dt.date.fromisoformat(order["delivery_date"]), lang=store.language(retailer["id"]))})
     else:
         t.say(f"⏳ Order {oid} (₹{total:,.0f}) distributor ki approval ke liye bheja hai. Abhi accept nahi hua hai; "
               f"approve hote hi bata denge.", receipt={"id": oid, "items": items, "total": total, "status": status})

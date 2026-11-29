@@ -29,7 +29,7 @@ export function AiRead({ o, products, onProduct }) {
         const c = confidence(l)
         return (
           <li key={i}>
-            <div className="ai-row"><span className="said">"{l.phrase}"</span> <span aria-hidden="true">→</span>{' '}
+            <div className="ai-row"><span className="said">"{l.said || l.phrase}"</span> <span aria-hidden="true">→</span>{' '}
               {l.sku ? <button type="button" className="link" onClick={() => onProduct(i)}>{products[l.sku]?.name || l.sku}</button> : <b>no match yet</b>}
               <span className={'chip ' + tone}>{b}</span>{l.removed && <span className="chip mute">Removed</span>}</div>
             <small className="ai-why">{c && <><b>{c.value}</b> · {c.text} </>}{l.cat_chk && <>Rule: {l.cat_chk}. </>}{l.src && <>Source: {l.src}.</>}</small>

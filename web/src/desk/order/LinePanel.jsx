@@ -60,7 +60,7 @@ export default function LinePanel({ mode, o, l, i, products, run, onClose, act }
       {mode === 'details' && <ProductCard sku={l.sku} products={products} retailerId={o.retailer_id} retailerName={o.retailer_name} />}
 
       {mode === 'how' && <ul className="why">{matchReason(l).map((w) => <li key={w}>{w}</li>)}
-        <li className="mute-note">The retailer said: "{l.phrase}"</li></ul>}
+        <li className="mute-note">The retailer said: "{l.said || l.phrase}"</li></ul>}
 
       {mode === 'change' && <>
         <ProductPicker line={l} products={products} value={pick} onChange={setPick} />
