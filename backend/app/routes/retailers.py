@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from .. import money, orders
 from ..deps import MANAGER, OPERATOR, OWNER, STAFF, bad_request, store
+from ..store import Overpayment
 
 UPI_RE = r"^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$"
 
@@ -44,13 +45,15 @@ def payment(rid: str, body: PaymentIn, user: dict = MANAGER):
                             body.idempotency_key)
     except LookupError as e:
         raise HTTPException(404, str(e)) from e
+    except Overpayment as e:
+        raise HTTPException(422, str(e)) from e
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
 
 
 class ReminderIn(BaseModel):
     kind: Literal["collections", "reorder", "order_update"]
-    text: str | None = Field(default=None, max_length=1000)
+    text: str | None = Field(default=None, max_length=1000)  # accepted for older clients, never posted: see reminder_sent
 
 
 @router.get("/shops")
@@ -67,13 +70,25 @@ def shop(rid: str):
 
 @router.post("/shops/{rid}/reminders")
 def reminder_sent(rid: str, body: ReminderIn, user: dict = STAFF):
-    """Logged when someone opens a drafted WhatsApp reminder, so the shop's history shows it."""
-    bad_request(money.log_reminder, store(), rid, body.kind, f'{user["name"]} ({user["role"]})', status=404)
+    """Logged when someone opens a drafted WhatsApp reminder, so the shop's history shows it.
+    Only the reminder the server drafted is shown in the shop's chat; text from the browser is ignored.
+    Sales staff can send reminders only to their own shops."""
+    r = store().retailer(rid)
+    if not r:
+        raise HTTPException(404, "No such shop.")
+    if user["role"] == "sales" and _salesperson(r) != user["username"]:
+        raise HTTPException(403, f"This is not one of your shops. You are signed in as {user['name']} ({user['role']}).")
+    text = _drafted(rid, body.kind)
+    bad_request(money.log_reminder, store(), rid, body.kind, f'{user["name"]} ({user["role"]})', text, status=404)
     # The web chat stands in for the shop's WhatsApp, so the shop sees the reminder there too.
-    text = (body.text or "").strip() or _drafted(rid, body.kind)
     if text:
         orders.notify(store(), rid, text)
-    return {"ok": True, "shown_in_chat": bool(text)}
+    return {"ok": True, "shown_in_chat": bool(text), "text": text}
+
+
+def _salesperson(r):
+    from .. import agents
+    return r.get("salesperson") or agents._SEED.get(r["id"], {}).get("salesperson")
 
 
 def _drafted(rid, kind):

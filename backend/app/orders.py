@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 from . import seed
 from .engine import line_ok, shortlist, units_of
-from .store import now
+from .store import STALE_ORDER, now
 
 READY, REVIEW, REJECTED, EXPORTED = "Ready for billing", "Needs review", "Rejected", "Exported to billing"
 WAITING = "Waiting for retailer"
@@ -69,6 +69,8 @@ def submit(store, t, conv, retailer, cat):
         retailer, cat = store.retailer(retailer["id"]), store.catalogue()
         lines, bar = [], store.match_threshold()
         for ln in conv["draft"]:
+            if ln.get("sku") and not cat.get(ln["sku"]):  # product removed from the catalogue meanwhile: unmatched
+                ln = {**ln, "sku": None, "none": True, "src": "product removed from catalogue"}
             ok = line_ok(ln, bar)
             keep_sku = ok or (ln.get("sku") and not ln.get("unknown") and not ln.get("ask"))
             lines.append({"phrase": ln.get("phrase"), "sku": ln["sku"] if keep_sku else None,
@@ -128,6 +130,12 @@ def approve_line(store, oid, i, sku=None):
     o, cat = store.order(oid), store.catalogue()
     if not o or o["status"] != REVIEW or i >= len(o["lines"]):
         raise ValueError("This line can't be changed now.")
+    _approve(store, o, cat, i, sku)
+    store.save_order(o, expect_status=REVIEW)
+    return o
+
+
+def _approve(store, o, cat, i, sku=None):
     ln = o["lines"][i]
     sku = sku or ln.get("sku")
     if not sku or not cat.get(sku):
@@ -145,8 +153,6 @@ def approve_line(store, oid, i, sku=None):
     o["audit"].append({"at": now(), "event": f'Line {i + 1} "{ln["phrase"]}": ' + (
         f'corrected to {cat.get(sku)["name"]} and approved; phrase saved for this retailer' if corrected
         else "approved as matched")})
-    store.save_order(o, expect_status=REVIEW)
-    return o
 
 
 def approve_order(store, oid):
@@ -225,7 +231,9 @@ def export_csv(store, oid):
     try:
         store.save_order(o, expect_status=READY)  # compare-and-set: of two exports at once, only one bills
     except ValueError:
-        raise ValueError(f"Order {oid} was already exported to billing. It was not exported again.") from None
+        if (store.order(oid) or {}).get("status") == EXPORTED:
+            raise ValueError(f"Order {oid} was already exported to billing. It was not exported again.") from None
+        raise ValueError(f"{STALE_ORDER} Order {oid} was not exported.") from None
     store.bill(o, cat)
     return buf.getvalue()
 
@@ -471,6 +479,13 @@ def _sync_free(o, i):
                            "candidates": [ln["sku"]], "suggest": []})
 
 
+def _drop_free(o, sku, unit):
+    """Remove the free scheme line that belonged to this product and pack."""
+    for x in o["lines"]:
+        if x.get("free") and not x.get("removed") and x.get("sku") == sku and x.get("unit") == unit:
+            x["removed"] = True
+
+
 def _recheck(store, o, why):
     """After a desk edit: new total at current prices, then credit and stock, as approval checks them.
     A ready order that now fails a check, or was flagged, goes back to Needs review.
@@ -562,7 +577,13 @@ def change_product(store, oid, i, sku):
         o.pop("approved_by_operator", None)
         o["audit"].append({"at": now(), "event": f"Moved back to {REVIEW}: product changed on line {i + 1}"})
         store.save_order(o, expect_status=READY)
-    o = approve_line(store, oid, i, sku)
+    o = store.order(oid)
+    if not o or o["status"] != REVIEW:
+        raise ValueError(STALE_ORDER)
+    ln = o["lines"][i]
+    if sku != ln.get("sku"):  # the old product's free scheme line goes with it
+        _drop_free(o, ln.get("sku"), ln.get("unit"))
+    _approve(store, o, store.catalogue(), i, sku)
     _sync_free(o, i)
     _recheck(store, o, None)
     store.save_order(o, expect_status=REVIEW)

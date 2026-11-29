@@ -217,4 +217,5 @@ def test_sent_reminder_appears_in_the_shops_chat():
     msgs = c.get("/api/chat/r2").json()["messages"]
     assert "36,500" in msgs[-1]["text"]  # the drafted payment reminder, now in Gupta's chat
     c.post("/api/shops/r6/reminders", json={"kind": "collections", "text": "Test reminder"})
-    assert c.get("/api/chat/r6").json()["messages"][-1]["text"] == "Test reminder"
+    last = c.get("/api/chat/r6").json()["messages"][-1]["text"]
+    assert last != "Test reminder" and "8,000" in last  # text from the browser is ignored: the drafted reminder is shown

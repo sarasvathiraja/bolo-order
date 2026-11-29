@@ -12,7 +12,12 @@ from .engine import Catalogue, units_of
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 PAYMENT_STATUS = "Recorded manually"  # never "verified": no bank or UPI check is made
+STALE_ORDER = "This order changed; please reload it and try again."
 OPEN = ("Ready for billing", "Needs review", "Waiting for retailer")  # placed, not yet billed or rejected
+
+
+class Overpayment(ValueError):
+    """A payment larger than the shop's dues: refused, so the excess is never silently lost."""
 
 
 def now():
@@ -69,7 +74,7 @@ class Store:
 
     # ---------- reads ----------
     def distributor(self):
-        return self.db.distributors.find_one({"id": self.did}, {"_id": 0})
+        return self.db.distributors.find_one({"id": self.did}, {"_id": 0, "owner_env_pw": 0})
 
     def set_policy(self, policy: str):
         self.db.distributors.update_one({"id": self.did}, {"$set": {"policy": policy}})
@@ -98,7 +103,8 @@ class Store:
 
     def record_payment(self, rid, amount, by=None, *, mode=None, reference=None, paid_on=None, notes=None, key=None,
                        by_username=None):
-        """Lower dues in one atomic update; an overpayment leaves zero dues, never negative.
+        """Lower dues in one atomic update. More than is due (beyond ₹1 rounding) is refused with Overpayment;
+        within the ₹1 slack dues go to zero, never negative.
         Each payment gets an ID (PAY-0001) and is marked "Recorded manually": nothing here checks it with a bank.
         With an idempotency key, the same submission twice records one payment (the second returns the first)."""
         with self._pay_lock:
@@ -109,12 +115,19 @@ class Store:
                         raise ValueError("This payment form was already used for a different payment. Open it again.")
                     r = self.db.retailers.find_one({"distributor_id": self.did, "id": rid}, {"_id": 0})
                     return {**r, "payment": prev, "duplicate": True}
+            # Refuse more than is due (₹1 slack for rounding) in the same atomic step, so no money goes unrecorded.
             r = self.db.retailers.find_one_and_update(
-                {"distributor_id": self.did, "id": rid},
+                {"distributor_id": self.did, "id": rid, "outstanding": {"$gte": amount - 1}},
                 [{"$set": {"outstanding": {"$max": [0, {"$subtract": ["$outstanding", amount]}]},
                            # money received clears the oldest (overdue) dues first
                            "overdue": {"$max": [0, {"$subtract": [{"$ifNull": ["$overdue", 0]}, amount]}]}}}],
-                projection={"_id": 0}, return_document=ReturnDocument.AFTER)
+                projection={"_id": 0}, return_document=ReturnDocument.BEFORE)  # BEFORE: the filter no longer matches after
+            if r:
+                r = {**r, "outstanding": max(0, r.get("outstanding", 0) - amount), "overdue": max(0, (r.get("overdue") or 0) - amount)}
+            else:
+                cur = self.db.retailers.find_one({"distributor_id": self.did, "id": rid}, {"outstanding": 1})
+                if cur:
+                    raise Overpayment(f"That is more than the ₹{cur.get('outstanding', 0):,.0f} due. Check the amount.")
             if r:
                 at = now()
                 doc = {"distributor_id": self.did, "id": self.next_payment_id(), "retailer_id": rid, "amount": amount,
@@ -213,6 +226,13 @@ class Store:
     def set_staff(self, username, **fields):
         return self.db.staff.update_one({"distributor_id": self.did, "username": username.lower()}, {"$set": fields}).matched_count
 
+    def owner_env_marker(self):
+        """Salted hash of the OPERATOR_PASSWORD last applied to the "owner" account (None before the first)."""
+        return (self.db.distributors.find_one({"id": self.did}, {"owner_env_pw": 1}) or {}).get("owner_env_pw")
+
+    def set_owner_env_marker(self, pw_hash):
+        self.db.distributors.update_one({"id": self.did}, {"$set": {"owner_env_pw": pw_hash}})
+
     def add_audit(self, oid, event):
         self.db.orders.update_one({"distributor_id": self.did, "id": oid}, {"$push": {"audit": {"at": now(), "event": event}}})
 
@@ -292,12 +312,16 @@ class Store:
         return list(self.db.orders.find({"distributor_id": self.did}, {"_id": 0}).sort("created_at", -1))
 
     def save_order(self, order, expect_status=None):
-        """Compare-and-set: if expect_status is given, save only if nobody changed the status meanwhile."""
+        """Compare-and-set on the order's revision (and status, if expect_status is given): every save bumps `rev`,
+        so a save based on an older read (two desk edits at once, an edit during export) is refused, not lost."""
+        rev = order.get("rev", 0)
         q = {"distributor_id": self.did, "id": order["id"]}
+        q["$or"] = [{"rev": rev}, {"rev": {"$exists": False}}] if rev == 0 else [{"rev": rev}]
         if expect_status:
             q["status"] = expect_status
-        if not self.db.orders.replace_one(q, {**order, "distributor_id": self.did}).matched_count:
-            raise ValueError("This order was changed by someone else. Refresh and try again.")
+        if not self.db.orders.replace_one(q, {**order, "rev": rev + 1, "distributor_id": self.did}).matched_count:
+            raise ValueError(STALE_ORDER)
+        order["rev"] = rev + 1
 
     # ---------- usage (for cost per order) ----------
     def log_usage(self, rid, kind, amount=1.0, order_key=None):
@@ -365,7 +389,7 @@ class Store:
 
     def product_order_counts(self, sku):
         """How many orders mention this product, and how many of those are still open."""
-        q = {"distributor_id": self.did, "lines.sku": sku}
+        q = {"distributor_id": self.did, "lines": {"$elemMatch": {"sku": sku, "removed": {"$ne": True}}}}
         return self.db.orders.count_documents(q), self.db.orders.count_documents({**q, "status": {"$in": list(OPEN)}})
 
     def set_product_aliases(self, sku, aliases):

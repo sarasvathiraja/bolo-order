@@ -22,14 +22,21 @@ def ensure_demo_staff(store):
 
 
 def ensure_owner(store):
-    """OPERATOR_PASSWORD creates the first owner account ("owner"), and keeps its password in step with the setting."""
+    """OPERATOR_PASSWORD creates the first owner account ("owner") if it is missing. It is also the recovery path:
+    when the setting itself changes, the next sign-in gives "owner" the new password, the owner role and switches
+    it back on. A password reset or turn-off done in Setup is kept while the setting stays the same."""
     if not settings.operator_password:
         return
-    user = store.staff_user("owner")
+    user, marker = store.staff_user("owner"), store.owner_env_marker()
     if not user:
         store.add_staff("owner", "Owner", "owner", hash_password(settings.operator_password))
-    elif not check_password(settings.operator_password, user["pw"]):
-        store.set_staff("owner", pw=hash_password(settings.operator_password), active=True)
+    elif marker is None:  # a database from before the marker: note the setting as already applied, change nothing
+        pass
+    elif check_password(settings.operator_password, marker):
+        return
+    else:
+        store.set_staff("owner", pw=hash_password(settings.operator_password), active=True, role="owner")
+    store.set_owner_env_marker(hash_password(settings.operator_password))
 
 
 def login(store, username: str, password: str) -> dict:
@@ -53,7 +60,7 @@ def password_problem(password: str, username: str) -> str | None:
     return None
 
 
-def create(store, username: str, name: str, role: str, password: str) -> dict:
+def create(store, username: str, name: str, role: str, password: str, demo: bool = False) -> dict:
     username = username.strip().lower()
     if not _USERNAME.match(username):
         raise ValueError("Username: 3-32 letters, numbers, dot, dash or underscore, starting with a letter.")
@@ -65,9 +72,9 @@ def create(store, username: str, name: str, role: str, password: str) -> dict:
         raise ValueError(problem)
     if store.staff_user(username):
         raise ValueError("That username is taken. Try another.")
-    if not store.add_staff(username, name.strip()[:60], role, hash_password(password)):
+    if not store.add_staff(username, name.strip()[:60], role, hash_password(password), demo=bool(demo)):
         raise ValueError("That username is taken. Try another.")
-    return {"username": username, "name": name.strip()[:60], "role": role, "active": True}
+    return {"username": username, "name": name.strip()[:60], "role": role, "active": True, "demo": bool(demo)}
 
 
 def _target(store, username):

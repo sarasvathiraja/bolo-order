@@ -157,14 +157,14 @@ def interpret(store):
 
     def run(text, retailer, learned, cat):
         if not settings.ai_enabled:
-            return build_rules(text, retailer, learned, cat), "rules (AI key not set)", None
+            return build_rules(text, retailer, learned, cat, store.match_threshold()), "rules (AI key not set)", None
         if not breaker.allow():
             ops_metrics.incr("ai_skipped_breaker_open")
-            return build_rules(text, retailer, learned, cat), "rules fallback (AI paused after errors)", None
+            return build_rules(text, retailer, learned, cat, store.match_threshold()), "rules fallback (AI paused after errors)", None
         try:
             budget.take()
         except BudgetExceeded:
-            return build_rules(text, retailer, learned, cat), "rules (daily AI limit reached)", None
+            return build_rules(text, retailer, learned, cat, store.match_threshold()), "rules (daily AI limit reached)", None
         start = time.perf_counter()
         try:
             r = _call_llm(messages(text, retailer, learned, cat))
@@ -184,7 +184,7 @@ def interpret(store):
             code = getattr(getattr(e, "response", None), "status_code", None)
             ops_metrics.incr(f"ai_error_http_{code}" if code else f"ai_error_{type(e).__name__}")
             log.warning("AI interpretation failed (%s: %s); using rules fallback", type(e).__name__, e)
-            return build_rules(text, retailer, learned, cat), "rules fallback (AI unavailable)", None
+            return build_rules(text, retailer, learned, cat, store.match_threshold()), "rules fallback (AI unavailable)", None
 
     return run
 
@@ -225,18 +225,26 @@ def transcribe(store, rid, audio: bytes, filename: str, seconds: float = 0):
     engines = ([_sarvam_stt] if settings.sarvam_api_key else []) + ([_groq_stt] if settings.groq_api_key else [])
     if not engines:
         raise KeyError("Speech key not set")
-    budget.take()
     text, last = "", None
-    for engine in engines:
+    for n, engine in enumerate(engines):
+        try:
+            budget.take()  # every paid call counts, the fallback too
+        except BudgetExceeded:
+            if n == 0:
+                raise
+            break
         try:
             text = engine(store, rid, audio, filename)
             if text:
                 break
+            last = None  # the service answered: no speech in the note
         except Exception as e:  # noqa: BLE001 - try the next service; the last error is raised below
             log.warning("speech-to-text via %s failed: %s", engine.__name__, getattr(getattr(e, "response", None), "text", e))
             last = e
     if not text:
-        if last is not None and not isinstance(last, httpx.HTTPStatusError):
+        # Only a refusal of the note itself (4xx) or an empty transcript means "nothing heard";
+        # a 5xx or network error is the service failing, and the route answers 502.
+        if last is not None and not (isinstance(last, httpx.HTTPStatusError) and 400 <= last.response.status_code < 500):
             raise last
         raise NothingHeard()
     store.log_usage(rid, "audio_seconds", seconds or 10)

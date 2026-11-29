@@ -53,7 +53,8 @@ def test_balance_reply_has_upi_link_and_payment_receipt():
     assert c.post("/api/retailers/r1/payment", json={"amount": 5000}).json()["outstanding"] == 13000
     m = c.get("/api/chat/r1").json()["messages"][-1]
     assert "5,000 ka payment mil gaya" in m["text"]
-    c.post("/api/retailers/r6/payment", json={"amount": 99999})
+    assert c.post("/api/retailers/r6/payment", json={"amount": 99999}).status_code == 422  # more than due: refused
+    c.post("/api/retailers/r6/payment", json={"amount": 8000})
     assert next(d for d in c.get("/api/retailers/dues").json() if d["id"] == "r6")["outstanding"] == 0
     rep = c.post("/api/chat", json={"retailer_id": "r6", "text": "en baaki evvalavu"}).json()["replies"][-1]
     assert rep.get("pay") is None  # nothing owed, no pay button

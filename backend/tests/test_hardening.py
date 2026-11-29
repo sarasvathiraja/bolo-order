@@ -73,11 +73,15 @@ def test_stock_taken_before_haan_sends_order_to_review(client, fresh_store):
     assert o["status"] == "Needs review" and o["reason"].startswith("Stock changed: Lifebuoy 125")
 
 
-def test_overpayment_leaves_zero_dues_in_one_update(fresh_store):
+def test_overpayment_is_refused_and_small_rounding_clears_dues(fresh_store):
+    import pytest
+    from app.store import Overpayment
     r = fresh_store.retailer("r1")
-    after = fresh_store.record_payment("r1", r["outstanding"] + 500)
+    with pytest.raises(Overpayment, match="more than the ₹18,000 due"):
+        fresh_store.record_payment("r1", r["outstanding"] + 500)
+    assert fresh_store.retailer("r1")["outstanding"] == r["outstanding"]
+    after = fresh_store.record_payment("r1", r["outstanding"] + 0.5)  # within ₹1 rounding: dues go to zero, never negative
     assert after["outstanding"] == 0
-    assert fresh_store.retailer("r1")["outstanding"] == 0
     assert fresh_store.db.payments.count_documents({"retailer_id": "r1"}) == 1
 
 

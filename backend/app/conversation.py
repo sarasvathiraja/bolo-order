@@ -106,7 +106,7 @@ def answer(t, conv, retailer, cat, learned, text):
     q, n = conv["q"], norm(text)
     ln = conv["draft"][q["i"]]
     if q["type"] == "repeat":
-        new = build_rules(text, retailer, learned, cat)
+        new = build_rules(text, retailer, learned, cat, t.store.match_threshold())
         if not new or new[0].get("noise"):
             return t.say("Maaf kijiye, phir se boliye?")
         if new[0].get("qty") is None:
@@ -334,7 +334,7 @@ def on_nahi(c):
 
 
 def on_badlo(c):
-    new = [x for x in build_rules(c.text, c.retailer, c.learned, c.cat) if not x.get("none")]
+    new = [x for x in build_rules(c.text, c.retailer, c.learned, c.cat, c.store.match_threshold()) if not x.get("none")]
     if not new and YES_RE.search(c.n) and c.conv.get("draft"):  # nothing to change: read the order back
         return ask_next(c.t, c.conv, c.retailer, c.cat)
     if not new:
@@ -364,7 +364,7 @@ def on_idle(c):
     if c.interpret:
         lines, engine, raw = c.interpret(c.text, retailer, c.learned, cat)
     else:
-        lines, engine, raw = build_rules(c.text, retailer, c.learned, cat), "rules", None
+        lines, engine, raw = build_rules(c.text, retailer, c.learned, cat, c.store.match_threshold()), "rules", None
     conv["raw"] = raw
     start_draft(c.t, conv, retailer, cat, lines, engine)
 
@@ -410,6 +410,28 @@ def _open_for_edit(c, o):
             f"Kaunsa item badlein? Naya item boliye, jaise 'Surf 3 packet'.", buttons=["Haan"])
 
 
+def _drop_gone(conv, cat):
+    """Lines (or choices) whose product was removed from the catalogue while the order was open become unmatched.
+    Returns what the retailer said for each line that lost its product."""
+    gone = []
+    for ln in conv.get("draft") or []:
+        if ln.get("ask"):
+            left = [s for s in ln["ask"] if cat.get(s)]
+            if left != ln["ask"]:
+                ln["ask"] = left
+                if not left:
+                    ln.pop("ask")
+                    ln.update(sku=None, none=True)
+                    gone.append(said(ln))
+                elif ln.get("sku") and not cat.get(ln["sku"]):
+                    ln["sku"] = left[0]
+        elif ln.get("sku") and not cat.get(ln["sku"]):
+            ln.update(sku=None, none=True, conf=.2, cp=.2, ck=.2, src="product removed from catalogue",
+                      cat_chk="No catalogue match")
+            gone.append(said(ln))
+    return gone
+
+
 def handle(store, rid, text, voice=False, interpret=None):
     """Process one retailer message and return the bot's replies."""
     text = (text or "").strip()
@@ -423,7 +445,11 @@ def handle(store, rid, text, voice=False, interpret=None):
         mode, sub = c.conv["mode"], c.conv.get("sub")
         sub_answer = sub and (mode == "idle" or "badal do" in c.n or "hata do" in c.n)
         kind = "lang" if c.lang_switched else intent(c.n)
-        if sub_answer and ("hata" in c.n or NO_RE.search(c.n)):
+        gone = _drop_gone(c.conv, c.cat) if mode in ("ask", "confirm") and not sub_answer else []
+        if gone:  # a product left the catalogue while this order was open: say so and check the order again
+            c.t.say(f"{', '.join(gone)} ab catalogue mein nahi hai, isliye order mein nahi jaayega. Baaki order dekh lijiye.")
+            ask_next(c.t, c.conv, c.retailer, c.cat)
+        elif sub_answer and ("hata" in c.n or NO_RE.search(c.n)):
             orders.resolve_substitution(store, c.t, c.conv, yes=False)
         elif sub_answer and YES_RE.search(c.n):
             orders.resolve_substitution(store, c.t, c.conv, yes=True)

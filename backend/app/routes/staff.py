@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from .. import staff
-from ..deps import OWNER, store
+from ..deps import DEMO_OWNER, OWNER, store
 from ..security import ROLE_NAME
 
 router = APIRouter(prefix="/api/staff")
@@ -28,6 +28,18 @@ class EditIn(BaseModel):
 
 class PasswordIn(BaseModel):
     password: str = Field(min_length=1, max_length=200)
+
+
+def _anonymous_demo(user):
+    """The open demo desk (DEMO_MODE, no OPERATOR_PASSWORD), not a signed-in account."""
+    return user is DEMO_OWNER or (user.get("demo") and user.get("username") == DEMO_OWNER["username"])
+
+
+def _guard_real(user, username):
+    """The open demo desk can't take over real accounts: no password resets, role changes or turn-offs for them."""
+    target = store().staff_user(username)
+    if _anonymous_demo(user) and target and not target.get("demo"):
+        raise HTTPException(403, "The open demo desk can't change real staff accounts. Sign in as an owner.")
 
 
 def _run(fn, *args):
@@ -58,7 +70,8 @@ def staff_details(username: str, _: dict = OWNER):
 
 @router.post("")
 def add_staff(body: StaffIn, user: dict = OWNER):
-    out = _run(staff.create, store(), body.username, body.name, body.role, body.password)
+    # Accounts made from the open demo desk are demo accounts: they stop working outside DEMO_MODE.
+    out = _run(staff.create, store(), body.username, body.name, body.role, body.password, _anonymous_demo(user))
     store().log_activity("staff", f"Added {out['name']} ({out['username']}) as {ROLE_NAME[out['role']]}", user, f"staff:{out['username']}")
     return out
 
@@ -66,6 +79,8 @@ def add_staff(body: StaffIn, user: dict = OWNER):
 @router.patch("/{username}")
 def edit_staff(username: str, body: EditIn, user: dict = OWNER):
     """Change name or role. Takes effect on that person's next request; the last active owner keeps the owner role."""
+    if body.role is not None:
+        _guard_real(user, username)
     out = _run(staff.update, store(), user, username, body.name, body.role)
     b, a = out["before"], out["after"]
     notes = ([f"name {b['name']} → {a['name']}"] if a["name"] != b["name"] else []) + \
@@ -77,6 +92,7 @@ def edit_staff(username: str, body: EditIn, user: dict = OWNER):
 
 @router.post("/{username}/password")
 def reset_password(username: str, body: PasswordIn, user: dict = OWNER):
+    _guard_real(user, username)
     out = _run(staff.reset_password, store(), username, body.password)
     store().log_activity("staff", f"Reset the password of {out['name']} ({out['username']})", user, f"staff:{out['username']}")
     return {"ok": True}
@@ -84,6 +100,7 @@ def reset_password(username: str, body: PasswordIn, user: dict = OWNER):
 
 @router.post("/{username}/active")
 def set_active(username: str, body: ActiveIn, user: dict = OWNER):
+    _guard_real(user, username)
     out = _run(staff.set_active, store(), user, username, body.active)
     store().log_activity("staff", f"{'Turned on' if body.active else 'Turned off'} {out['name']} ({out['username']})", user,
                          f"staff:{out['username']}")

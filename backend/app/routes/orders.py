@@ -4,8 +4,9 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from .. import insights, orders
+from . import diagnostics
 from ..config import settings
-from ..deps import DESK, MANAGER, OPERATOR, OWNER, STAFF, bad_request, store
+from ..deps import DESK, MANAGER, OPERATOR, OWNER, bad_request, store
 from ..observability import metrics as ops_metrics
 from ..security import PERMS
 
@@ -144,7 +145,7 @@ def line_change(oid: str, i: int, body: LineIn, user: dict = DESK):
 
 
 @router.post("/orders/{oid}/whatsapp")
-def order_whatsapp(oid: str, user: dict = STAFF):
+def order_whatsapp(oid: str, user: dict = DESK):
     """The latest update about this order as a WhatsApp click-to-chat link; noted in the order history."""
     _order(oid)
     return _as(user, oid, orders.whatsapp_for_order)
@@ -179,11 +180,12 @@ def metrics(days: int | None = Query(None, ge=1, le=366)):
     return orders.metrics(insights.scoped(store(), days), settings)
 
 
-@router.post("/policy", dependencies=[OWNER])
-def policy(body: PolicyIn):
+@router.post("/policy")
+def policy(body: PolicyIn, user: dict = OWNER):
+    """Older address for Setup → order mode; the change is written to the activity log the same way."""
     if body.policy not in ("auto", "review"):
         raise HTTPException(400, "policy must be auto or review")
-    store().set_policy(body.policy)
+    diagnostics.set_policy(diagnostics.PolicyIn(policy=body.policy), user)
     return store().distributor()
 
 
@@ -193,9 +195,7 @@ def ops():
     return ops_metrics.snapshot()
 
 
-@router.post("/demo/reset", dependencies=[OWNER])
-def demo_reset():
-    if not settings.demo_mode:
-        raise HTTPException(403, "Demo reset is turned off (DEMO_MODE=false).")
-    store().reset()
-    return {"ok": True}
+@router.post("/demo/reset")
+def demo_reset(user: dict = OWNER):
+    """Older address for Setup → reset demo data (logged in the activity log)."""
+    return diagnostics.reset_demo(user)

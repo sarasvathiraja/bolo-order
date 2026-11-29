@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 from .. import insights
 from ..config import settings
-from ..deps import MANAGER, OPERATOR, bad_request, store
+from ..deps import OPERATOR, OWNER, bad_request, store
 
 router = APIRouter(prefix="/api/insights", dependencies=OPERATOR)
 Days = Query(None, ge=1, le=366, description="Only the last N days (India time, today included). Leave out for all time.")
@@ -63,8 +63,8 @@ def word(retailer_id: str, phrase: str):
 
 
 @router.post("/words/remove")
-def remove_word(body: WordIn, user: dict = MANAGER):
-    removed = bad_request(insights.remove_word, store(), body.retailer_id, body.phrase, status=404)
+def remove_word(body: WordIn, user: dict = OWNER):
+    removed = bad_request(insights.remove_word, store(), body.retailer_id, body.phrase, user, status=404)
     return {"removed": removed, "by": f"{user['name']} ({user['role']})"}
 
 
