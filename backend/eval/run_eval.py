@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import ai, seed  # noqa: E402
-from app.engine import Catalogue, build_rules  # noqa: E402
+from app import ai, seed
+from app.engine import Catalogue, build_rules
 
 
 class NoStore:
@@ -33,12 +33,12 @@ def line_ok(got, want):
 def main():
     use_ai = "--ai" in sys.argv
     cat, retailer = Catalogue(seed.product_docs()), seed.RETAILERS[0]
-    run = ai.interpret(NoStore()) if use_ai else (lambda t, r, l, c: (build_rules(t, r, l, c), "rules", None))
+    run = ai.interpret(NoStore()) if use_ai else (lambda t, r, learned, c: (build_rules(t, r, learned, c), "rules", None))
     lines = passed = cases = cases_ok = 0
     for row in map(json.loads, Path(__file__).with_name("golden.jsonl").read_text().splitlines()):
         got, engine, _ = run(row["text"], retailer, [], cat)
         got = [g for g in got if not g.get("none")] if not row["expect"] else got
-        ok = [line_ok(g, w) for g, w in zip(got, row["expect"])] + [False] * abs(len(got) - len(row["expect"]))
+        ok = [line_ok(g, w) for g, w in zip(got, row["expect"], strict=False)] + [False] * abs(len(got) - len(row["expect"]))
         lines += max(len(row["expect"]), len(got))
         passed += sum(ok)
         cases += 1

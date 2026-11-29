@@ -7,6 +7,7 @@ bad JSON) the rules engine takes over, so the order flow never breaks.
 import json
 import logging
 import re
+import threading
 import time
 
 import httpx
@@ -101,6 +102,31 @@ class Breaker:
 breaker = Breaker()
 
 
+class BudgetExceeded(Exception):
+    """The day's cap on paid AI calls is used up; callers fall back to the free path."""
+
+
+class DailyBudget:
+    """Caps paid calls (LLM, speech, voice, translation) per UTC day, so an open demo cannot run up a bill.
+    In-memory: one process. With several instances the same counter moves to Redis or the database."""
+
+    def __init__(self, limit: int):
+        self.limit, self.day, self.used, self._lock = limit, "", 0, threading.Lock()
+
+    def take(self):
+        today = time.strftime("%Y-%m-%d", time.gmtime())
+        with self._lock:
+            if today != self.day:
+                self.day, self.used = today, 0
+            if self.limit and self.used >= self.limit:
+                ops_metrics.incr("ai_daily_cap_reached")
+                raise BudgetExceeded("Daily AI limit reached")
+            self.used += 1
+
+
+budget = DailyBudget(settings.ai_daily_limit)
+
+
 def _llm_body(msgs):
     body = {"model": settings.groq_model, "temperature": 0, "response_format": {"type": "json_object"}, "messages": msgs}
     if settings.groq_model.startswith("openai/gpt-oss"):
@@ -135,6 +161,10 @@ def interpret(store):
         if not breaker.allow():
             ops_metrics.incr("ai_skipped_breaker_open")
             return build_rules(text, retailer, learned, cat), "rules fallback (AI paused after errors)", None
+        try:
+            budget.take()
+        except BudgetExceeded:
+            return build_rules(text, retailer, learned, cat), "rules (daily AI limit reached)", None
         start = time.perf_counter()
         try:
             r = _call_llm(messages(text, retailer, learned, cat))
@@ -147,7 +177,7 @@ def interpret(store):
             raw["prompt_version"] = PROMPT_VERSION
             raw["latency_ms"] = round((time.perf_counter() - start) * 1000)
             return validate_ai_items(raw["items"][:20], retailer, learned, cat), "AI model", raw
-        except Exception as e:  # timeout, HTTP error, bad JSON: rules take over, and we log why
+        except Exception as e:  # noqa: BLE001 - any AI failure (timeout, HTTP, bad JSON) must fall back, never break the chat
             breaker.fail()
             ops_metrics.incr("ai_fallback")
             # The reason, without any key or text, so /api/ops shows why (e.g. ai_error_http_404 = model retired)
@@ -167,6 +197,8 @@ SARVAM = "https://api.sarvam.ai"
 def transcribe(store, rid, audio: bytes, filename: str, seconds: float = 0):
     """Server-side speech-to-text: Sarvam first, then Groq Whisper.
     Raises KeyError when no speech key is set (the browser's own recognition is used instead)."""
+    if settings.sarvam_api_key or settings.groq_api_key:
+        budget.take()
     if settings.sarvam_api_key:
         r = httpx.post(f"{SARVAM}/speech-to-text", timeout=30,
                        headers={"api-subscription-key": settings.sarvam_api_key},
@@ -193,6 +225,7 @@ def speak(store, rid, text: str) -> str:
     """Natural Hindi or Tamil voice for a reply (Sarvam Bulbul). Returns base64 WAV, or raises KeyError if no key."""
     if not settings.sarvam_api_key:
         raise KeyError("Voice key not set")
+    budget.take()
     text = text.replace("₹", "rupaye ")[:1500]
     r = httpx.post(f"{SARVAM}/text-to-speech", timeout=20,
                    headers={"api-subscription-key": settings.sarvam_api_key},
@@ -226,9 +259,11 @@ def translate_reply(text: str, lang: str) -> str:
     if key in _cache:
         return _cache[key]
     locked = _LOCKED.findall(text)
-    masked = _LOCKED.sub(lambda m, it=iter(range(len(locked))): f"[{next(it)}]", text)
+    markers = iter(range(len(locked)))
+    masked = _LOCKED.sub(lambda _m: f"[{next(markers)}]", text)
     out = templated
     try:
+        budget.take()
         r = httpx.post(f"{SARVAM}/translate", timeout=8, headers={"api-subscription-key": settings.sarvam_api_key},
                        json={"input": masked[:1000], "source_language_code": "auto", "target_language_code": _TARGET[lang],
                              "model": settings.sarvam_translate_model, "mode": "formal", "numerals_format": "international"})
@@ -241,6 +276,8 @@ def translate_reply(text: str, lang: str) -> str:
             ops_metrics.incr("translate_ok")
         else:
             ops_metrics.incr("translate_rejected_changed_values")
+    except BudgetExceeded:
+        return templated  # not cached: tomorrow Sarvam is used again
     except Exception:
         log.warning("translation failed; using templates", exc_info=True)
         ops_metrics.incr("translate_fallback")

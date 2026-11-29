@@ -45,6 +45,11 @@ class Settings:
     # Requests per minute per client
     rate_chat: int = int(_f("RATE_CHAT_PER_MIN", 30))
     rate_voice: int = int(_f("RATE_VOICE_PER_MIN", 20))
+    # Paid AI calls (LLM, speech, voice, translation) per day across all users; 0 = no cap.
+    # Past it, the free paths take over: rules engine, built-in templates, the browser's own voice.
+    ai_daily_limit: int = int(_f("AI_DAILY_LIMIT", 2000))
+    # Behind a reverse proxy or load balancer, read the client IP from X-Forwarded-For (only then).
+    trust_proxy: bool = os.getenv("TRUST_PROXY", "false").lower() == "true"
 
     @property
     def ai_enabled(self):

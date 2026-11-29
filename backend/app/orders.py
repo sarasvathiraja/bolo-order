@@ -46,8 +46,8 @@ def free_qty(line):
 
 
 def _total(lines, cat):
-    return sum(units_of(cat.get(l["sku"]), l["qty"] or 0, l["unit"]) * cat.get(l["sku"])["price"]
-               for l in lines if l.get("sku") and cat.get(l["sku"]) and not l.get("removed") and not l.get("free"))
+    return sum(units_of(cat.get(ln["sku"]), ln["qty"] or 0, ln["unit"]) * cat.get(ln["sku"])["price"]
+               for ln in lines if ln.get("sku") and cat.get(ln["sku"]) and not ln.get("removed") and not ln.get("free"))
 
 
 def submit(store, t, conv, retailer, cat):
@@ -65,42 +65,51 @@ def submit(store, t, conv, retailer, cat):
                 old = None
         if not old or old["status"] != CANCELLED:
             t.say(f"Order {old_id} ki billing shuru ho chuki thi, isliye naya order alag se bana.")
+    with store.order_lock:  # fresh stock check and insert as one step: two orders can't both take the last units
         retailer, cat = store.retailer(retailer["id"]), store.catalogue()
-    lines = []
-    for l in conv["draft"]:
-        ok = line_ok(l)
-        lines.append({"phrase": l.get("phrase"), "sku": l["sku"] if ok or (l.get("sku") and not l.get("unknown") and not l.get("ask")) else None,
-                      "qty": l.get("qty"), "unit": l.get("unit"), "cp": l.get("cp", l.get("conf", .2)),
-                      "ck": l.get("ck", l.get("conf", .2)), "src": l.get("src", "not matched"), "ok": ok,
-                      "cat_chk": l.get("cat_chk"), "eng": l.get("eng", "rules"), "ai": l.get("ai"),
-                      "candidates": l.get("ask") or ([l["sku"]] if l.get("sku") else []),
-                      "suggest": [] if l.get("sku") else [p["sku"] for p in shortlist(l.get("phrase") or "", retailer, [], cat, k=5)]})
-    for l in list(lines):  # scheme: free goods as separate zero-value lines
-        if l["ok"] and (fq := free_qty(l)):
-            lines.append({"phrase": "scheme", "sku": l["sku"], "qty": fq, "unit": l["unit"], "cp": 1, "ck": 1, "ok": True,
-                          "free": True, "src": f"free under {scheme_for(l['sku'], l['unit'])['buy']}+1 scheme", "eng": "rules",
-                          "cat_chk": "Scheme rule", "candidates": [l["sku"]], "suggest": []})
-    total = _total(lines, cat)
-    over = retailer["outstanding"] + retailer.get("open", 0) + total > retailer["limit"]
-    clean = all(l["ok"] for l in lines)
-    policy = store.distributor()["policy"]
-    status = READY if policy == "auto" and clean and not over else REVIEW
-    reason = "Credit limit exceeded" if over else ("A line needs review" if not clean else
-                                                    ("Policy: review every order" if status == REVIEW else None))
-    oid = store.next_order_id()
-    created = now()
-    order = {"delivery_date": delivery_date(created).isoformat(), "id": oid, "retailer_id": retailer["id"], "retailer_name": retailer["name"], "created_at": created,
-             "lines": lines, "total": total, "over_credit": over, "status": status, "reason": reason,
-             "idempotency_key": conv["key"], "engine": conv.get("engine"), "raw_model_output": conv.get("raw"),
-             "audit": [{"at": now(), "event": f'Retailer confirmed ("haan"). Idempotency key {conv["key"]}. Status: {status}'
-                        + (f" ({reason})" if status == REVIEW else "")}]}
-    if not store.insert_order(order):  # same confirmed draft arrived twice at once
-        dup = store.order_by_key(conv["key"])
-        conv.update(submitted=dup["id"], mode="idle")
-        return t.say(f"Yeh order pehle hi ban chuka hai: {dup['id']}. Wahi order ID wapas diya, duplicate nahi bana.")
-    store.set_last_order(retailer["id"], [[l["sku"], l["qty"], l["unit"]] for l in lines if l["sku"]])
+        lines = []
+        for ln in conv["draft"]:
+            ok = line_ok(ln)
+            keep_sku = ok or (ln.get("sku") and not ln.get("unknown") and not ln.get("ask"))
+            lines.append({"phrase": ln.get("phrase"), "sku": ln["sku"] if keep_sku else None,
+                          "qty": ln.get("qty"), "unit": ln.get("unit"), "cp": ln.get("cp", ln.get("conf", .2)),
+                          "ck": ln.get("ck", ln.get("conf", .2)), "src": ln.get("src", "not matched"), "ok": ok,
+                          "cat_chk": ln.get("cat_chk"), "eng": ln.get("eng", "rules"), "ai": ln.get("ai"),
+                          "candidates": ln.get("ask") or ([ln["sku"]] if ln.get("sku") else []),
+                          "suggest": [] if ln.get("sku") else [p["sku"] for p in shortlist(ln.get("phrase") or "", retailer, [], cat, k=5)]})
+        lines.extend(  # scheme: free goods as separate zero-value lines
+            {"phrase": "scheme", "sku": ln["sku"], "qty": fq, "unit": ln["unit"], "cp": 1, "ck": 1, "ok": True,
+             "free": True, "src": f"free under {scheme_for(ln['sku'], ln['unit'])['buy']}+1 scheme", "eng": "rules",
+             "cat_chk": "Scheme rule", "candidates": [ln["sku"]], "suggest": []}
+            for ln in list(lines) if ln["ok"] and (fq := free_qty(ln)))
+        total = _total(lines, cat)
+        over = retailer["outstanding"] + retailer.get("open", 0) + total > retailer["limit"]
+        need = {}
+        for ln in lines:
+            if ln["ok"] and ln["sku"]:
+                need[ln["sku"]] = need.get(ln["sku"], 0) + units_of(cat.get(ln["sku"]), ln["qty"], ln["unit"])
+        short = [cat.get(k)["name"] for k, v in need.items() if v > cat.get(k)["stock"]]
+        clean = all(ln["ok"] for ln in lines) and not short
+        policy = store.distributor()["policy"]
+        status = READY if policy == "auto" and clean and not over else REVIEW
+        reason = "Credit limit exceeded" if over else (f"Stock changed: {', '.join(short)} now short" if short else
+                                                        "A line needs review" if not clean else
+                                                        ("Policy: review every order" if status == REVIEW else None))
+        oid = store.next_order_id()
+        created = now()
+        order = {"delivery_date": delivery_date(created).isoformat(), "id": oid,
+                 "retailer_id": retailer["id"], "retailer_name": retailer["name"], "created_at": created,
+                 "lines": lines, "total": total, "over_credit": over, "status": status, "reason": reason,
+                 "idempotency_key": conv["key"], "engine": conv.get("engine"), "raw_model_output": conv.get("raw"),
+                 "audit": [{"at": now(), "event": f'Retailer confirmed ("haan"). Idempotency key {conv["key"]}. Status: {status}'
+                            + (f" ({reason})" if status == REVIEW else "")}]}
+        if not store.insert_order(order):  # same confirmed draft arrived twice at once
+            dup = store.order_by_key(conv["key"])
+            conv.update(submitted=dup["id"], mode="idle")
+            return t.say(f"Yeh order pehle hi ban chuka hai: {dup['id']}. Wahi order ID wapas diya, duplicate nahi bana.")
+    store.set_last_order(retailer["id"], [[ln["sku"], ln["qty"], ln["unit"]] for ln in lines if ln["sku"]])
     conv.update(submitted=oid, mode="idle")
-    items = sum(1 for l in lines if l["sku"] and not l.get("free"))
+    items = sum(1 for ln in lines if ln["sku"] and not ln.get("free"))
     when = delivery_label(dt.date.fromisoformat(order["delivery_date"]))
     if status == READY:
         t.say(f"✅ Order {oid} confirm. {items} item · ₹{total:,.0f}. Delivery {when}. Dhanyavaad!",
@@ -119,21 +128,21 @@ def approve_line(store, oid, i, sku=None):
     o, cat = store.order(oid), store.catalogue()
     if not o or o["status"] != REVIEW or i >= len(o["lines"]):
         raise ValueError("This line can't be changed now.")
-    l = o["lines"][i]
-    sku = sku or l.get("sku")
+    ln = o["lines"][i]
+    sku = sku or ln.get("sku")
     if not sku or not cat.get(sku):
         raise ValueError("Choose a product from the catalogue first.")
-    if l.get("qty") is None:
+    if ln.get("qty") is None:
         raise ValueError("This line has no quantity.")
-    corrected = sku != l.get("sku")
+    corrected = sku != ln.get("sku")
     if corrected:
-        phrase = l["phrase"]
+        phrase = ln["phrase"]
         store.add_alias(o["retailer_id"], phrase, sku)
-        l["src"] = f'{l["src"]} → corrected by operator'
-        l["learned"] = True
-    l.update(sku=sku, approved=True)
+        ln["src"] = f'{ln["src"]} → corrected by operator'
+        ln["learned"] = True
+    ln.update(sku=sku, approved=True)
     o["total"] = _total(o["lines"], cat)
-    o["audit"].append({"at": now(), "event": f'Line {i + 1} "{l["phrase"]}": ' + (
+    o["audit"].append({"at": now(), "event": f'Line {i + 1} "{ln["phrase"]}": ' + (
         f'corrected to {cat.get(sku)["name"]} and approved; phrase saved for this retailer' if corrected
         else "approved as matched")})
     store.save_order(o, expect_status=REVIEW)
@@ -144,13 +153,13 @@ def approve_order(store, oid):
     o, cat = store.order(oid), store.catalogue(exclude_order=oid)
     if not o or o["status"] != REVIEW:
         raise ValueError("Only orders in Needs review can be approved.")
-    pending = [i + 1 for i, l in enumerate(o["lines"]) if not l["ok"] and not l.get("approved")]
+    pending = [i + 1 for i, ln in enumerate(o["lines"]) if not ln["ok"] and not ln.get("approved")]
     if pending:
         raise ValueError(f"Approve or correct line(s) {pending} first.")
     o["audit"].append({"at": now(), "event": "Operator approved the order"})
     o["approved_by_operator"] = True
-    short_i = [i for i, l in enumerate(o["lines"]) if l.get("sku") and not l.get("removed")
-               and units_of(cat.get(l["sku"]), l["qty"], l["unit"]) > cat.get(l["sku"])["stock"]]
+    short_i = [i for i, ln in enumerate(o["lines"]) if ln.get("sku") and not ln.get("removed")
+               and units_of(cat.get(ln["sku"]), ln["qty"], ln["unit"]) > cat.get(ln["sku"])["stock"]]
     short = [cat.get(o["lines"][i]["sku"])["name"] for i in short_i]
     o["total"] = _total(o["lines"], cat)
     retailer = store.retailer(o["retailer_id"], exclude_order=oid)
@@ -201,14 +210,14 @@ def export_csv(store, oid):
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["order_id", "retailer", "sku", "item", "qty", "unit", "units", "rate", "amount"])
-    for l in o["lines"]:
-        if not l.get("sku") or l.get("removed"):
+    for ln in o["lines"]:
+        if not ln.get("sku") or ln.get("removed"):
             continue
-        p = cat.get(l["sku"])
-        units = units_of(p, l["qty"], l["unit"])
-        rate = 0 if l.get("free") else p["price"]
-        w.writerow([_cell(x) for x in (o["id"], o["retailer_name"], p["sku"], p["name"] + (" (free, scheme)" if l.get("free") else ""),
-                                       l["qty"], l["unit"], units, rate, units * rate)])
+        p = cat.get(ln["sku"])
+        units = units_of(p, ln["qty"], ln["unit"])
+        rate = 0 if ln.get("free") else p["price"]
+        w.writerow([_cell(x) for x in (o["id"], o["retailer_name"], p["sku"], p["name"] + (" (free, scheme)" if ln.get("free") else ""),
+                                       ln["qty"], ln["unit"], units, rate, units * rate)])
     if o["status"] == READY:
         o["status"] = EXPORTED
         o["audit"].append({"at": now(), "event": "Exported to billing (CSV); retailer outstanding and stock updated"})
@@ -221,10 +230,10 @@ def metrics(store, settings):
     """North star, input metrics and an ROI estimate for the distributor."""
     os_ = store.orders()
     routine = [o for o in os_ if o["status"] != REJECTED]
-    hands_free = [o for o in routine if all(l["ok"] for l in o["lines"])]
-    lines = [l for o in routine for l in o["lines"]]
-    matched = [l for l in lines if l["ok"] or l.get("approved")]
-    first_time = [l for l in lines if l["ok"] and "clarified" not in l["src"] and "confirmed" not in l["src"]]
+    hands_free = [o for o in routine if all(ln["ok"] for ln in o["lines"])]
+    lines = [ln for o in routine for ln in o["lines"]]
+    matched = [ln for ln in lines if ln["ok"] or ln.get("approved")]
+    first_time = [ln for ln in lines if ln["ok"] and "clarified" not in ln["src"] and "confirmed" not in ln["src"]]
     u = store.usage_totals()
     cost = (u.get("ai_call", 0) * settings.cost_ai_call + u.get("audio_seconds", 0) / 60 * settings.cost_stt_minute
             + u.get("bot_message", 0) * settings.cost_message + u.get("tts_chars", 0) / 10000 * settings.cost_tts_10k_chars)
@@ -262,18 +271,18 @@ def request_substitution(store, oid, i, sub_sku=None, reason="operator"):
     o, cat = store.order(oid), store.catalogue(exclude_order=oid)
     if not o or o["status"] not in (REVIEW, READY) or i >= len(o["lines"]):
         raise ValueError("Substitutes can be requested only before billing.")
-    l = o["lines"][i]
-    if not l.get("sku") or l.get("removed"):
+    ln = o["lines"][i]
+    if not ln.get("sku") or ln.get("removed"):
         raise ValueError("This line has no product to replace.")
     if reason == "operator":  # the operator found the shelf empty: update stock so later checks agree
-        store.set_stock(l["sku"], 0)
+        store.set_stock(ln["sku"], 0)
         cat = store.catalogue(exclude_order=oid)
-    options = substitutes(cat, l)
+    options = substitutes(cat, ln)
     sub_sku = sub_sku or (options[0] if options else None)
     if not sub_sku or not cat.get(sub_sku):
         raise ValueError("No substitute in stock. Call the retailer or reject the order.")
-    old, new = cat.get(l["sku"]), cat.get(sub_sku)
-    o["pending_sub"] = {"line": i, "from": l["sku"], "to": sub_sku, "prev_status": o["status"], "asked_at": now()}
+    old, new = cat.get(ln["sku"]), cat.get(sub_sku)
+    o["pending_sub"] = {"line": i, "from": ln["sku"], "to": sub_sku, "prev_status": o["status"], "asked_at": now()}
     prev = o["status"]
     o["status"] = WAITING
     o["audit"].append({"at": now(), "event": f'{old["name"]} out of stock ({"found at recheck" if reason == "recheck" else "marked by operator"}); '
@@ -283,8 +292,8 @@ def request_substitution(store, oid, i, sub_sku=None, reason="operator"):
     conv["sub"] = {"oid": oid, "line": i, "to": sub_sku}
     store.save_conversation(conv)
     store.add_message(o["retailer_id"], "bot",
-                      f'Order {oid}: {old["name"]} ka stock khatam ho gaya. Uski jagah {l["qty"]} {l["unit"]} {new["name"]} '
-                      f'(₹{units_of(new, l["qty"], l["unit"]) * new["price"]:,.0f}) bhej dein? Haan ya nahi?',
+                      f'Order {oid}: {old["name"]} ka stock khatam ho gaya. Uski jagah {ln["qty"]} {ln["unit"]} {new["name"]} '
+                      f'(₹{units_of(new, ln["qty"], ln["unit"]) * new["price"]:,.0f}) bhej dein? Haan ya nahi?',
                       {"notice": True, "buttons": ["Haan, badal do", "Nahi, hata do"]})
     store.log_usage(o["retailer_id"], "bot_message")
     return o
@@ -295,14 +304,14 @@ def resolve_substitution(store, t, conv, yes: bool):
     o, cat = store.order(sub["oid"]), store.catalogue(exclude_order=sub["oid"])
     if not o or o["status"] != WAITING:
         return t.say("Yeh sawaal ab khatam ho gaya hai.")
-    ps, l = o.pop("pending_sub"), o["lines"][sub["line"]]
+    ps, ln = o.pop("pending_sub"), o["lines"][sub["line"]]
     old, new = cat.get(ps["from"]), cat.get(ps["to"])
     if yes:
-        l.update(sku=ps["to"], substituted_from=ps["from"], approved=True,
-                 src=f'{l["src"]} · substitute accepted by retailer')
+        ln.update(sku=ps["to"], substituted_from=ps["from"], approved=True,
+                 src=f'{ln["src"]} · substitute accepted by retailer')
         o["audit"].append({"at": now(), "event": f'Retailer said yes: {old["name"]} replaced by {new["name"]}'})
     else:
-        l.update(removed=True, approved=True, src=f'{l["src"]} · removed by retailer')
+        ln.update(removed=True, approved=True, src=f'{ln["src"]} · removed by retailer')
         o["audit"].append({"at": now(), "event": f'Retailer said no: {old["name"]} removed from the order'})
     o["total"] = _total(o["lines"], cat)
     retailer = store.retailer(o["retailer_id"], exclude_order=o["id"])

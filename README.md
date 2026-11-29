@@ -115,23 +115,24 @@ Stack: FastAPI, MongoDB, React (Vite), Docker Compose. Optional: Sarvam (speech 
 | Area | What's in place |
 |---|---|
 | Access | Staff log in with `OPERATOR_PASSWORD` (constant-time check, 5 tries a minute) and get a signed session pass valid 12 hours; the password is never stored in the browser. With no password the desk is open only in `DEMO_MODE`; with `DEMO_MODE=false` it refuses to run open, and the web chat becomes staff-only (real retailers come through WhatsApp). Products, stock and balances are staff-only. |
-| Abuse limits | Per-client rate limits on chat (30/min) and voice (20/min); 500-character messages; 2 MB voice notes |
-| Data integrity | Unique indexes (no duplicate products, retailers or orders), idempotent order creation, compare-and-set status changes, one message at a time per retailer, stock and credit committed by open orders |
+| Abuse and cost limits | Per-client rate limits on chat (30/min) and voice (20/min), with idle clients cleared from memory; client IP read from `X-Forwarded-For` only when `TRUST_PROXY=true`; a daily cap on paid AI calls (`AI_DAILY_LIMIT`, default 2,000), after which the free paths take over; 500-character messages; 2 MB voice notes; unknown retailer IDs rejected |
+| Data integrity | Unique indexes (no duplicate products, retailers or orders), idempotent order creation, compare-and-set status changes, one message at a time per retailer, stock and credit committed by open orders; stock re-checked at the moment of "haan" in the same locked step as the order insert (an order whose stock was taken meanwhile goes to review); payments lower dues in one atomic update |
 | AI reliability | System prompt with few-shot examples; transcript treated as untrusted data; only a shortlist of relevant products sent; one retry, then circuit breaker; every model output validated against the catalogue; rules fallback; prompt version stored |
-| Observability | JSON logs with request IDs, latency and error counts per route at `/api/ops`, AI success/fallback counters, `/api/health` container health check |
+| Observability | JSON logs with request IDs, latency and error counts per route at `/api/ops`, AI success/fallback counters, `/api/health` container health check; unknown `/api/...` addresses return 404; a startup warning when `DEMO_MODE` is on |
 | Security headers | CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy; CSV export protected from formula injection; container runs as a non-root user |
-| Quality gates | 48 tests (87% backend coverage), interpretation accuracy script (`backend/eval`), GitHub Actions CI for tests, eval, web build and Docker build |
+| Quality gates | 72 backend tests (90% coverage) and frontend smoke tests (Vitest), lint (ruff), interpretation accuracy script (`backend/eval`), dependencies with no known vulnerabilities (pip-audit, npm audit), GitHub Actions CI for lint, tests, eval, web build and Docker build |
 
-Still needed for a real launch (see the review): retailer identity from the WhatsApp sender number, a queue between WhatsApp and the AI workers, managed MongoDB with auth and backups, and a larger evaluation set of real voice notes.
+Still needed for a real launch: retailer identity from the WhatsApp sender number, a queue between WhatsApp and the AI workers, managed MongoDB with auth and backups, a MongoDB transaction (instead of the in-process lock) and a shared rate-limit and AI-budget counter (Redis) once there is more than one server, and a larger evaluation set of real voice notes.
 
 ## Tests
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest
+cd backend && pip install -r requirements-dev.txt && ruff check . && pytest
 python eval/run_eval.py          # interpretation accuracy on the golden set
+cd ../web && npm ci && npm test  # frontend smoke tests
 ```
 
-Covers the main order, out-of-stock substitutions (accept, decline, automatic on recheck), balance, order status and call-back requests, clarification, duplicate protection, credit review, learning on the next order, stock cases, repeat order, AI output validation, the AI-failure fallback, and Sarvam speech in and out (mocked).
+Covers the main order, out-of-stock substitutions (accept, decline, automatic on recheck), balance, order status and call-back requests, clarification, duplicate protection, credit review, learning on the next order, stock cases, repeat order, AI output validation, the AI-failure fallback, Sarvam speech in and out (mocked), the daily AI cap, stock taken between read-back and "haan", input validation and rate-limiter clean-up.
 
 ## Project structure
 

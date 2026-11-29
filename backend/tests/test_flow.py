@@ -133,7 +133,7 @@ def test_ai_failure_falls_back_to_rules(client, monkeypatch):
     def boom(*a, **k):
         raise TimeoutError()
     monkeypatch.setattr(ai.httpx, "post", boom)
-    text, mode = say(client, "Lifebuoy 2 carton")
+    _, mode = say(client, "Lifebuoy 2 carton")
     assert mode == "confirm"
     client.post("/api/chat", json={"retailer_id": "r1", "text": "haan"})
     assert client.get("/api/orders").json()[0]["engine"].startswith("rules fallback")
@@ -169,7 +169,7 @@ def test_question_mid_order_keeps_the_draft(client):
 
 
 def test_order_with_numbers_is_not_a_question(client):
-    text, mode = say(client, "Lifebuoy 2 carton, status jaldi")
+    _, mode = say(client, "Lifebuoy 2 carton, status jaldi")
     assert mode == "confirm"
 
 

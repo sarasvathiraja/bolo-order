@@ -69,7 +69,7 @@ RETAILERS = [
 
 def product_docs():
     keys = ("sku", "name", "cat", "brand", "rank", "per_carton", "price", "stock", "aliases")
-    return [dict(zip(keys, row)) for row in PRODUCTS]
+    return [dict(zip(keys, row, strict=True)) for row in PRODUCTS]
 
 
 # One sample trade scheme, to show how distributors and brands can lift order value.

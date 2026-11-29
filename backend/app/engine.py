@@ -12,7 +12,10 @@ from .lang import to_hinglish
 NUM = {"ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6,
        "saat": 7, "aath": 8, "nau": 9, "das": 10, "barah": 12, "pandrah": 15, "bees": 20, "pachas": 50}
 UNIT_RE = re.compile(r"^(carton|cartons|peti|petti|dabba|dabbe|dibba|dibbe|packet|packets|pkt|darjan|dozen|piece|pieces|pc|bottle|bottles|kilo|kg)$")
-FILLERS = set("bhai bhaiya ji woh vo wo wala wale wali ke ka ki bhej bhejna dena de please aur and chahiye order mujhe hume hamein bhi sir".split())
+FILLERS = {
+    "bhai", "bhaiya", "ji", "woh", "vo", "wo", "wala", "wale", "wali", "ke", "ka", "ki", "bhej", "bhejna",
+    "dena", "de", "please", "aur", "and", "chahiye", "order", "mujhe", "hume", "hamein", "bhi", "sir",
+}
 GENERIC = {"tel": "oil", "oil": "oil", "sabun": "soap", "soap": "soap", "powder": "detergent",
            "biscuit": "biscuit", "chai": "tea", "patti": "tea", "atta": "atta", "noodles": "noodles"}
 YES_RE = re.compile(r"\b(haan|haa|ha|han|ok|okay|theek|thik|sahi|yes|bhej do)\b")
@@ -166,7 +169,8 @@ def split_items(seg: str) -> list:
         if product_first:  # "<product> <qty> <unit>": the next item starts right after the unit
             unit_at = next((j for j in range(prev + 1, min(prev + 3, q)) if UNIT_RE.match(words[j])), prev)  # "2 bade packet"
             cut = unit_at + 1
-        out.append(" ".join(words[start:cut])); start = cut
+        out.append(" ".join(words[start:cut]))
+        start = cut
     out.append(" ".join(words[start:]))
     return [x for x in out if x.strip()]
 

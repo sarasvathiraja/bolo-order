@@ -86,9 +86,11 @@ def tamil_to_latin(word: str) -> str:
     while i < len(word):
         ch, nxt = word[i], word[i + 1] if i + 1 < len(word) else ""
         if ch == "ஃ" and nxt == "ப":  # ஃப is "f"
-            out.append("f"); i += 2
+            out.append("f")
+            i += 2
             if i < len(word) and word[i] in _S:
-                out.append(_S[word[i]]); i += 1
+                out.append(_S[word[i]])
+                i += 1
             elif i < len(word) and word[i] == "்":
                 i += 1
             else:
@@ -99,7 +101,8 @@ def tamil_to_latin(word: str) -> str:
         elif ch in _C:
             out.append(_C[ch])
             if nxt in _S:
-                out.append(_S[nxt]); i += 1
+                out.append(_S[nxt])
+                i += 1
             elif nxt == "்":
                 i += 1
             else:

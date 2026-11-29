@@ -2,6 +2,7 @@
 can serve many distributors, each with its own catalogue, retailers and
 learned vocabulary."""
 import datetime as dt
+import threading
 
 from pymongo import ASCENDING, DESCENDING, MongoClient, ReturnDocument
 from pymongo.errors import DuplicateKeyError
@@ -20,6 +21,9 @@ class Store:
     def __init__(self, db, distributor_id: str = seed.DISTRIBUTOR["id"]):
         self.db = db
         self.did = distributor_id
+        # Stock check and order insert run as one step, so two retailers can't both take the last units.
+        # One process here; with several instances this becomes a MongoDB transaction.
+        self.order_lock = threading.RLock()
 
     @classmethod
     def connect(cls, url: str, name: str = "bolo_order"):
@@ -82,12 +86,11 @@ class Store:
         return added, updated
 
     def record_payment(self, rid, amount):
+        """Lower dues in one atomic update; an overpayment leaves zero dues, never negative."""
         r = self.db.retailers.find_one_and_update(
-            {"distributor_id": self.did, "id": rid}, {"$inc": {"outstanding": -amount}},
+            {"distributor_id": self.did, "id": rid},
+            [{"$set": {"outstanding": {"$max": [0, {"$subtract": ["$outstanding", amount]}]}}}],
             projection={"_id": 0}, return_document=ReturnDocument.AFTER)
-        if r and r["outstanding"] < 0:  # an overpayment is kept as zero dues, not negative
-            self.db.retailers.update_one({"distributor_id": self.did, "id": rid}, {"$set": {"outstanding": 0}})
-            r["outstanding"] = 0
         if r:
             self.db.payments.insert_one({"distributor_id": self.did, "retailer_id": rid, "amount": amount, "at": now()})
         return r
@@ -103,10 +106,10 @@ class Store:
         products = list(self.db.products.find({"distributor_id": self.did}, {"_id": 0}))
         by_sku = {p["sku"]: p for p in products}
         for o in self.open_orders(exclude_order):
-            for l in o["lines"]:
-                p = by_sku.get(l.get("sku"))
-                if p and not l.get("removed") and l.get("qty"):
-                    p["stock"] -= units_of(p, l["qty"], l["unit"])
+            for ln in o["lines"]:
+                p = by_sku.get(ln.get("sku"))
+                if p and not ln.get("removed") and ln.get("qty"):
+                    p["stock"] -= units_of(p, ln["qty"], ln["unit"])
         return Catalogue(products)
 
     def products(self):
@@ -129,10 +132,10 @@ class Store:
         """On billing, the order value moves to the retailer's outstanding and stock leaves the shelf."""
         self.db.retailers.update_one({"distributor_id": self.did, "id": order["retailer_id"]},
                                      {"$inc": {"outstanding": order["total"]}})
-        for l in order["lines"]:
-            if l.get("sku") and not l.get("removed"):
-                self.db.products.update_one({"distributor_id": self.did, "sku": l["sku"]},
-                                            {"$inc": {"stock": -units_of(cat.get(l["sku"]), l["qty"], l["unit"])}})
+        for ln in order["lines"]:
+            if ln.get("sku") and not ln.get("removed"):
+                self.db.products.update_one({"distributor_id": self.did, "sku": ln["sku"]},
+                                            {"$inc": {"stock": -units_of(cat.get(ln["sku"]), ln["qty"], ln["unit"])}})
 
     def set_stock(self, sku, stock):
         self.db.products.update_one({"distributor_id": self.did, "sku": sku}, {"$set": {"stock": stock}})

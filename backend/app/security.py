@@ -68,8 +68,10 @@ class RateLimiter:
     """Token bucket per key (client + route group). In-memory: one process.
     With several instances, the same logic moves to Redis or the API gateway."""
 
+    SWEEP_EVERY = 1000  # checks between clean-ups of idle clients, so memory stays bounded
+
     def __init__(self):
-        self._buckets, self._lock = {}, threading.Lock()
+        self._buckets, self._lock, self._checks = {}, threading.Lock(), 0
 
     def reset(self):
         with self._lock:
@@ -78,6 +80,9 @@ class RateLimiter:
     def check(self, key: str, per_minute: int):
         now = time.monotonic()
         with self._lock:
+            self._checks += 1
+            if self._checks % self.SWEEP_EVERY == 0:  # a bucket idle for 2+ minutes is full again: drop it
+                self._buckets = {k: v for k, v in self._buckets.items() if now - v[1] < 120}
             tokens, last = self._buckets.get(key, (per_minute, now))
             tokens = min(per_minute, tokens + (now - last) * per_minute / 60)
             if tokens < 1:
@@ -89,12 +94,21 @@ class RateLimiter:
 limiter = RateLimiter()
 
 
+def client_ip(request: Request) -> str:
+    """The caller's IP. Behind a proxy (TRUST_PROXY=true) it's the first X-Forwarded-For address;
+    otherwise the header is ignored, because anyone can set it."""
+    if settings.trust_proxy:
+        fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if fwd:
+            return fwd
+    return request.client.host if request.client else "unknown"
+
+
 def rate_limit(group: str, per_minute: int):
     """FastAPI dependency: limit each client (IP) per route group."""
 
     def dep(request: Request):
-        client = request.client.host if request.client else "unknown"
-        limiter.check(f"{group}:{client}", per_minute)
+        limiter.check(f"{group}:{client_ip(request)}", per_minute)
 
     return dep
 

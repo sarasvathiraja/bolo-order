@@ -11,6 +11,8 @@ services:
       DEMO_MODE: ${DEMO_MODE:-true}
       OPERATOR_PASSWORD: ${OPERATOR_PASSWORD:-}
       SESSION_SECRET: ${SESSION_SECRET:-}
+      AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-2000}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
     depends_on:
       mongo:
         condition: service_healthy

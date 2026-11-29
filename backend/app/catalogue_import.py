@@ -52,7 +52,7 @@ def _num(v, kind, field):
     try:
         x = float(v)
     except ValueError:
-        raise ValueError(f"{field} is not a number")
+        raise ValueError(f"{field} is not a number") from None
     if x < 0:
         raise ValueError(f"{field} cannot be negative")
     return int(x) if kind is int else round(x, 2)
@@ -80,7 +80,7 @@ def parse(data: bytes, filename: str):
                 "rank": _num(rec.get("pack_rank") or "1", int, "pack_rank") or 1,
                 "per_carton": _num(rec.get("per_carton") or "1", int, "per_carton") or 1,
                 "price": _num(rec["price"], float, "price"), "stock": _num(rec["stock"], int, "stock"),
-                "aliases": list(dict.fromkeys(aliases + [brand])),
+                "aliases": list(dict.fromkeys([*aliases, brand])),
             })
             seen.add(sku)
         except ValueError as e:

@@ -32,9 +32,12 @@ def test_template_then_csv_import_adds_and_updates():
 
 def test_excel_import_and_bad_files():
     c = client()
-    wb = Workbook(); ws = wb.active
-    ws.append(["sku", "name", "price", "stock"]); ws.append(["KX1", "Kaveri Rice 5 kg", 320, 50])
-    buf = io.BytesIO(); wb.save(buf)
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["sku", "name", "price", "stock"])
+    ws.append(["KX1", "Kaveri Rice 5 kg", 320, 50])
+    buf = io.BytesIO()
+    wb.save(buf)
     r = c.post("/api/products/import", files={"file": ("p.xlsx", buf.getvalue())}).json()
     assert r["added"] == 1
     assert c.post("/api/products/import", files={"file": ("p.csv", b"name,price\nx,1\n")}).status_code == 400

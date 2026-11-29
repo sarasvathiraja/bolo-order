@@ -33,7 +33,7 @@ def test_tamil_retailer_orders_in_tanglish_and_gets_tamil_replies():
     rep = say(c, "ஆமாம்")  # the translated button is understood
     assert "உறுதி" in rep[-1]["text"] and "டெலிவரி" in rep[-1]["text"]
     o = c.get("/api/orders").json()[0]
-    free = [l for l in o["lines"] if l.get("free")]
+    free = [ln for ln in o["lines"] if ln.get("free")]
     assert free and free[0]["qty"] == 1 and o["total"] == 10 * 72 * 30 + 2 * 210
 
 

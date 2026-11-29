@@ -1,0 +1,15 @@
+# Lint rules checked in CI (ruff check backend)
+target-version = "py312"
+line-length = 150
+
+[lint]
+select = ["E", "F", "W", "B", "BLE", "S", "RUF", "PERF", "SIM"]
+ignore = [
+  "RUF001", "RUF003",  # Hindi and Tamil text and the ₹ sign are intentional
+  "SIM108",            # an if/else block is sometimes clearer than a one-line ternary
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]  # tests use assert and fake passwords
+"eval/*" = ["S101"]
+"app/seed.py" = ["E501"]  # sample catalogue rows read best on one line each

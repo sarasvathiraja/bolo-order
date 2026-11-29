@@ -1,5 +1,6 @@
 """Retailer side: the voice chat (a web stand-in for WhatsApp)."""
 import io
+from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
@@ -49,7 +50,8 @@ def chat(body: ChatIn):
 
 
 @router.post("/chat/audio", dependencies=[VOICE_LIMIT])
-async def chat_audio(retailer_id: str = Form(...), seconds: float = Form(0), audio: UploadFile = File(...)):
+async def chat_audio(retailer_id: Annotated[str, Form(max_length=40)], audio: Annotated[UploadFile, File()],
+                     seconds: Annotated[float, Form(ge=0, le=120)] = 0):
     data = await audio.read(MAX_AUDIO_BYTES + 1)
     if len(data) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "Voice note too long. Please keep it under about 30 seconds.")
@@ -57,22 +59,27 @@ async def chat_audio(retailer_id: str = Form(...), seconds: float = Form(0), aud
     try:
         text = ai.transcribe(store(), retailer_id, data, audio.filename or "note.webm", seconds)
     except KeyError:
-        raise HTTPException(400, "Speech key not set. The browser mic, a sample voice note or typing still work.")
-    except Exception:
+        raise HTTPException(400, "Speech key not set. The browser mic, a sample voice note or typing still work.") from None
+    except ai.BudgetExceeded:
+        raise HTTPException(429, "Today's voice limit is used up. Please type, or use the browser mic.") from None
+    except Exception as e:
         ai.log.exception("speech-to-text failed")
-        raise HTTPException(502, "Speech service unavailable. Please type or use a sample voice note.")
+        raise HTTPException(502, "Speech service unavailable. Please type or use a sample voice note.") from e
     return {"transcript": text}
 
 
 @router.post("/tts", dependencies=[VOICE_LIMIT])
 def tts(body: SpeakIn):
+    retailer_or_404(body.retailer_id)
     try:
         return {"audio": ai.speak(store(), body.retailer_id, body.text), "format": "wav"}
     except KeyError:
-        raise HTTPException(400, "Voice key not set. The browser voice is used instead.")
-    except Exception:
+        raise HTTPException(400, "Voice key not set. The browser voice is used instead.") from None
+    except ai.BudgetExceeded:
+        raise HTTPException(429, "Today's voice limit is used up. The browser voice is used instead.") from None
+    except Exception as e:
         ai.log.exception("text-to-speech failed")
-        raise HTTPException(502, "Voice service unavailable. The browser voice is used instead.")
+        raise HTTPException(502, "Voice service unavailable. The browser voice is used instead.") from e
 
 
 @router.post("/chat/{rid}/lang")
@@ -86,6 +93,7 @@ def set_lang(rid: str, body: LangIn):
 @router.post("/chat/{rid}/reset")
 def reset_chat(rid: str):
     """Start a fresh order (used by the sample voice notes)."""
+    retailer_or_404(rid)
     s = store()
     c = s.conversation(rid)
     c.update(mode="idle", draft=None, q=None)

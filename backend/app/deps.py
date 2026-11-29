@@ -50,4 +50,4 @@ def bad_request(fn, *args, status=400):
     try:
         return fn(*args)
     except ValueError as e:
-        raise HTTPException(status, str(e))
+        raise HTTPException(status, str(e)) from e

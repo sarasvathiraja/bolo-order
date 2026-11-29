@@ -2,25 +2,36 @@
 
 Routes live in app/routes/ by area; this file wires them up and serves the built web app.
 """
+import logging
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .config import settings  # noqa: F401  (re-exported for tests)
+from .config import settings
 from .deps import store, use_store  # noqa: F401  (re-exported for tests)
 from .observability import observe_requests, setup_logging
 from .routes import catalogue, chat, orders, public, retailers
 from .security import SECURITY_HEADERS
 
 setup_logging()
-app = FastAPI(title="Bolo Order", version="1.2")
+app = FastAPI(title="Bolo Order", version="1.3")
+log = logging.getLogger("bolo")
+if settings.demo_mode:
+    log.warning("DEMO_MODE is on: the retailer chat is open%s. Set DEMO_MODE=false and OPERATOR_PASSWORD "
+                "for a real deployment.", "" if settings.operator_password else " and the order desk needs no login")
 
 # Order matters: /api/retailers/dues (staff) before /api/retailers/{rid}/... (chat).
 for r in (public, retailers, orders, catalogue, chat):
     app.include_router(r.router)
+
+
+@app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
+def api_not_found(path: str):
+    """A wrong API address is a clear 404, not the web page."""
+    raise HTTPException(404, "Not found")
 
 
 @app.middleware("http")
