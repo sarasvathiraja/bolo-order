@@ -263,7 +263,8 @@ def reply_intent(store, t, kind, retailer, text):
         text = (f"Aapka bakaya ₹{retailer['outstanding']:,.0f} hai.{pending} Credit limit ₹{retailer['limit']:,.0f} hai, "
                 f"toh abhi ₹{max(avail, 0):,.0f} tak ka order bhej sakte hain.")
         pay = orders.upi_pay(store, retailer)
-        if pay:
+        if pay:  # the three figures the pay card shows side by side
+            pay = {**pay, "dues": retailer["outstanding"], "unbilled": retailer.get("open", 0), "available": max(avail, 0)}
             text += f" UPI se abhi bhar sakte hain: ₹{retailer['outstanding']:,.0f}."
         t.say(text, pay=pay)
     elif kind == "status":

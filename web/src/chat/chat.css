@@ -1,0 +1,78 @@
+/* Retailer chat: WhatsApp-familiar, phone-first, in the Bolo Order design system. Scoped to .phone so it wins over shared rules. */
+.phone { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadowUp); overflow: hidden }
+
+.phone .ph-top { background: var(--primary); color: #fff; padding: 12px 14px; gap: 12px }
+.phone .ph-top .av { width: 40px; height: 40px; border-radius: 12px; background: rgba(255, 255, 255, .16); display: grid; place-items: center; color: #fff }
+.phone .ph-name b { font-size: 15.5px; font-weight: 600; letter-spacing: -.01em }
+.phone .ph-top small { color: #d6efe6; font-size: 12.5px }
+.phone .tts-btn { background: rgba(255, 255, 255, .14); color: #fff; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 12px }
+.phone .tts-btn:hover { background: rgba(255, 255, 255, .24) }
+.phone .tts-btn[aria-pressed=false] { background: transparent; color: #cfe9df }
+
+.phone .who { background: var(--surface); padding: 10px 12px; gap: 8px }
+.phone .who select { border-radius: 12px; border-color: var(--line); background: var(--surface2); font-weight: 500 }
+.phone .who .seg { background: var(--surface2); border-radius: 12px }
+.phone .who .seg button[aria-pressed=true] { background: var(--primary); color: #fff }
+
+.phone .chat { background: var(--chatBg); gap: 10px; padding: 14px 12px }
+.phone .msg { border-radius: 16px; padding: 10px 12px; font-size: 14.5px; box-shadow: 0 1px 1px rgba(15, 26, 20, .06); max-width: 90% }
+.phone .msg.b { border-top-left-radius: 6px } .phone .msg.r { border-top-right-radius: 6px; background: var(--me) }
+.phone .msg.receipt { border-left: 0 } .phone .msg.notice { border-left: 0 }
+.phone .mtext.quiet { color: var(--mute); font-size: 13px; margin-top: 6px }
+.phone .notice-icon { margin-right: 6px; vertical-align: -2px; color: var(--goldInk) } .phone .notice-icon.bad { color: var(--bad) }
+.phone .meta { color: #4a554f; font-size: 12.5px; gap: 4px }
+.phone .ticks { color: var(--primary) }
+.phone .lnk { color: var(--primary); min-width: 32px; padding: 0 6px; margin-right: auto }
+
+.phone .vnote { gap: 10px }
+.phone .vnote .play { width: 34px; height: 34px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center }
+.phone .vnote .wave i { background: #6fae92 }
+.phone .vnote .dur { color: #4a554f; font-size: 12.5px }
+.phone .transcript { color: #2f3a33; font-size: 13.5px; border-top: 1px dashed #b7d9c6; padding-top: 6px; margin-top: 4px }
+
+.phone .rb { background: var(--surface2); border-radius: 14px; padding: 12px 12px 10px; margin-top: 8px; white-space: normal }
+.phone .rb-total { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px; border-bottom: 1px solid var(--line) }
+.phone .rb-total span { font-size: 13px; color: var(--mute); font-weight: 500 }
+.phone .rb-total b { font-size: 28px; font-weight: 650; color: var(--goldInk) }
+.phone .rb-lines { list-style: none; margin: 0; padding: 0 }
+.phone .rb-lines li { display: grid; grid-template-columns: minmax(56px, max-content) minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px }
+.phone .rb-lines li:last-child { border-bottom: 0 }
+.phone .rb-qty { font-weight: 600; color: var(--ink) }
+.phone .rb-name small { display: block; font-size: 12px; color: #5f6a64; margin-top: 1px }
+.phone .rb-amt { font-weight: 500 }
+.phone .rb-lines li.unmatched .rb-name { color: var(--bad) }
+.phone .rb-credit { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: #4a554f; padding-top: 8px; border-top: 1px solid var(--line) }
+.phone .rb-credit b { color: var(--ink) } .phone .rb-credit b.bad { color: var(--bad) }
+.phone .ask-q { font-size: 15px; font-weight: 600; margin: 12px 0 4px }
+.phone .msg .btns { gap: 8px; margin-top: 6px }
+.phone .msg .btns button { min-height: 48px; font-size: 15px; border-radius: 14px; flex: 1 }
+.phone .msg .btns button.ghost { background: var(--surface); border: 1.5px solid var(--line) }
+
+.phone .receipt-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; border-radius: 14px; padding: 12px }
+.phone .receipt-card.done { background: var(--okBg); color: var(--ok) } .phone .receipt-card.wait { background: var(--goldBg); color: var(--goldInk) }
+.phone .receipt-card b { color: var(--ink); font-weight: 600 } .phone .receipt-card > b { font-size: 18px }
+.phone .receipt-card small { display: block; color: #3f4a44; font-size: 12.5px }
+
+.phone .paycard { margin-top: 8px; display: grid; gap: 10px; white-space: normal }
+.phone .pay-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px }
+.phone .pay-figs div { background: var(--surface2); border-radius: 12px; padding: 8px 10px }
+.phone .pay-figs small { display: block; font-size: 12px; color: #5f6a64 } .phone .pay-figs b { font-size: 15px }
+.phone .pay-figs div:first-child { background: var(--goldBg) } .phone .pay-figs div:first-child b { color: var(--goldInk) }
+.phone .pay-row { display: flex; gap: 10px; align-items: center }
+.phone .pay-btn { flex: 1; min-height: 48px; border-radius: 14px; font-size: 15px }
+.phone .paycard img { border-radius: 10px; background: #fff; border: 1px solid var(--line) }
+.phone .demo-note { font-size: 12px; color: #5f6a64 }
+
+.phone .samples { background: var(--surface) }
+.phone .samples-toggle { background: var(--surface2); border-radius: 12px; gap: 6px; font-weight: 500 }
+.phone .sample-row button { background: var(--primarySoft); color: #0b4f3e; border-radius: 999px; font-size: 13px }
+.phone .sample-row button:hover { background: #cdebdf }
+.phone .bar { background: var(--surface); padding: 10px 12px 6px }
+.phone .bar input { background: var(--surface2); border: 1px solid var(--line); border-radius: 24px }
+.phone .mic, .phone .send { background: var(--primary); box-shadow: 0 4px 14px rgba(15, 110, 86, .35) }
+.phone .mic:hover, .phone .send:hover { background: var(--primaryHover) }
+.phone .hint { color: #5f6a64; font-size: 12.5px }
+
+@media (max-width: 760px) {
+  .phone .rb-total b { font-size: 26px }
+}

@@ -175,3 +175,11 @@ def test_tamil_clarifying_question_uses_the_retailers_own_words():
     c.post("/api/chat/r6/reset")
     q = say(c, "எண்ணெய் 10 டப்பா", rid="r6")[-1]["text"]
     assert q.startswith("எண்ணெய்:") and "Tel" not in q  # Tamil script kept, still translated around it
+
+
+def test_ai_yes_no_question_translates():
+    from app import lang
+    q = '"gulabi tikki" matlab Lux 100 g? Haan ya nahi?'
+    ta, hi = lang.tr(q, "ta"), lang.tr(q, "hi")
+    assert "என்றால் Lux 100 g தானா?" in ta and "matlab" not in ta and "Haan" not in ta
+    assert "मतलब Lux 100 g?" in hi and "Haan" not in hi

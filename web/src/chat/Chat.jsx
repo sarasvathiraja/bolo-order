@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp, Mic, SendHorizontal, Sparkles, Store, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { LANGS, langTag, ui as labels } from '../i18n.js'
@@ -6,6 +7,7 @@ import Message from './Message.jsx'
 import { SAMPLES } from './samples.js'
 import { speak } from './speak.js'
 import { useHoldToTalk } from './useHoldToTalk.js'
+import './chat.css'
 
 export default function Chat({ retailers, rid, setRid, status, onChange }) {
   const [msgs, setMsgs] = useState([])
@@ -58,9 +60,10 @@ export default function Chat({ retailers, rid, setRid, status, onChange }) {
   return (
     <section className="phone" aria-label="Retailer voice chat">
       <header className="ph-top">
-        <span className="av">AD</span>
-        <span className="ph-name"><b>{status?.distributor?.name || 'Distributor'}</b><small>WhatsApp-style chat · replies by Bolo Order</small></span>
-        <label className="tts" title="Speak replies aloud"><input type="checkbox" aria-label="Speak replies aloud" checked={voiceOut} onChange={(e) => setVoiceOut(e.target.checked)} /> <span aria-hidden="true">🔊</span></label>
+        <span className="av" aria-hidden="true"><Store className="icon" /></span>
+        <span className="ph-name"><b>{status?.distributor?.name || 'Distributor'}</b><small>{t.replies}</small></span>
+        <button type="button" className="tts-btn" aria-label="Speak replies aloud" aria-pressed={voiceOut} title="Speak replies aloud"
+          onClick={() => setVoiceOut(!voiceOut)}>{voiceOut ? <Volume2 className="icon" aria-hidden="true" /> : <VolumeX className="icon" aria-hidden="true" />}</button>
       </header>
       <div className="who">
         <label>As
@@ -77,7 +80,8 @@ export default function Chat({ retailers, rid, setRid, status, onChange }) {
       </div>
       {note && <div className="note">{note}</div>}
       <div className="samples">
-        <button className="samples-toggle" aria-expanded={menu} onClick={() => setMenu(!menu)}>Try a sample voice note {menu ? '▴' : '▾'}</button>
+        <button className="samples-toggle" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+          <Sparkles className="icon sm" aria-hidden="true" />{t.sample}{menu ? <ChevronUp className="icon sm" aria-hidden="true" /> : <ChevronDown className="icon sm" aria-hidden="true" />}</button>
         {menu && <div className="sample-menu">{SAMPLES.map((g) => (
           <div key={g.group}><small>{g.group}</small>
             <div className="sample-row">{g.items.map((s) => <button key={s.label} onClick={() => pick(s)}>{s.label}</button>)}</div></div>))}
@@ -86,13 +90,13 @@ export default function Chat({ retailers, rid, setRid, status, onChange }) {
       <form className="bar" onSubmit={(e) => { e.preventDefault(); send(text) }}>
         <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={mic.recording ? t.listening : t.type} aria-label="Message" />
         {text.trim()
-          ? <button className="p send" type="submit" disabled={busy} aria-label="Send">➤</button>
+          ? <button className="p send" type="submit" disabled={busy} aria-label="Send"><SendHorizontal className="icon lg" aria-hidden="true" /></button>
           : <button type="button" className={'mic' + (mic.recording ? ' on' : '')} aria-label={t.hold} title={t.hold} style={{ touchAction: 'none' }}
               onPointerDown={mic.start} onPointerUp={() => mic.stop(false)} onPointerLeave={() => mic.stop(true)}>
-              {mic.recording ? <span className="rec-t">0:{String(mic.seconds).padStart(2, '0')}</span> : '🎤'}
+              {mic.recording ? <span className="rec-t">0:{String(mic.seconds).padStart(2, '0')}</span> : <Mic className="icon lg" aria-hidden="true" />}
             </button>}
       </form>
-      <div className="hint">{mic.recording ? t.listening : '🎤 ' + t.hold}</div>
+      <div className="hint">{mic.recording ? t.listening : t.hold}</div>
     </section>
   )
 }
