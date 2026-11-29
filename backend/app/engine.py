@@ -217,7 +217,9 @@ def split_items(seg: str) -> list:
     return [x for x in out if x.strip()]
 
 
-def build_rules(text: str, retailer: dict, learned: list, cat: Catalogue) -> list:
+def build_rules(text: str, retailer: dict, learned: list, cat: Catalogue, bar: float = CONFIDENCE_BAR) -> list:
+    """Rules reading of an order. A match below the distributor's confidence bar is asked ("X matlab Y?"),
+    as the AI path does, instead of failing quietly at submit."""
     out = []
     original = re.sub(r"([,.!?])", r" \1 ", text)
     text = to_hinglish(original)  # Tamil "matrum" -> "aur" before splitting
@@ -230,6 +232,8 @@ def build_rules(text: str, retailer: dict, learned: list, cat: Catalogue) -> lis
             line.update(match_rules(line, retailer, learned, cat))
             line.setdefault("cp", line["conf"])
             line.setdefault("ck", line["conf"])
+            if is_resolved(line) and min(line["cp"], line["ck"]) < bar:
+                line.update(ask=[line["sku"]], kind="confirm", cat_chk=f"Below {bar:.0%}: confirm with the retailer")
         line["eng"] = "rules"
         if text != original and line.get("phrase"):  # Tamil or Tanglish: keep the retailer's own words for the read-back
             line["said"] = original_phrase(original, line["phrase"])

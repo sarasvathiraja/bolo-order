@@ -90,10 +90,11 @@ def record(store, rid, amount, user, mode, reference=None, paid_on=None, notes=N
             "payment": payment(store, p["id"])}
 
 
-def log_reminder(store, rid, kind, by=None):
+def log_reminder(store, rid, kind, by=None, text=None):
     if not store.retailer(rid):
         raise ValueError("No such shop.")
-    store.db.reminders.insert_one({"distributor_id": store.did, "retailer_id": rid, "kind": kind, "at": now(), "by": by})
+    store.db.reminders.insert_one({"distributor_id": store.did, "retailer_id": rid, "kind": kind, "at": now(), "by": by,
+                                   "text": text})
 
 
 def reminders(store, rid=None, hours=None, limit=50):

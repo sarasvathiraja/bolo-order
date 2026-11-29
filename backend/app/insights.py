@@ -286,12 +286,13 @@ def word(store, key):
     return next((r for r in words(store)["rows"] if r["key"] == key), None)
 
 
-def remove_word(store, retailer_id, phrase):
-    """Forget a saved shop word; later orders are matched by the catalogue again. Past orders are unchanged."""
+def remove_word(store, retailer_id, phrase, user=None):
+    """Forget a saved shop word; later orders are matched by the catalogue again. Past orders are unchanged.
+    The one place a learned word is removed (Insights and Products both call it); the removal is logged."""
     found = store.db.aliases.find_one({"distributor_id": store.did, "retailer_id": retailer_id, "phrase": phrase}, {"_id": 0})
-    if not found:
-        raise ValueError("This word is not saved.")
-    store.db.aliases.delete_one({"distributor_id": store.did, "retailer_id": retailer_id, "phrase": phrase})
+    if not found or not store.remove_learned(retailer_id, phrase):
+        raise ValueError("That learned word is not on file any more.")
+    store.log_activity("vocabulary", f'Forgot learned word "{phrase}" → {found["sku"]} for shop {retailer_id}', user, found["sku"])
     return found
 
 

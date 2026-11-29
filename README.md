@@ -167,4 +167,4 @@ All retailers, products, prices and balances are sample data.
 
 ### Owner account recovery
 
-Staff who forget their password ask the owner, who resets it in Setup → Staff. The owner account itself is recovered on the server: set a new `OPERATOR_PASSWORD` in `.env` and restart (`docker compose up -d`). At the next sign-in the `owner` account takes that password and is switched back on.
+Staff who forget their password ask the owner, who resets it in Setup → Staff. The owner account itself is recovered on the server: set a new `OPERATOR_PASSWORD` in `.env` and restart (`docker compose up -d`). At the next sign-in the `owner` account takes that password, gets the owner role back and is switched back on. This happens only when `OPERATOR_PASSWORD` itself changes (the server keeps a salted hash of the value it last applied), so a password reset or turn-off of `owner` done in Setup → Staff stays in place across sign-ins and restarts.

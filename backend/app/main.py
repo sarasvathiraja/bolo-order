@@ -7,7 +7,8 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import settings
@@ -26,6 +27,15 @@ if settings.demo_mode:
 # Order matters: /api/retailers/dues (staff) before /api/retailers/{rid}/... (chat).
 for r in (public, staff, retailers, orders, insights, catalogue, agents, diagnostics, chat):
     app.include_router(r.router)
+
+
+@app.exception_handler(RequestValidationError)
+async def _invalid(request: Request, exc: RequestValidationError):
+    """422 with where and why only: the sent values (input, ctx) are dropped, so NaN or huge bodies can't break the reply
+    or be echoed back."""
+    errors = [{"type": e.get("type"), "loc": [x if isinstance(x, (str, int)) else str(x) for x in e.get("loc", ())],
+               "msg": str(e.get("msg", ""))} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)

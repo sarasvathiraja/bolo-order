@@ -8,8 +8,8 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from .. import catalogue_import, lang
-from ..deps import OPERATOR, OWNER, store
+from .. import catalogue_import, insights, lang
+from ..deps import OPERATOR, OWNER, bad_request, store
 
 router = APIRouter(prefix="/api/products")
 log = logging.getLogger("bolo")
@@ -54,11 +54,7 @@ class LearnedIn(BaseModel):
 @router.post("/learned/remove")
 def remove_learned(body: LearnedIn, user: dict = OWNER):
     """Forget a word learned from a staff correction (e.g. a wrong correction)."""
-    s = store()
-    hit = next((a for a in s.learned(body.retailer_id) if a["phrase"] == body.phrase), None)
-    if not hit or not s.remove_learned(body.retailer_id, body.phrase):
-        raise HTTPException(404, "That learned word is not on file any more.")
-    s.log_activity("vocabulary", f'Forgot learned word "{body.phrase}" → {hit["sku"]} for shop {body.retailer_id}', user, hit["sku"])
+    bad_request(insights.remove_word, store(), body.retailer_id, body.phrase, user, status=404)
     return {"ok": True}
 
 

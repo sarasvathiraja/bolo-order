@@ -10,11 +10,13 @@ so a price-only file never wipes categories or words. preview() shows every chan
 """
 import csv
 import io
+import math
 import re
 
 REQUIRED = ("sku", "name", "price", "stock")
 HEADERS = ("sku", "name", "category", "brand", "pack_rank", "per_carton", "price", "stock", "aliases", "description")
 MAX_ROWS = 5000
+LIMITS = {"price": 1e7, "stock": 1e8, "pack_rank": 99, "per_carton": 10_000}  # as the product form (ProductIn)
 SAMPLE = [
     ("LB125", "Lifebuoy 125 g", "soap", "lifebuoy", 1, 72, 30, 4000, "laal sabun|lal sabun|lifebuoy", "Red soap, 125 g bar"),
     ("NB1L", "Nandini Toned Milk 1 L", "dairy", "nandini", 1, 12, 54, 300, "nandini|nandini milk|haal", ""),
@@ -55,8 +57,12 @@ def _num(v, kind, field):
         x = float(v)
     except ValueError:
         raise ValueError(f"{field} is not a number") from None
+    if not math.isfinite(x):
+        raise ValueError(f"{field} is not a number")
     if x < 0:
         raise ValueError(f"{field} cannot be negative")
+    if x > LIMITS.get(field, 1e8):
+        raise ValueError(f"{field} is too large (up to {LIMITS.get(field, 1e8):,.0f})")
     return int(x) if kind is int else round(x, 2)
 
 

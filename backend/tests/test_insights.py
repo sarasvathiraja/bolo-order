@@ -125,21 +125,26 @@ def test_estimates_show_their_inputs(client):
     assert msg["amount"] == m["usage"]["bot_message"] and msg["rate"] == m["rates"]["message"]
 
 
-def test_remove_word_needs_a_manager_and_really_forgets(client, monkeypatch, fresh_store):
+def test_remove_word_needs_an_owner_and_really_forgets(client, monkeypatch, fresh_store):
     make_orders(client)
     monkeypatch.setattr(main.settings, "operator_password", "Owner-pass-1")
     staff.ensure_demo_staff(fresh_store)
 
-    def login(u):
-        return {"X-Operator-Token": client.post("/api/login", json={"username": u, "password": staff.DEMO_PASSWORD}).json()["token"]}
+    tokens = {}
+
+    def login(u):  # one sign-in per person: the login rate limit allows only a few
+        if u not in tokens:
+            tokens[u] = client.post("/api/login", json={"username": u, "password": staff.DEMO_PASSWORD}).json()["token"]
+        return {"X-Operator-Token": tokens[u]}
     body = {"retailer_id": "r1", "phrase": "gulabi tikki"}
     assert client.get("/api/insights/words").status_code == 401
     assert client.get("/api/insights/words", headers=login("ravi")).status_code == 200  # read-only lists: any staff
     assert client.post("/api/insights/words/remove", json=body, headers=login("ravi")).status_code == 403
-    r = client.post("/api/insights/words/remove", json=body, headers=login("vikram"))
-    assert r.status_code == 200 and r.json()["removed"]["sku"] == "LX100" and "Vikram" in r.json()["by"]
+    assert client.post("/api/insights/words/remove", json=body, headers=login("vikram")).status_code == 403  # owner only
+    r = client.post("/api/insights/words/remove", json=body, headers=login("asha"))
+    assert r.status_code == 200 and r.json()["removed"]["sku"] == "LX100" and "Asha" in r.json()["by"]
     assert client.get("/api/metrics", headers=login("vikram")).json()["learned_aliases"] == 0
-    assert client.post("/api/insights/words/remove", json=body, headers=login("vikram")).status_code == 404
+    assert client.post("/api/insights/words/remove", json=body, headers=login("asha")).status_code == 404
     monkeypatch.setattr(main.settings, "operator_password", "")
     out = say(client, "Gulabi tikki 3 packet")  # matched by the catalogue again, not the removed word
     assert "Lux 100 g" not in out["replies"][-1]["text"]
