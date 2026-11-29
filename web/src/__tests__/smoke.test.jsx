@@ -77,6 +77,9 @@ test('agents tab: next best actions, linked answers, history, and send logs a re
   act(() => root.render(<Agents tick={0} />))
   await settle()
   expect(el.textContent).toContain('Murugan Stores')
+  expect([...el.querySelectorAll('.ag-tile')].map((t) => [t.getAttribute('href'), t.querySelector('b').textContent]))
+    .toEqual([['#/agents?view=reorder', '1'], ['#/agents?view=collections', '1'], ['#/agents?view=actions', '1']])  // counts equal the lists
+  expect(el.textContent).toContain('Collections Agent')
   expect(el.querySelector('.nba').textContent).toContain('Collect ₹14,500 overdue')
   expect(el.querySelector('.draft[lang=ta]')).not.toBeNull()
   expect(el.querySelectorAll('a.wa-link').length).toBe(3)
@@ -109,6 +112,9 @@ test('agents tab: next best actions, linked answers, history, and send logs a re
   expect(el.querySelector('[role=menu]')).not.toBeNull()
   act(() => menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
   expect(el.querySelector('[role=menu]')).toBeNull()
+  act(() => { window.location.hash = '#/agents?view=actions'; window.dispatchEvent(new Event('hashchange')) })  // priority actions page
+  expect(el.querySelectorAll('.nba-item').length).toBe(1)
+  expect(el.querySelector('.back-ln').textContent).toBe('AI Team')
 })
 
 test('today: home renders KPIs, sections, empty text and actions from the server', async () => {

@@ -25,7 +25,7 @@ export default function Overview({ more, onOpenShop, perms }) {
     ['Open order queue', ClipboardList, href('orders', { show: 'action' }), true],
     ['Record a payment', Wallet, href('money/dues'), perms.payments],
     ['Send payment reminders', MessageCircle, href('agents'), true],
-    ['Ask the co-pilot', Sparkles, href('agents'), true],
+    ['Ask Bolo', Sparkles, href('agents'), true],
     ['Add a product', PackagePlus, href('setup', { tab: 'products' }), perms.settings],
   ].filter((x) => x[3])
   return (

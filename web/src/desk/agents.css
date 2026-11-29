@@ -1,4 +1,4 @@
-/* Agents screen: co-pilot hero, priority actions, agent cards and full list pages. Builds on shell.css tokens. */
+/* AI Team screen: summary tiles, what needs your attention, agent cards, Ask Bolo, and full list pages. Builds on shell.css tokens. */
 .app .agents { display: grid; gap: 18px; min-width: 0 }
 .app .agents .page-title h2 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -.01em }
 .app .agents .page-title p { margin: 2px 0 0; color: var(--mute); font-size: 14.5px }
@@ -178,3 +178,32 @@
 .app .agents [hidden] { display: none !important }
 .app .tools .search { flex: 0 1 320px; width: auto } .app .tools .sort { flex: none; width: auto; margin: 0 }
 @media (max-width: 760px) { .app .tools .search { flex: 1 1 100% } }
+
+/* AI Team overview: summary tiles */
+.app .ag-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px }
+.app .agents a.ag-tile { display: grid; gap: 6px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: var(--shadow);
+  color: var(--ink); text-decoration: none; transition: border-color .15s, transform .15s }
+.app .agents a.ag-tile:hover { border-color: var(--primary); transform: translateY(-1px) }
+.app .ag-tile b { font-size: 30px; font-weight: 650; line-height: 1.1 }
+.app .ag-tile .tile-ic { width: 38px; height: 38px; border-radius: 999px; display: grid; place-items: center; background: var(--primarySoft); color: var(--primary) }
+.app .ag-tile.t-reorder { background: linear-gradient(135deg, #eef6f0, #fff) }
+.app .ag-tile.t-collections { background: linear-gradient(135deg, #fbf5e2, #fff) } .app .ag-tile.t-collections .tile-ic { background: var(--goldBg); color: #b7791f }
+.app .ag-tile.t-actions { background: linear-gradient(135deg, #f3effb, #fff) } .app .ag-tile.t-actions .tile-ic { background: #e9e1f8; color: #6b46c1 }
+.app .ag-tile .tile-label { text-transform: none; letter-spacing: 0; color: var(--ink); display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 500 }
+.app .agent-cols { display: grid; gap: 18px }
+@media (min-width: 1180px) { .app .agent-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) } }
+.app .agents .tagline { margin: 4px 0 0; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--primary) }
+
+/* Ask Bolo: smaller, at the bottom */
+.app .ask-bolo { gap: 10px; padding: 14px 18px }
+.app .ask-bolo h3 { font-size: 16.5px }
+.app .ask-bolo .assist-name { font-size: 12.5px; font-weight: 500; color: var(--mute) }
+.app .ask-bolo .agent-sub { margin: 0 }
+.app .ask-bolo .copilot-head .mark { width: 34px; height: 34px; border-radius: 10px }
+.app .ask-bolo .qs button { min-height: 36px; font-size: 13.5px }
+.app .ask-bolo .conv { max-height: 380px }
+.app .turn .bot { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; align-items: start; margin-top: 8px }
+.app .turn .bot .answer { margin-top: 0; max-width: 92% }
+.app .turn .bot .bad { margin: 0 }
+.app .bot-ic { color: var(--primary); padding-top: 10px }
+@media (max-width: 760px) { .app .ag-tiles { grid-template-columns: 1fr } .app .ag-tile b { font-size: 24px } }
