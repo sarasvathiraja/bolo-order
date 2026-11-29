@@ -1,14 +1,19 @@
 /* Bolo Order: one calm theme. White page, soft grey surfaces, black pill buttons, pastel chips. */
 :root {
-  --bg: #ffffff; --surface: #f6f6f4; --surface2: #efefec; --card: #ffffff;
-  --ink: #141414; --mute: #6b6b6b; --line: #e7e7e3;
-  --primary: #141414; --onPrimary: #ffffff;
-  --ok: #1e7a4c; --okBg: #e6f4ec; --warn: #9a6200; --warnBg: #fdf1d8; --bad: #b3261e; --badBg: #fbe5e3;
-  --info: #2f4fd1; --infoBg: #e9edfd; --muteBg: #eeeeec;
-  --wa: #075e54; --chatBg: #f1ede6; --me: #dcf3c8;
-  --r: 14px; --pill: 999px;
-  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--ink); background: var(--bg);
-  -webkit-font-smoothing: antialiased;
+  /* Design system (Swing Studio family): green primary, gold for money and attention, mint for done, red for blocked */
+  --bg: #f6f7f5; --surface: #ffffff; --surface2: #f1f3ef; --card: #ffffff;
+  --ink: #0f1a14; --mute: #5b6660; --line: #e3e7e2;
+  --primary: #0f6e56; --primaryHover: #0b5a46; --onPrimary: #ffffff; --primarySoft: #e1f5ee;
+  --gold: #b8860b; --goldInk: #6b4a04; --goldBg: #fbf1d9;
+  --ok: #1d7a55; --okBg: #e3f4ea; --warn: #8a5a00; --warnBg: #fbf1d9; --bad: #b42318; --badBg: #fdecea;
+  --info: #2440b3; --infoBg: #e9edfd; --muteBg: #eef0ec;
+  --wa: #0f6e56; --chatBg: #eef2ee; --me: #dff3e7;
+  --r: 16px; --pill: 999px;
+  --shadow: 0 1px 2px rgba(15, 26, 20, .06), 0 4px 14px rgba(15, 26, 20, .05);
+  --shadowUp: 0 2px 6px rgba(15, 26, 20, .08), 0 10px 28px rgba(15, 26, 20, .08);
+  font-family: 'Geist Variable', Geist, Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink); background: var(--bg);
+  -webkit-font-smoothing: antialiased; font-feature-settings: 'tnum' 1;
 }
 * { box-sizing: border-box }
 body { margin: 0 }
@@ -24,7 +29,7 @@ button, .button { font-size: 14px; min-height: 40px; border-radius: var(--pill);
   transition: background .15s, opacity .15s }
 button:hover, .button:hover { background: #e4e4e0 }
 button.p, .button.p { background: var(--primary); color: var(--onPrimary); font-weight: 500 }
-button.p:hover, .button.p:hover { background: #333 }
+button.p:hover, .button.p:hover { background: var(--primaryHover) }
 button.wa { background: #25d366; color: #05301a; font-weight: 600 } button.wa:hover { background: #1fbd5b }
 button.small, .button.small { min-height: 30px; font-size: 12.5px; padding: 2px 12px }
 button:disabled { opacity: .4; cursor: default }
@@ -67,7 +72,7 @@ input, select { border: 1px solid var(--line); border-radius: 10px; background: 
 .desk { display: grid; gap: 16px }
 .deskhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 4px 2px 0 }
 .deskhead h2 { margin: 0; font-size: 20px; font-weight: 600 } .deskhead .sub { margin: 2px 0 0 }
-.panel { background: var(--surface); border-radius: var(--r); padding: 18px 20px }
+.panel { background: var(--surface); border-radius: var(--r); padding: 18px 20px; border: 1px solid var(--line); box-shadow: var(--shadow) }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px }
 .panel h2 { font-size: 17px; font-weight: 600; margin: 0 }
 .panel h3 { font-size: 15px; font-weight: 600; margin: 18px 0 4px }
@@ -259,3 +264,20 @@ pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10
 .pay-inline { display: flex; gap: 6px; align-items: center } .pay-inline input { width: 140px; min-height: 32px; border-radius: var(--pill) }
 @media (pointer: coarse) { .pay-inline input { min-height: 44px } }
 @media (max-width: 760px) { .kpis-row { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+
+/* ---------- design system additions ---------- */
+body { background: var(--bg) }
+.icon { width: 18px; height: 18px; flex: none; stroke-width: 2 } .icon.sm { width: 15px; height: 15px } .icon.lg { width: 22px; height: 22px }
+button .icon, .button .icon, .chip .icon { vertical-align: -3px }
+.chip { display: inline-flex; align-items: center; gap: 4px }
+.chip.gold { color: var(--goldInk); background: var(--goldBg) }
+.money { font-variant-numeric: tabular-nums; letter-spacing: -.01em }
+.hero-num { font-size: 32px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1 }
+.btn-danger { background: var(--bad); color: #fff } .btn-danger:hover { background: #8f1c13 }
+.btn-gold { background: var(--gold); color: #fff; font-weight: 500 } .btn-gold:hover { background: #966d08 }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow) }
+.info-tip { display: inline-flex; color: var(--mute); cursor: help } .info-tip:hover { color: var(--ink) }
+@media (prefers-reduced-motion: no-preference) {
+  .card, .panel, button, .button { transition: box-shadow .18s ease, transform .18s ease, background .15s ease }
+  .card.hoverable:hover { box-shadow: var(--shadowUp); transform: translateY(-1px) }
+}
