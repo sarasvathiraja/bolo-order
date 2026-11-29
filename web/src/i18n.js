@@ -32,5 +32,8 @@ const UNITS = {
 export const langTag = (text, lang) =>
   /[\u0B80-\u0BFF]/.test(text || '') ? 'ta' : /[\u0900-\u097F]/.test(text || '') ? 'hi' : lang === 'ta' ? 'ta-Latn' : 'hi-Latn'
 
+// The tag for labels written in the chosen reply language (units, totals).
+export const uiLang = (lang) => (lang === 'ta' ? 'ta' : lang === 'hi' ? 'hi' : 'hi-Latn')
+
 export const ui = (lang) => UI[lang] || UI.hinglish
 export const unit = (u, lang) => UNITS[lang]?.[u] || u

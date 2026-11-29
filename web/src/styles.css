@@ -177,8 +177,9 @@ pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10
 /* Touch screens: every control at least 44 px tall, the recommended finger size */
 @media (pointer: coarse) {
   button, .button, select, input, .seg button, .views button, .pills button, .tabs button, .sample-row button,
-  .samples-toggle, button.small, .lnk, .who select, .t select, .nudge select, .oos select, .picker input, .paid input { min-height: 44px }
-  .seg button { padding: 2px 12px }
+  .samples-toggle, button.small, .lnk, .who select, .t select, .nudge select, .oos select, .picker input, .paid input,
+  .filters > input { min-height: 44px }
+  .seg button { padding: 2px 12px; min-width: 44px }
 }
 
 @media (prefers-reduced-motion: reduce) { .mic.on, tr.fresh { animation: none } }

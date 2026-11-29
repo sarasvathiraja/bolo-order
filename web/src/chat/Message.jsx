@@ -1,5 +1,5 @@
 import { rupee } from '../api.js'
-import { langTag, ui as labels, unit } from '../i18n.js'
+import { langTag, ui as labels, uiLang, unit } from '../i18n.js'
 
 const time = (at) => (at ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
 const noteSeconds = (t) => Math.max(2, Math.min(30, Math.round((t || '').split(/\s+/).length * 0.45)))
@@ -17,7 +17,7 @@ export function VoiceNote({ text }) {
 export function OrderCard({ card, lang }) {
   const t = labels(lang)
   return (
-    <div className="card">
+    <div className="card" lang={uiLang(lang)}>
       <table><tbody>{card.rows.map((r, i) => (
         <tr key={i}>
           <td>{(r.qty ?? '?') + ' ' + unit(r.unit, lang)}</td>
@@ -55,7 +55,7 @@ export default function Message({ m, rid, showButtons, onButton, onEdit }) {
       {m.card && <OrderCard card={m.card} lang={m.lang} />}
       {m.pay && <PayCard pay={m.pay} rid={rid} lang={m.lang} />}
       {showButtons && m.buttons && (
-        <div className="btns">{m.buttons.map((b, k) => <button key={b} className={k === 0 ? 'p' : ''} onClick={() => onButton(b)}>{b}</button>)}</div>
+        <div className="btns" lang={langTag(m.buttons.join(' '), m.lang)}>{m.buttons.map((b, k) => <button key={b} className={k === 0 ? 'p' : ''} onClick={() => onButton(b)}>{b}</button>)}</div>
       )}
       <div className="meta">
         {voice && <button className="lnk" title="Edit transcript" aria-label="Edit transcript" onClick={() => onEdit(m.text)}>✎ edit</button>}
