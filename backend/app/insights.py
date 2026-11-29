@@ -7,7 +7,7 @@ checks that the totals here always equal GET /api/metrics. Nothing is estimated 
 import datetime as dt
 
 from .orders import CANCELLED, EXPORTED, READY, REJECTED, REVIEW
-from .store import now
+from .store import IST, now
 
 
 def _utc(t):
@@ -49,12 +49,89 @@ def _rate(n, d):
     return {"value": n, "total": d, "share": _share(n, d)}
 
 
+# ---------- reporting period ----------
+PERIOD_LABELS = {1: "Today", 7: "Last 7 days", 30: "Last 30 days"}
+
+
+def window(days, t=None):
+    """[start, end) of the last `days` calendar days in India time, today included (days=1 is today since midnight)."""
+    t = t or now()
+    start = dt.datetime.combine(t.astimezone(IST).date() - dt.timedelta(days=days - 1), dt.time(), IST)
+    return start.astimezone(dt.timezone.utc), t
+
+
+class PeriodStore:
+    """The same store, seeing only records made in [start, end): orders, call requests, learned words and usage.
+    Everything else (shops, products, credit) is passed through, so every rule runs unchanged on the period."""
+
+    def __init__(self, store, start, end, days=None):
+        self._s, self.start, self.end, self.days = store, start, end, days
+
+    def __getattr__(self, name):
+        return getattr(self._s, name)
+
+    def _in(self, t):
+        t = _utc(t)
+        return t is not None and self.start <= t < self.end
+
+    def orders(self):
+        return [o for o in self._s.orders() if self._in(o["created_at"])]
+
+    def handoffs(self):
+        return [h for h in self._s.handoffs() if self._in(h["at"])]
+
+    def learned(self, rid=None):
+        return [a for a in self._s.learned(rid) if self._in(a.get("at"))]
+
+    def usage_totals(self):
+        out = {}
+        for u in self._s.db.usage.find({"distributor_id": self._s.did}):
+            if self._in(u.get("at")):
+                out[u["kind"]] = out.get(u["kind"], 0) + u["amount"]
+        return out
+
+
+def scoped(store, days=None):
+    """The store for a period of the last `days` days; the whole store when days is None (all time)."""
+    if not days:
+        return store
+    start, end = window(days)
+    return PeriodStore(store, start, end, days)
+
+
+def previous(store, days):
+    """The same length of time just before the period (for a 'vs previous 7 days' comparison)."""
+    start, _ = window(days)
+    return PeriodStore(store, start - dt.timedelta(days=days), start, days)
+
+
 def period(store):
-    """The reporting period: every order so far (the screen has no date filter yet)."""
+    """The reporting period: every order so far, or the chosen last N days."""
     os_ = store.orders()
     first = min((o["created_at"] for o in os_), default=None)
     last = max((o["created_at"] for o in os_), default=None)
-    return {"label": "All orders so far", "from": first, "to": last, "as_of": now(), "orders": len(os_)}
+    days = getattr(store, "days", None)
+    return {"label": PERIOD_LABELS.get(days, f"Last {days} days") if days else "All orders so far", "days": days,
+            "start": getattr(store, "start", None), "from": first, "to": last, "as_of": now(), "orders": len(os_)}
+
+
+def daily(store, days):
+    """Main goal day by day over the period (India dates): every day of the period, with real counts (zero when no orders)."""
+    s = scoped(store, days)
+    by_day = {}
+    for o in s.orders():
+        if counted(o):
+            d = _utc(o["created_at"]).astimezone(IST).date().isoformat()
+            n = by_day.setdefault(d, [0, 0])
+            n[0] += 1
+            n[1] += hands_free(o)
+    first = s.start.astimezone(IST).date()
+    out = []
+    for i in range(days):
+        d = (first + dt.timedelta(days=i)).isoformat()
+        total, hf = by_day.get(d, (0, 0))
+        out.append({"date": d, "total": total, "hands_free": hf, "rate": _share(hf, total) if total else None})
+    return {"period": period(s), "days": out}
 
 
 def _names(store):
@@ -103,7 +180,11 @@ def order_breakdown(store):
             "status": o["status"], "counted": counted(o), "hands_free": hands_free(o), "why_not": _why_not(o)})
     n = [r for r in rows if r["counted"]]
     return {"period": period(store), "orders": len(os_), "counted": len(n), "excluded": len(os_) - len(n),
-            "hands_free": _rate(sum(r["hands_free"] for r in n), len(n)), "rows": rows}
+            "hands_free": _rate(sum(r["hands_free"] for r in n), len(n)), "previous": _previous(store), "rows": rows}
+
+
+def words_sample(store, n=3):
+    return [r["phrase"] for r in words(store)["rows"][:n]]
 
 
 # ---------- 2. item understanding (both line figures) ----------
@@ -260,6 +341,16 @@ def summary(store, settings):
     return {"period": period(store), "north_star": ob["hands_free"], "excluded_orders": ob["excluded"],
             "lines": {"understood": ln["understood"], "first_time": ln["first_time"]}, "line_accuracy": ln["understood"]["share"],
             "first_time_right": ln["first_time"]["share"], "needs_review": review_queue(store)["count"],
-            "credit_flags": cr["count"], "learned_aliases": words(store)["count"], "open_callbacks": cb["open"],
+            "credit_flags": cr["count"], "learned_aliases": words(store)["count"], "word_examples": words_sample(store), "open_callbacks": cb["open"],
             "calls_total": cb["count"], "minutes_saved": t["minutes_saved"], "minutes_per_manual_order": t["minutes_per_manual_order"],
-            "cost_per_order": c["cost_per_order"], "cost_total": c["cost_total"], "orders": c["orders"]}
+            "cost_per_order": c["cost_per_order"], "cost_total": c["cost_total"], "orders": c["orders"],
+            "previous": ob["previous"]}
+
+
+def _previous(store):
+    """Main goal in the period just before this one, only when that period had orders (else None: nothing to compare)."""
+    days = getattr(store, "days", None)
+    if not days:
+        return None
+    n = [o for o in previous(store._s, days).orders() if counted(o)]
+    return _rate(sum(map(hands_free, n)), len(n)) if n else None

@@ -1,39 +1,50 @@
-import { ArrowLeft, CheckCircle2, CircleAlert, CircleHelp, RotateCw, Trash2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, CheckCheck, CheckCircle2, CircleAlert, CircleHelp, Clock, Hand, IndianRupee, PhoneCall, RotateCw, ShieldAlert, Trash2, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { href } from '../../route.js'
-import { Segmented, StatusChip } from '../../ui.jsx'
+import { StatusChip } from '../../ui.jsx'
 import { DEFS } from './defs.js'
 import InfoPop from './InfoPop.jsx'
-import { inr, insightsApi, periodText, rate, useInsight, waited, when } from './data.js'
+import { ChangeChip, PeriodSelect, Records, TrendChart } from './Parts.jsx'
+import { hm, inr, insightsApi, periodText, rate, useInsight, waited, when, withDays } from './data.js'
 
 const orderHref = (id) => href('orders', { show: 'all', id })
 const shopHref = (rid) => href('shop/' + rid)
 export const OrderLink = ({ id }) => <a className="iq-ref" href={orderHref(id)} aria-label={`Open order ${id}`}>{id}</a>
 export const ShopLink = ({ id, name }) => <a className="shop-link" href={shopHref(id)}>{name}</a>
-const YesNo = ({ v, yes = 'Yes', no = 'No', tone = 'warn' }) => <span className={'chip ' + (v ? tone : 'mute')}>{v ? yes : no}</span>
 
-// The frame every drill-down shares: back, title, period, what it means and how it's worked out, the headline, the records.
-function Shell({ k, back, headline, sub, data, error, loading, reload, children, title, defs }) {
+export const ICONS = { goal: Hand, waiting: Clock, credit: ShieldAlert, calls: PhoneCall, understood: CheckCheck, 'first-time': Zap, words: BookOpen,
+  word: BookOpen, time: Clock, cost: IndianRupee }
+
+// The frame every drill-down shares: back, period, refresh; icon, title, one-line meaning; the big value; then the records.
+function Shell({ k, back, headline, sub, extra, data, error, loading, reload, children, title, defs }) {
   const d = { ...DEFS[k], ...defs }
+  const Icon = ICONS[k]
   return (
     <div className="iq-drill">
-      <a className="iq-back button ghost small" href={back}><ArrowLeft className="icon sm" aria-hidden="true" />Back to insights</a>
-      <div className="iq-drill-head">
-        <h2 tabIndex={-1} className="iq-drill-title">{title || d.title}</h2>
-        <span className={'chip ' + (d.kind === 'estimate' ? 'warn' : 'ok')}>{d.kind === 'estimate' ? 'Estimate at assumed rates, not audited' : 'Actual count'}</span>
-        <InfoPop k={k} />
-        <button type="button" className="small ghost iq-reload" onClick={reload} aria-label="Refresh this list" disabled={loading}>
-          <RotateCw className={'icon sm' + (loading ? ' spin' : '')} aria-hidden="true" />Refresh</button>
+      <div className="iq-bar">
+        <a className="iq-back button ghost small" href={back}><ArrowLeft className="icon sm" aria-hidden="true" />Back to Insights</a>
+        <span className="iq-bar-end">
+          <PeriodSelect />
+          <button type="button" className="small ghost iq-reload" onClick={reload} aria-label="Refresh this page" disabled={loading}>
+            <RotateCw className={'icon sm' + (loading ? ' spin' : '')} aria-hidden="true" />Refresh</button>
+        </span>
       </div>
-      <p className="iq-period">{data ? periodText(data.period) : d.period}</p>
-      <div className="iq-defs">
-        <div><small>What it means</small><p>{d.def}</p></div>
-        <div><small>How it’s worked out</small><p>{d.formula}</p></div>
+      <div className="iq-drill-head">
+        <span className={'iq-tile' + (d.kind === 'estimate' ? ' est' : '')}><Icon className="icon" aria-hidden="true" /></span>
+        <div>
+          <div className="iq-drill-titleline">
+            <h2 tabIndex={-1} className="iq-drill-title">{title || d.title}</h2>
+            <InfoPop k={k} />
+            {d.kind === 'estimate' && <span className="chip warn">Estimate at assumed rates</span>}
+          </div>
+          <p className="iq-def">{d.def}</p>
+        </div>
       </div>
       {error && <p className="iq-error" role="alert">{error} <button type="button" className="small" onClick={reload}>Try again</button></p>}
       {!data && !error && <p className="empty" aria-live="polite">Loading the records…</p>}
       {data && <>
-        {headline && <div className="iq-headline"><b className="money">{headline}</b>{sub && <span>{sub}</span>}</div>}
+        {headline != null && <div className="iq-value"><div><b className="money">{headline}</b>{sub && <span>{sub}</span>}
+          <small className="iq-period">{periodText(data.period)}</small></div>{extra}</div>}
         {children}
         <p className="iq-limit"><small>Good to know: {d.limits}</small></p>
       </>}
@@ -45,111 +56,106 @@ function Empty({ children }) {
   return <div className="iq-empty"><CircleHelp className="icon" aria-hidden="true" /><p>{children}</p></div>
 }
 
+const s_ = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
+const shopText = (r) => `${r.id || r.order_id || ''} ${r.retailer_name || ''}`
+const statusFilters = (rows) => [{ value: 'all', label: 'All statuses' },
+  ...[...new Set(rows.map((r) => r.status))].map((st) => ({ value: 'st:' + st, label: st, test: (r) => r.status === st }))]
+
 // ---------- 1. main goal ----------
-export function GoalView({ back, version }) {
-  const q = useInsight('/orders', version)
+export function GoalView({ back, version, days }) {
+  const q = useInsight(withDays('/orders', days), version)
+  const ser = useInsight(`/series?days=${days || 30}`, version)
   const d = q.data
+  const reload = () => { q.reload(); ser.reload() }
+  const filters = d ? [{ value: 'hf', label: 'Without manual help', test: (r) => r.hands_free },
+    { value: 'help', label: 'Needed help', test: (r) => r.counted && !r.hands_free },
+    { value: 'all', label: 'All orders' }, ...statusFilters(d.rows).slice(1)] : []
   return (
-    <Shell k="goal" back={back} {...q} headline={d && rate(d.hands_free)}
-      sub={d && `${d.orders} order${d.orders === 1 ? '' : 's'} in total · ${d.counted} counted${d.excluded ? ` · ${d.excluded} rejected or cancelled, left out` : ''}`}>
-      {d && (d.rows.length ? (
-        <div className="scroll"><table className="t iq-t">
-          <caption className="sr">Every order, with what happened to it</caption>
-          <thead><tr><th>Order</th><th>Shop</th><th className="n">Items understood</th><th>Clarifying question?</th><th>Staff stepped in?</th><th>Final status</th><th>Without manual help?</th></tr></thead>
-          <tbody>{d.rows.map((r) => (
-            <tr key={r.id} className={r.counted ? '' : 'iq-out'}>
-              <td><OrderLink id={r.id} /><br /><small>{when(r.created_at)}</small></td>
-              <td><ShopLink id={r.retailer_id} name={r.retailer_name} /></td>
-              <td className="n money">{r.items_understood}/{r.items_total}</td>
-              <td><YesNo v={r.asked_question} tone="info" /></td>
-              <td><YesNo v={r.staff_intervention} />
-                {r.staff_steps.length > 0 && <small className="iq-by">{[...new Set(r.staff_steps.map((s) => s.by))].join(', ')}</small>}</td>
-              <td><StatusChip status={r.status} /></td>
-              <td>{r.hands_free ? <span className="chip ok"><CheckCircle2 className="icon sm" aria-hidden="true" />Yes</span>
-                : <><span className="chip mute">{r.counted ? 'No' : 'Not counted'}</span>
-                  <ul className="iq-why">{r.why_not.map((w) => <li key={w}>{w}</li>)}</ul></>}</td>
-            </tr>))}</tbody></table></div>
-      ) : <Empty>No orders yet. When a shop confirms an order in the chat, it shows up here with what happened to it.</Empty>)}
+    <Shell k="goal" back={back} {...q} reload={reload} headline={d && rate(d.hands_free)}
+      sub={d && `${s_(d.orders, 'order')} in this period · ${d.counted} counted${d.excluded ? ` · ${d.excluded} rejected or cancelled, left out` : ''}`}
+      extra={d && <ChangeChip now={d.hands_free} prev={d.previous} days={days} />}>
+      {d && <TrendChart days={ser.data?.days} title={`Trend (orders without manual help${days ? '' : ', last 30 days'})`} />}
+      {d && <Records noun="Orders" rows={d.rows} filters={filters} initial={d.hands_free.value ? 'hf' : 'all'} text={shopText} rowKey={(r) => r.id}
+        caption="Orders, with what happened to each"
+        empty={<Empty>No orders in this period. When a shop confirms an order in the chat, it shows up here with what happened to it.</Empty>}
+        columns={[
+          { key: 'id', label: 'Order ID', cell: (r) => <OrderLink id={r.id} /> },
+          { key: 'shop', label: 'Shop', cell: (r) => <ShopLink id={r.retailer_id} name={r.retailer_name} /> },
+          { key: 'at', label: 'Order time', cell: (r) => when(r.created_at) },
+          { key: 'items', label: 'Items', n: true, cell: (r) => r.items_understood === r.items_total ? r.items_total : `${r.items_understood}/${r.items_total} understood` },
+          { key: 'st', label: 'Status', cell: (r) => <StatusChip status={r.status} /> },
+          { key: 'hf', label: 'Manual help', cell: (r) => r.hands_free ? <span className="chip ok"><CheckCircle2 className="icon sm" aria-hidden="true" />None</span>
+            : <><span className="chip mute">{r.counted ? 'Needed' : 'Not counted'}</span><ul className="iq-why">{r.why_not.map((w) => <li key={w}>{w}</li>)}</ul></> },
+        ]} />}
     </Shell>
   )
 }
 
 // ---------- 2. items understood / understood without asking ----------
-export function LinesView({ k, back, version }) {
-  const q = useInsight('/lines', version)
+export function LinesView({ k, back, version, days }) {
+  const q = useInsight(withDays('/lines', days), version)
   const first = k === 'first-time'
-  const [only, setOnly] = useState('all')
   const d = q.data
-  const rows = d ? d.rows.filter((r) => only === 'all' || (only === 'miss' ? !(first ? r.first_time : r.matched) : (first ? r.first_time : r.matched))) : []
   const r = d && (first ? d.first_time : d.understood)
+  const hit = (x) => (first ? x.first_time : x.matched)
   return (
-    <Shell k={k} back={back} {...q} headline={d && rate(r)} sub={d && `lines in ${new Set(d.rows.map((x) => x.order_id)).size} orders`}>
-      {d && (d.rows.length ? <>
-        <div className="iq-tools">
-          <Segmented label="Show lines" value={only} onChange={setOnly} options={[
-            ['all', `All ${d.rows.length}`],
-            ['hit', `${first ? 'Without asking' : 'Understood'} ${r.value}`],
-            ['miss', `${first ? 'Asked or not understood' : 'Not understood'} ${r.total - r.value}`]]} />
-        </div>
-        {rows.length ? <div className="scroll"><table className="t iq-t">
-          <caption className="sr">Order lines and how each was matched</caption>
-          <thead><tr><th>What the shop said</th><th>Matched product</th><th>How it was matched</th><th>{first ? 'Without asking?' : 'Understood?'}</th><th>Order</th><th>Shop</th></tr></thead>
-          <tbody>{rows.map((x) => (
-            <tr key={x.order_id + x.line}>
-              <td>{x.free ? <i>free scheme line</i> : x.phrase ? <>“{x.said || x.phrase}”</> : <i>(no product words)</i>}
-                {x.qty != null && <small className="iq-by">{x.qty} {x.unit}</small>}</td>
-              <td>{x.product || <span className="chip bad">No product</span>}</td>
-              <td><small>{x.how}</small>{x.asked && <> <span className="chip info">asked the shop</span></>}
-                {x.staff_fixed && <> <span className="chip warn">checked by staff</span></>}</td>
-              <td>{(first ? x.first_time : x.matched) ? <span className="chip ok">Yes</span> : <span className="chip mute">No</span>}</td>
-              <td><OrderLink id={x.order_id} /> <small>line {x.line}</small></td>
-              <td><ShopLink id={x.retailer_id} name={x.retailer_name} /></td>
-            </tr>))}</tbody></table></div>
-          : <Empty>No lines in this group.</Empty>}
-      </> : <Empty>No order lines yet. Each item a shop asks for becomes a line here, with the product it was matched to and how.</Empty>)}
+    <Shell k={k} back={back} {...q} headline={d && rate(r)} sub={d && `lines in ${s_(new Set(d.rows.map((x) => x.order_id)).size, 'order')}`}>
+      {d && <Records noun="Lines" rows={d.rows} rowKey={(x) => x.order_id + x.line} caption="Order lines and how each was matched"
+        text={(x) => `${x.order_id} ${x.retailer_name} ${x.phrase || ''} ${x.said || ''} ${x.product || ''}`}
+        filters={[{ value: 'all', label: 'All lines' }, { value: 'hit', label: first ? 'Without asking' : 'Understood', test: hit },
+          { value: 'miss', label: first ? 'Asked or not understood' : 'Not understood', test: (x) => !hit(x) }]}
+        empty={<Empty>No order lines in this period. Each item a shop asks for becomes a line here, with the product it was matched to and how.</Empty>}
+        columns={[
+          { key: 'said', label: 'What the shop said', cell: (x) => <>{x.free ? <i>free scheme line</i> : x.phrase ? <>“{x.said || x.phrase}”</> : <i>(no product words)</i>}
+            {x.qty != null && <small className="iq-by">{x.qty} {x.unit}</small>}</> },
+          { key: 'p', label: 'Matched product', cell: (x) => x.product || <span className="chip bad">No product</span> },
+          { key: 'how', label: 'How', cell: (x) => <><small>{x.how}</small>{x.asked && <> <span className="chip info">asked the shop</span></>}
+            {x.staff_fixed && <> <span className="chip warn">checked by staff</span></>}</> },
+          { key: 'ok', label: first ? 'Without asking?' : 'Understood?', cell: (x) => hit(x) ? <span className="chip ok">Yes</span> : <span className="chip mute">No</span> },
+          { key: 'o', label: 'Order ID', cell: (x) => <><OrderLink id={x.order_id} /> <small>line {x.line}</small></> },
+          { key: 's', label: 'Shop', cell: (x) => <ShopLink id={x.retailer_id} name={x.retailer_name} /> },
+        ]} />}
     </Shell>
   )
 }
 
 // ---------- 3. waiting for staff ----------
-export function WaitingView({ back, version }) {
-  const q = useInsight('/review', version)
+export function WaitingView({ back, version, days }) {
+  const q = useInsight(withDays('/review', days), version)
   const d = q.data
   return (
-    <Shell k="waiting" back={back} {...q} headline={d && `${d.count} order${d.count === 1 ? '' : 's'}`} sub="waiting for staff now, longest first">
-      {d && (d.rows.length ? (
-        <div className="scroll"><table className="t iq-t">
-          <caption className="sr">Orders waiting for staff</caption>
-          <thead><tr><th>Order</th><th>Shop</th><th>Why it’s waiting</th><th className="n">Value</th><th className="n">Waiting</th></tr></thead>
-          <tbody>{d.rows.map((r) => (
-            <tr key={r.id}><td><OrderLink id={r.id} /></td><td><ShopLink id={r.retailer_id} name={r.retailer_name} /></td>
-              <td>{r.reason}{r.open_lines > 0 && <small className="iq-by">{r.open_lines} line{r.open_lines > 1 ? 's' : ''} to check</small>}</td>
-              <td className="n money">{inr(r.total)}</td>
-              <td className="n"><span className={'chip ' + (r.waiting_minutes >= 60 ? 'warn' : 'mute')}>{waited(r.waiting_minutes)}</span>
-                <small className="iq-by">since {when(r.created_at)}</small></td></tr>))}</tbody></table></div>
-      ) : <Empty>Nothing is waiting. Orders land here when they are over the credit limit, a line isn’t understood, stock changed, or every order is set to be reviewed.</Empty>)}
+    <Shell k="waiting" back={back} {...q} headline={d && s_(d.count, 'order')} sub="waiting for staff right now, longest first">
+      {d && <Records noun="Orders" rows={d.rows} rowKey={(r) => r.id} text={(r) => `${shopText(r)} ${r.reason}`} caption="Orders waiting for staff"
+        empty={<Empty>Nothing is waiting. Orders land here when they are over the credit limit, a line isn’t understood, stock changed, or every order is set to be reviewed.</Empty>}
+        columns={[
+          { key: 'id', label: 'Order ID', cell: (r) => <OrderLink id={r.id} /> },
+          { key: 's', label: 'Shop', cell: (r) => <ShopLink id={r.retailer_id} name={r.retailer_name} /> },
+          { key: 'at', label: 'Order time', cell: (r) => when(r.created_at) },
+          { key: 'why', label: 'Why it’s waiting', cell: (r) => <>{r.reason}{r.open_lines > 0 && <small className="iq-by">{s_(r.open_lines, 'line')} to check</small>}</> },
+          { key: 'v', label: 'Value', n: true, cell: (r) => inr(r.total) },
+          { key: 'w', label: 'Waiting', cell: (r) => <span className={'chip ' + (r.waiting_minutes >= 60 ? 'warn' : 'mute')}>{waited(r.waiting_minutes)}</span> },
+        ]} />}
     </Shell>
   )
 }
 
 // ---------- 4. over credit ----------
-export function CreditView({ back, version }) {
-  const q = useInsight('/credit', version)
+export function CreditView({ back, version, days }) {
+  const q = useInsight(withDays('/credit', days), version)
   const d = q.data
   return (
-    <Shell k="credit" back={back} {...q} headline={d && `${d.count} order${d.count === 1 ? '' : 's'}`} sub="held before going over a shop’s credit limit">
-      {d && (d.rows.length ? (
-        <div className="scroll"><table className="t iq-t">
-          <caption className="sr">Orders over the credit limit</caption>
-          <thead><tr><th>Order</th><th>Shop</th><th className="n">Order value</th><th className="n">Dues today</th><th className="n">Other unbilled</th>
-            <th className="n">Credit limit</th><th className="n">Over by</th><th>What happened</th></tr></thead>
-          <tbody>{d.rows.map((r) => (
-            <tr key={r.id}><td><OrderLink id={r.id} /><br /><small>{when(r.created_at)}</small></td><td><ShopLink id={r.retailer_id} name={r.retailer_name} /></td>
-              <td className="n money">{inr(r.order_total)}</td><td className="n money">{inr(r.outstanding)}</td><td className="n money">{inr(r.other_open)}</td>
-              <td className="n money">{inr(r.limit)}</td>
-              <td className="n money">{r.over_by > 0 ? <b className="bad">{inr(r.over_by)}</b> : <small>within limit today</small>}</td>
-              <td>{r.outcome}<br /><StatusChip status={r.status} /></td></tr>))}</tbody></table></div>
-      ) : <Empty>No order has gone over a credit limit. If one would, it is held here for a manager instead of going to billing.</Empty>)}
+    <Shell k="credit" back={back} {...q} headline={d && s_(d.count, 'order')} sub="held before going over a shop’s credit limit">
+      {d && <Records noun="Orders" rows={d.rows} rowKey={(r) => r.id} text={shopText} filters={statusFilters(d.rows)} caption="Orders over the credit limit"
+        empty={<Empty>No order went over a credit limit in this period. If one would, it is held for a manager instead of going to billing.</Empty>}
+        columns={[
+          { key: 'id', label: 'Order ID', cell: (r) => <OrderLink id={r.id} /> },
+          { key: 's', label: 'Shop', cell: (r) => <ShopLink id={r.retailer_id} name={r.retailer_name} /> },
+          { key: 'at', label: 'Order time', cell: (r) => when(r.created_at) },
+          { key: 'v', label: 'Order value', n: true, cell: (r) => inr(r.order_total) },
+          { key: 'l', label: 'Dues + unbilled / limit', n: true, cell: (r) => <>{inr((r.outstanding || 0) + (r.other_open || 0))} / {inr(r.limit)}</> },
+          { key: 'o', label: 'Over by', n: true, cell: (r) => r.over_by > 0 ? <b className="bad">{inr(r.over_by)}</b> : <small>within limit today</small> },
+          { key: 'st', label: 'Status', cell: (r) => <><StatusChip status={r.status} /><small className="iq-by">{r.outcome}</small></> },
+        ]} />}
     </Shell>
   )
 }
@@ -157,29 +163,23 @@ export function CreditView({ back, version }) {
 // ---------- 5. shop words ----------
 export const WORDS_EMPTY = 'No shop words learned yet. When a shop uses its own words for a product and staff pick the right product on the order, those words are saved for that shop. Next time the same words are matched straight away.'
 
-export function WordsTable({ rows, keep }) {
-  return (
-    <div className="scroll"><table className="t iq-t">
-      <caption className="sr">Words shops use for products</caption>
-      <thead><tr><th>Shop’s words</th><th>Saved as</th><th>Shop</th><th>Confirmed by</th><th className="n">Used since</th><th /></tr></thead>
-      <tbody>{rows.map((w) => (
-        <tr key={w.key}>
-          <td><a className="iq-ref" href={href('insights', { ...keep, view: 'word', key: w.key })}>“{w.phrase}”</a></td>
-          <td>{w.product || w.sku}</td>
-          <td><ShopLink id={w.retailer_id} name={w.retailer_name} /></td>
-          <td><span className="chip ok">{w.status}</span><small className="iq-by">{w.approved_by || 'not recorded'}{w.saved_at && ` · ${when(w.saved_at)}`}</small></td>
-          <td className="n money">{w.uses} order{w.uses === 1 ? '' : 's'}</td>
-          <td><a className="button small ghost" href={href('insights', { ...keep, view: 'word', key: w.key })} aria-label={`Details for “${w.phrase}”`}>Details</a></td>
-        </tr>))}</tbody></table></div>
-  )
-}
+const wordCols = (keep) => [
+  { key: 'w', label: 'Shop’s words', cell: (w) => <a className="iq-ref" href={href('insights', { ...keep, view: 'word', key: w.key })}>“{w.phrase}”</a> },
+  { key: 'p', label: 'Saved as', cell: (w) => w.product || w.sku },
+  { key: 's', label: 'Shop', cell: (w) => <ShopLink id={w.retailer_id} name={w.retailer_name} /> },
+  { key: 'by', label: 'Confirmed by', cell: (w) => <><span className="chip ok">{w.status}</span><small className="iq-by">{w.approved_by || 'not recorded'}{w.saved_at && ` · ${when(w.saved_at)}`}</small></> },
+  { key: 'u', label: 'Used since', n: true, cell: (w) => s_(w.uses, 'order') },
+]
 
-export function WordsView({ back, keep, version }) {
-  const q = useInsight('/words', version)
+export function WordsView({ back, keep, version, days }) {
+  const q = useInsight(withDays('/words', days), version)
   const d = q.data
   return (
-    <Shell k="words" back={back} {...q} headline={d && `${d.count} word${d.count === 1 ? '' : 's'}`} sub="saved for shops after a staff correction">
-      {d && (d.rows.length ? <WordsTable rows={d.rows} keep={keep} /> : <Empty>{WORDS_EMPTY}</Empty>)}
+    <Shell k="words" back={back} {...q} headline={d && s_(d.count, 'word')} sub="saved for shops after a staff correction">
+      {d && <Records noun="Words" rows={d.rows} rowKey={(w) => w.key} columns={wordCols(keep)} caption="Words shops use for products"
+        text={(w) => `${w.phrase} ${w.product || ''} ${w.retailer_name}`}
+        filters={[{ value: 'all', label: 'All words' }, { value: 'used', label: 'Used again', test: (w) => w.uses > 0 }, { value: 'new', label: 'Not used yet', test: (w) => !w.uses }]}
+        empty={<Empty>{WORDS_EMPTY}</Empty>} />}
     </Shell>
   )
 }
@@ -190,7 +190,7 @@ const WORD_DEFS = {
 }
 
 export function WordView({ wkey, back, keep, version, canRemove }) {
-  // Read from the full list (not a single-item call), so an old link to a removed word is a calm empty state, not an error.
+  // Read from the full list (all time, not a single-item call), so an old link to a removed word is a calm empty state, not an error.
   const q = useInsight('/words', version)
   const [msg, setMsg] = useState(null)
   const [confirm, setConfirm] = useState(false)
@@ -237,42 +237,44 @@ export function WordView({ wkey, back, keep, version, canRemove }) {
 }
 
 // ---------- 6. call requests ----------
-export function CallsView({ back, version }) {
-  const q = useInsight('/callbacks', version)
+export function CallsView({ back, version, days }) {
+  const q = useInsight(withDays('/callbacks', days), version)
   const d = q.data
   return (
-    <Shell k="calls" back={back} {...q} headline={d && `${d.open} open`} sub={d && `of ${d.count} request${d.count === 1 ? '' : 's'} so far`}>
-      {d && (d.rows.length ? (
-        <div className="scroll"><table className="t iq-t">
-          <caption className="sr">Shops that asked for a call</caption>
-          <thead><tr><th>Shop</th><th>What they said</th><th>Asked at</th><th>Status</th></tr></thead>
-          <tbody>{d.rows.map((r) => (
-            <tr key={r.id}><td><ShopLink id={r.retailer_id} name={r.retailer_name} /></td><td>“{r.text}”</td><td>{when(r.at)}</td>
-              <td>{r.status === 'open' ? <span className="chip warn"><CircleAlert className="icon sm" aria-hidden="true" />Waiting for a call</span>
-                : <span className="chip ok">Called back{r.resolved_at && ` · ${when(r.resolved_at)}`}</span>}</td></tr>))}</tbody></table></div>
-      ) : <Empty>No shop has asked for a call. If a shop says something like “mujhe kisi se baat karni hai” in the chat, the request shows up here and on the Orders screen.</Empty>)}
+    <Shell k="calls" back={back} {...q} headline={d && `${d.open} open`} sub={d && `of ${s_(d.count, 'request')} in this period`}>
+      {d && <Records noun="Requests" rows={d.rows} rowKey={(r) => r.id} text={(r) => `${r.retailer_name} ${r.text}`} caption="Shops that asked for a call"
+        filters={[{ value: 'all', label: 'All requests' }, { value: 'open', label: 'Waiting for a call', test: (r) => r.status === 'open' },
+          { value: 'done', label: 'Called back', test: (r) => r.status !== 'open' }]}
+        empty={<Empty>No shop asked for a call in this period. If a shop says something like “mujhe kisi se baat karni hai” in the chat, the request shows up here and on the Orders screen.</Empty>}
+        columns={[
+          { key: 's', label: 'Shop', cell: (r) => <ShopLink id={r.retailer_id} name={r.retailer_name} /> },
+          { key: 't', label: 'What they said', cell: (r) => `“${r.text}”` },
+          { key: 'at', label: 'Asked at', cell: (r) => when(r.at) },
+          { key: 'st', label: 'Status', cell: (r) => r.status === 'open' ? <span className="chip warn"><CircleAlert className="icon sm" aria-hidden="true" />Waiting for a call</span>
+            : <span className="chip ok">Called back{r.resolved_at && ` · ${when(r.resolved_at)}`}</span> },
+        ]} />}
       {d && d.open > 0 && <p className="iq-note"><a href={href('orders')}>Go to Orders</a> to call them and mark them called.</p>}
     </Shell>
   )
 }
 
 // ---------- estimates ----------
-export function TimeView({ back, version }) {
-  const q = useInsight('/time', version)
+export function TimeView({ back, version, days }) {
+  const q = useInsight(withDays('/time', days), version)
   const d = q.data
   return (
-    <Shell k="time" back={back} {...q} headline={d && `About ${Math.round(d.minutes_saved)} min`} sub="estimated desk time saved">
+    <Shell k="time" back={back} {...q} headline={d && `≈ ${hm(d.minutes_saved)}`} sub={d && `estimated desk time saved · ≈ ${d.minutes_per_manual_order} min per order without manual help`}>
       {d && <>
-        <table className="t iq-calc"><tbody>
+        <div className="iq-card-box"><h3>How it’s worked out</h3><table className="t iq-calc"><tbody>
           <tr><th>Orders without manual help</th><td className="n money">{d.orders}</td><td><small>counted from the orders below</small></td></tr>
           <tr><th>Assumed minutes to decode and type one order by hand</th><td className="n money">× {d.minutes_per_manual_order}</td><td><small>setting {d.setting}</small></td></tr>
           <tr><th>Time staff still spend on orders that needed help</th><td className="n">—</td><td><small>No such setting exists and it isn’t measured, so nothing is subtracted.</small></td></tr>
           <tr className="iq-total"><th>Estimated time saved</th><td className="n money">= {Math.round(d.minutes_saved)} min</td><td /></tr>
-        </tbody></table>
-        <h3 className="iq-sub">Orders included</h3>
+        </tbody></table></div>
+        <h3 className="iq-sub">Orders included ({d.rows.length})</h3>
         {d.rows.length ? <ul className="iq-uses">{d.rows.map((r) => (
           <li key={r.id}><OrderLink id={r.id} /> <ShopLink id={r.retailer_id} name={r.retailer_name} /> <small>· {when(r.created_at)} · {r.minutes} min</small></li>))}</ul>
-          : <Empty>No order has gone straight through yet, so no time is counted as saved.</Empty>}
+          : <Empty>No order went straight through in this period, so no time is counted as saved.</Empty>}
       </>}
     </Shell>
   )
@@ -280,14 +282,14 @@ export function TimeView({ back, version }) {
 
 const qty = (r) => r.kind === 'audio_seconds' ? `${(r.amount / 60).toFixed(1)} min` : r.kind === 'tts_chars' ? `${Math.round(r.amount).toLocaleString('en-IN')} chars` : Math.round(r.amount).toLocaleString('en-IN')
 
-export function CostView({ back, version }) {
-  const q = useInsight('/cost', version)
+export function CostView({ back, version, days }) {
+  const q = useInsight(withDays('/cost', days), version)
   const d = q.data
   const other = d ? Object.entries(d.uncosted) : []
   return (
-    <Shell k="cost" back={back} {...q} headline={d && inr(d.cost_per_order, 2)} sub={d && `per order · ${inr(d.cost_total, 2)} in total over ${d.orders} order${d.orders === 1 ? '' : 's'}`}>
+    <Shell k="cost" back={back} {...q} headline={d && inr(d.cost_per_order, 2)} sub={d && `per order · ${inr(d.cost_total, 2)} in total over ${s_(d.orders, 'order')} · at the rates set in configuration`}>
       {d && <>
-        <div className="scroll"><table className="t iq-t">
+        <div className="iq-card-box"><h3>How it’s worked out</h3><div className="scroll"><table className="t iq-t">
           <caption className="sr">Usage and assumed rates</caption>
           <thead><tr><th>What was used</th><th className="n">Used</th><th>Assumed rate</th><th className="n">Cost</th></tr></thead>
           <tbody>{d.rows.map((r) => (
@@ -296,9 +298,9 @@ export function CostView({ back, version }) {
             <tr className="iq-total"><th>Total</th><td /><td /><td className="n money">{inr(d.cost_total, 2)}</td></tr>
             <tr><th>÷ orders</th><td /><td><small>all orders, including rejected or cancelled</small></td><td className="n money">{d.orders}</td></tr>
             <tr className="iq-total"><th>Cost per order</th><td /><td /><td className="n money">{inr(d.cost_per_order, 2)}</td></tr>
-          </tbody></table></div>
+          </tbody></table></div></div>
         {other.length > 0 && <p className="iq-note">Also counted but not priced: {other.map(([k, v]) => `${k} ${v}`).join(', ')}.</p>}
-        {d.orders === 0 && <Empty>No orders yet, so there is no cost per order to show.</Empty>}
+        {d.orders === 0 && <Empty>No orders in this period, so there is no cost per order to show.</Empty>}
       </>}
     </Shell>
   )

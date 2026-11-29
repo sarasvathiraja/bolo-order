@@ -1,6 +1,6 @@
 // What each figure on Insights means, in one place: the info popovers and the drill-downs read the same words.
 // kind: 'actual' = counted from real records; 'estimate' = real counts multiplied by an assumed rate.
-export const PERIOD_ALL = 'All orders so far. There is no date filter yet.'
+export const PERIOD_ALL = 'The period chosen at the top (Today, Last 7 days, Last 30 days or All time), by the date the order was placed.'
 
 export const DEFS = {
   goal: {
@@ -22,7 +22,7 @@ export const DEFS = {
     limits: 'A line counts as "asked" when the shop clarified or confirmed it in the chat. Free scheme lines are included.',
   },
   waiting: {
-    title: 'Orders waiting for staff', kind: 'actual', period: 'Right now: orders in Needs review at this moment.',
+    title: 'Orders waiting for staff', kind: 'actual', period: 'Right now: orders in Needs review at this moment (placed in the chosen period).',
     def: 'Orders the desk needs to look at: over the credit limit, a line not understood, stock changed, or the review-every-order setting.',
     formula: 'Count of orders with status Needs review',
     limits: 'Waiting time is counted from when the order was placed, not from when it last came back for review.',
@@ -40,7 +40,7 @@ export const DEFS = {
     limits: 'Uses are later order lines from the same shop that were matched by this saved word.',
   },
   calls: {
-    title: 'Shops asking for a call', kind: 'actual', period: 'Right now for the number; the list shows every request so far.',
+    title: 'Shops asking for a call', kind: 'actual', period: 'Requests made in the chosen period; the number counts those not yet called back.',
     def: 'Shops that asked in the chat to talk to a person, and have not been called back yet.',
     formula: 'Count of call requests not yet marked called',
     limits: 'A request is closed when staff press Mark called. Whether the call happened is not recorded.',
