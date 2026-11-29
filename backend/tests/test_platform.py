@@ -28,10 +28,10 @@ def test_login_gives_an_expiring_session_pass(client, monkeypatch):
     tok = client.post("/api/login", json={"password": "s3cret"}).json()
     assert tok["expires_in"] == 12 * 3600 and "s3cret" not in tok["token"]
     assert client.get("/api/orders", headers={"X-Operator-Token": tok["token"]}).status_code == 200
-    exp, sig = tok["token"].split(".")
-    forged = f"{int(exp) + 999}.{sig}"  # changing the expiry breaks the signature
+    exp, payload, sig = tok["token"].split(".")
+    forged = f"{int(exp) + 999}.{payload}.{sig}"  # changing the expiry breaks the signature
     assert client.get("/api/orders", headers={"X-Operator-Token": forged}).status_code == 401
-    assert client.get("/api/orders", headers={"X-Operator-Token": f"1.{sig}"}).status_code == 401  # expired
+    assert client.get("/api/orders", headers={"X-Operator-Token": f"1.{payload}.{sig}"}).status_code == 401  # expired
     assert client.get("/api/products").status_code == 401  # stock and prices are staff-only
     assert client.post("/api/chat", json={"retailer_id": "r1", "text": "hi"}).status_code == 200  # demo chat stays open
 

@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from .. import orders
 from ..config import settings
-from ..deps import OPERATOR, bad_request, store
+from ..deps import MANAGER, OPERATOR, OWNER, STAFF, bad_request, store
 from ..observability import metrics as ops_metrics
 
 router = APIRouter(prefix="/api", dependencies=OPERATOR)
@@ -36,9 +36,14 @@ def get_order(oid: str):
     return _order(oid)
 
 
+def _signed(oid, user, result):
+    store().sign_audit(oid, user)  # the audit trail names who did it
+    return result
+
+
 @router.post("/orders/{oid}/lines/{i}/approve")
-def approve_line(oid: str, i: int, body: LineIn):
-    return bad_request(orders.approve_line, store(), oid, i, body.sku)
+def approve_line(oid: str, i: int, body: LineIn, user: dict = STAFF):
+    return _signed(oid, user, bad_request(orders.approve_line, store(), oid, i, body.sku))
 
 
 @router.get("/orders/{oid}/lines/{i}/substitutes")
@@ -50,28 +55,32 @@ def line_substitutes(oid: str, i: int):
 
 
 @router.post("/orders/{oid}/lines/{i}/substitute")
-def substitute(oid: str, i: int, body: LineIn):
-    return bad_request(orders.request_substitution, store(), oid, i, body.sku)
+def substitute(oid: str, i: int, body: LineIn, user: dict = STAFF):
+    return _signed(oid, user, bad_request(orders.request_substitution, store(), oid, i, body.sku))
 
 
 @router.post("/orders/{oid}/call")
-def call(oid: str):
-    return {"handoff": bad_request(orders.call_retailer, store(), oid)}
+def call(oid: str, user: dict = STAFF):
+    return _signed(oid, user, {"handoff": bad_request(orders.call_retailer, store(), oid)})
 
 
 @router.post("/orders/{oid}/approve")
-def approve(oid: str):
-    return bad_request(orders.approve_order, store(), oid)
+def approve(oid: str, user: dict = STAFF):
+    """Any staff member can approve; an order over the retailer's credit limit needs a manager (credit override)."""
+    if _order(oid).get("over_credit") and user["role"] == "staff":
+        raise HTTPException(403, f"Over the credit limit: a manager must approve this override. You are signed in as {user['name']} (staff).")
+    return _signed(oid, user, bad_request(orders.approve_order, store(), oid))
 
 
 @router.post("/orders/{oid}/reject")
-def reject(oid: str):
-    return bad_request(orders.reject_order, store(), oid)
+def reject(oid: str, user: dict = MANAGER):
+    return _signed(oid, user, bad_request(orders.reject_order, store(), oid))
 
 
 @router.get("/orders/{oid}/export.csv", response_class=PlainTextResponse)
-def export(oid: str):
+def export(oid: str, user: dict = MANAGER):
     csv = bad_request(orders.export_csv, store(), oid)
+    store().sign_audit(oid, user)
     return PlainTextResponse(csv, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{oid}.csv"'})
 
 
@@ -97,7 +106,7 @@ def metrics():
     return orders.metrics(store(), settings)
 
 
-@router.post("/policy")
+@router.post("/policy", dependencies=[OWNER])
 def policy(body: PolicyIn):
     if body.policy not in ("auto", "review"):
         raise HTTPException(400, "policy must be auto or review")
@@ -111,7 +120,7 @@ def ops():
     return ops_metrics.snapshot()
 
 
-@router.post("/demo/reset")
+@router.post("/demo/reset", dependencies=[OWNER])
 def demo_reset():
     if not settings.demo_mode:
         raise HTTPException(403, "Demo reset is turned off (DEMO_MODE=false).")

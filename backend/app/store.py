@@ -46,6 +46,7 @@ class Store:
         """Unique keys stop duplicates (double seeding, double 'haan'); others keep reads fast."""
         d = self.db
         d.products.create_index([("distributor_id", ASCENDING), ("sku", ASCENDING)], unique=True)
+        d.staff.create_index([("distributor_id", ASCENDING), ("username", ASCENDING)], unique=True)
         d.retailers.create_index([("distributor_id", ASCENDING), ("id", ASCENDING)], unique=True)
         d.orders.create_index([("distributor_id", ASCENDING), ("id", ASCENDING)], unique=True)
         d.orders.create_index([("distributor_id", ASCENDING), ("idempotency_key", ASCENDING)], unique=True)
@@ -152,6 +153,35 @@ class Store:
     def add_alias(self, rid, phrase, sku, by="operator"):
         self.db.aliases.update_one({"distributor_id": self.did, "retailer_id": rid, "phrase": phrase},
                                    {"$set": {"sku": sku, "approved_by": by, "at": now()}}, upsert=True)
+
+    # ---------- staff accounts (passwords stored only as salted hashes) ----------
+    def staff_user(self, username):
+        return self.db.staff.find_one({"distributor_id": self.did, "username": (username or "").lower()}, {"_id": 0})
+
+    def list_staff(self):
+        return list(self.db.staff.find({"distributor_id": self.did}, {"_id": 0, "pw": 0}).sort("username", 1))
+
+    def has_real_staff(self):
+        return bool(self.db.staff.count_documents({"distributor_id": self.did, "active": True, "demo": {"$ne": True}}))
+
+    def add_staff(self, username, name, role, pw_hash, demo=False):
+        """Returns False if the username is taken."""
+        try:
+            self.db.staff.insert_one({"distributor_id": self.did, "username": username.lower(), "name": name, "role": role,
+                                      "pw": pw_hash, "active": True, "demo": demo, "created_at": now()})
+            return True
+        except DuplicateKeyError:
+            return False
+
+    def set_staff(self, username, **fields):
+        return self.db.staff.update_one({"distributor_id": self.did, "username": username.lower()}, {"$set": fields}).matched_count
+
+    def sign_audit(self, oid, user):
+        """Record who did the latest action on an order (name and role) on its newest audit entry."""
+        o = self.order(oid)
+        if o and o.get("audit"):
+            self.db.orders.update_one({"distributor_id": self.did, "id": oid},
+                                      {"$set": {f"audit.{len(o['audit']) - 1}.by": f"{user['name']} ({user['role']})"}})
 
     # ---------- conversation state ----------
     def conversation(self, rid):

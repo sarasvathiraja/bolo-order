@@ -1,21 +1,24 @@
 """Login, access rules, rate limiting and security headers.
 
 Order desk (distributor staff):
-- OPERATOR_PASSWORD set: staff log in once; the password is exchanged for a signed session pass that
-  expires after 12 hours. The password itself is never stored in the browser.
+- Named staff accounts with roles (staff, manager, owner). Passwords are stored only as salted PBKDF2 hashes;
+  logging in returns a signed session pass with the person's name and role, valid 12 hours. The password itself
+  is never stored in the browser. OPERATOR_PASSWORD creates the first owner account ("owner").
 - No password and DEMO_MODE on: the desk is open, so judges can try it. With DEMO_MODE off it refuses to run open.
 Retailer chat (the web stand-in for WhatsApp):
 - DEMO_MODE on: open, so anyone can try ordering as a sample retailer.
 - DEMO_MODE off: only logged-in staff, e.g. taking an order for a retailer who phoned in.
   Real retailers reach the system through WhatsApp, where their phone number identifies them.
 """
+import base64
 import hashlib
+import json
 import hmac
 import secrets
 import threading
 import time
 
-from fastapi import Header, HTTPException, Request
+from fastapi import HTTPException, Request
 
 from .config import settings
 
@@ -23,45 +26,70 @@ SESSION_HOURS = 12
 # Signs session passes. Set SESSION_SECRET to keep staff logged in across restarts or several servers.
 _SECRET = (settings.session_secret or secrets.token_hex(32)).encode()
 
+# Roles, lowest to highest. Each role can do everything the roles below it can.
+ROLES = ("staff", "manager", "owner")
+ROLE_NOTE = {"staff": "orders, catalogue matches, calls, reminders", "manager": "+ approve credit overrides, reject, bill, payments",
+             "owner": "+ settings, catalogue upload, staff accounts"}
+_ITER = 200_000
 
-def _sign(exp: int) -> str:
-    return hmac.new(_SECRET, f"operator:{exp}".encode(), hashlib.sha256).hexdigest()
+
+def hash_password(password: str) -> str:
+    """PBKDF2-SHA256 with a random salt; only this hash is stored, never the password."""
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), _ITER).hex()
+    return f"pbkdf2${_ITER}${salt}${digest}"
 
 
-def login(password: str) -> dict:
-    expected = settings.operator_password
-    if not expected:
-        raise HTTPException(400, "Login is not set up: set OPERATOR_PASSWORD." if not settings.demo_mode
-                            else "No login needed in demo mode.")
-    if not hmac.compare_digest(password.encode(), expected.encode()):  # constant-time comparison
-        raise HTTPException(401, "Wrong password.")
+def check_password(password: str, stored: str) -> bool:
+    try:
+        _, iters, salt, digest = stored.split("$")
+        got = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), int(iters)).hex()
+    except (ValueError, AttributeError):
+        return False
+    return hmac.compare_digest(got, digest)  # constant-time comparison
+
+
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).decode().rstrip("=")
+
+
+def _unb64(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def _sign(body: str) -> str:
+    return hmac.new(_SECRET, f"staff:{body}".encode(), hashlib.sha256).hexdigest()
+
+
+def issue(user: dict) -> dict:
+    """A signed session pass naming the staff member and role, valid 12 hours. No password inside."""
     exp = int(time.time()) + SESSION_HOURS * 3600
-    return {"token": f"{exp}.{_sign(exp)}", "expires_in": SESSION_HOURS * 3600}
+    body = f"{exp}.{_b64(json.dumps({'u': user['username'], 'n': user['name'], 'r': user['role']}).encode())}"
+    return {"token": f"{body}.{_sign(body)}", "expires_in": SESSION_HOURS * 3600,
+            "user": {"username": user["username"], "name": user["name"], "role": user["role"]}}
 
 
-def _valid(token: str) -> bool:
-    exp, _, sig = (token or "").partition(".")
-    return exp.isdigit() and int(exp) > time.time() and hmac.compare_digest(sig, _sign(int(exp)))
+def read_token(token: str) -> dict | None:
+    """The pass's claims if the signature is valid and it hasn't expired; otherwise None."""
+    exp, _, rest = (token or "").partition(".")
+    payload, _, sig = rest.rpartition(".")
+    if not (exp.isdigit() and payload and int(exp) > time.time()):
+        return None
+    if not hmac.compare_digest(sig, _sign(f"{exp}.{payload}")):
+        return None
+    try:
+        c = json.loads(_unb64(payload))
+    except ValueError:
+        return None
+    return {"username": c["u"], "name": c["n"], "role": c["r"]} if c.get("r") in ROLES else None
 
 
-def require_operator(authorization: str | None = Header(default=None),
-                     x_operator_token: str | None = Header(default=None)):
-    if not settings.operator_password:
-        if settings.demo_mode:
-            return "demo-operator"
-        raise HTTPException(503, "Set OPERATOR_PASSWORD before running without DEMO_MODE.")
-    given = x_operator_token or (authorization[7:] if authorization and authorization.startswith("Bearer ") else "")
-    if not _valid(given):
-        raise HTTPException(401, "Please log in.")
-    return "operator"
+def token_from(authorization: str | None, x_operator_token: str | None) -> str:
+    return x_operator_token or (authorization[7:] if authorization and authorization.startswith("Bearer ") else "")
 
 
-def require_retailer_access(authorization: str | None = Header(default=None),
-                            x_operator_token: str | None = Header(default=None)):
-    """The web chat is open in demo mode; outside it, only staff use it (orders taken by phone)."""
-    if settings.demo_mode:
-        return "demo"
-    return require_operator(authorization, x_operator_token)
+def at_least(role: str, needed: str) -> bool:
+    return ROLES.index(role) >= ROLES.index(needed)
 
 
 class RateLimiter:

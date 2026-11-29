@@ -6,7 +6,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import PlainTextResponse
 
 from .. import catalogue_import
-from ..deps import OPERATOR, store
+from ..deps import OPERATOR, OWNER, store
 
 router = APIRouter(prefix="/api/products")
 log = logging.getLogger("bolo")
@@ -25,7 +25,7 @@ def product_template():
                              headers={"Content-Disposition": 'attachment; filename="bolo-order-products.csv"'})
 
 
-@router.post("/import", dependencies=OPERATOR)
+@router.post("/import", dependencies=[OWNER])
 async def import_products(file: Annotated[UploadFile, File()]):
     """Adds new SKUs and updates existing ones; bad rows are reported, not imported."""
     data = await file.read(MAX_IMPORT_BYTES + 1)

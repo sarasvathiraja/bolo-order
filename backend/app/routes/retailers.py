@@ -3,7 +3,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from .. import orders
-from ..deps import OPERATOR, bad_request, store
+from ..deps import MANAGER, OPERATOR, OWNER, bad_request, store
 
 router = APIRouter(prefix="/api", dependencies=OPERATOR)
 
@@ -23,7 +23,7 @@ def dues():
             for r in (store().retailer(x["id"]) for x in store().retailers())]
 
 
-@router.post("/retailers/{rid}/payment")
+@router.post("/retailers/{rid}/payment", dependencies=[MANAGER])
 def payment(rid: str, body: PaymentIn):
     """Record dues received (UPI, cash or cheque); the retailer gets a receipt in their language."""
     return {"outstanding": bad_request(orders.record_payment, store(), rid, body.amount, status=404)["outstanding"]}
@@ -41,7 +41,7 @@ def whatsapp_latest(rid: str):
     return bad_request(orders.latest_update, store(), rid, status=404)
 
 
-@router.post("/settings/upi")
+@router.post("/settings/upi", dependencies=[OWNER])
 def set_upi(body: UpiIn):
     store().set_upi(body.upi_id)
     return {"upi_id": body.upi_id}

@@ -2,9 +2,10 @@
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from .. import security
+from .. import staff
 from ..config import settings
-from ..deps import LOGIN_LIMIT, store
+from ..deps import LOGIN_LIMIT, STAFF, store
+from ..security import ROLE_NOTE
 
 router = APIRouter(prefix="/api")
 
@@ -30,10 +31,19 @@ def status():
 
 
 class LoginIn(BaseModel):
+    username: str = Field(default="owner", max_length=40)
     password: str = Field(min_length=1, max_length=200)
 
 
 @router.post("/login", dependencies=[LOGIN_LIMIT])
 def login(body: LoginIn):
-    """Exchange the desk password for a session pass (valid 12 hours)."""
-    return security.login(body.password)
+    """Exchange a staff username and password for a session pass naming them and their role (valid 12 hours)."""
+    return staff.login(store(), body.username, body.password)
+
+
+@router.get("/me")
+def me(user: dict = STAFF):
+    """Who is signed in at the order desk, and what their role allows. In demo mode, the sample accounts to try."""
+    demo = [{"username": u, "name": n, "role": r} for u, n, r in staff.DEMO_STAFF] if settings.demo_mode else []
+    return {**user, "can": ROLE_NOTE[user["role"]], "demo_accounts": demo,
+            "demo_password": staff.DEMO_PASSWORD if settings.demo_mode else None}
