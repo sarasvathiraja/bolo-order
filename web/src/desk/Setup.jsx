@@ -9,14 +9,14 @@ import Staff from './setup/Staff.jsx'
 import './ops.css'
 import './setup.css'
 
-const SECTIONS = [['rules', 'Order rules'], ['products', 'Products'], ['payments', 'Payments'], ['staff', 'Staff']]
+const SECTIONS = [['products', 'Products'], ['payments', 'Payments'], ['rules', 'Order rules'], ['staff', 'Staff']]
 const ADMIN = { diagnostics: 'Admin diagnostics', activity: 'Activity' }
 
 // One section at a time, picked from tabs. Diagnostics and the activity log are owner-only extras, linked quietly.
 export default function Setup(props) {
   const { params } = useRoute()
   const owner = props.me?.role === 'owner'
-  const tab = SECTIONS.some(([k]) => k === props.tab) || ADMIN[props.tab] ? props.tab : 'rules'
+  const tab = SECTIONS.some(([k]) => k === props.tab) || ADMIN[props.tab] ? props.tab : 'products'
   const setTab = (k) => navigate('setup', { tab: k }, { replace: true })
   if (!owner) return <p className="keynote">Settings are managed by the owner.</p>
   return <div className="setup">
