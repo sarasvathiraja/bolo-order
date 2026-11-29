@@ -1,7 +1,4 @@
-import { api } from '../api.js'
-import { Panel, Segmented } from '../ui.jsx'
-
-const POLICIES = [['auto', 'Auto-ready routine orders'], ['review', 'Review every order']]
+import { Panel } from '../ui.jsx'
 
 function Metrics({ m }) {
   if (!m) return null
@@ -31,16 +28,10 @@ function Metrics({ m }) {
   )
 }
 
-export default function Insights({ status, metrics, aliases, products, retailers, refreshStatus }) {
-  const reset = async () => { if (confirm('Reset all demo data?')) { await api.demoReset(); location.reload() } }
+export default function Insights({ metrics, aliases, products, retailers }) {
   return (
     <Panel>
       <Metrics m={metrics} />
-      <div className="toggle">Approval policy:
-        <Segmented className="inline" options={POLICIES} value={status?.distributor?.policy} label="Approval policy"
-          onChange={async (v) => { await api.setPolicy(v); refreshStatus() }} />
-        {status?.demo_mode && <button className="ghost" onClick={reset}>Reset demo data</button>}
-      </div>
       <h3>Learned phrases</h3><p className="sub">Saved only after an operator corrects a match and approves it.</p>
       {aliases.length ? <ul className="al">{aliases.map((a, i) => <li key={i}><b>{retailers.find((r) => r.id === a.retailer_id)?.name}</b>: "{a.phrase}" → {products[a.sku]?.name}</li>)}</ul>
         : <p className="empty">None yet. Try the "Local name" sample, then correct it in the order.</p>}

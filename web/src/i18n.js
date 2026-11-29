@@ -4,19 +4,19 @@ export const SPEECH = { hinglish: 'hi-IN', hi: 'hi-IN', ta: 'ta-IN' }
 
 export const UI = {
   hinglish: {
-    total: 'Total', credit: 'Credit used (incl. unbilled)', avail: 'Available', pay: 'Pay', testMode: 'Test mode',
+    total: 'Total', check: 'Does this order look right?', credit: 'Credit used (incl. unbilled)', avail: 'Available', pay: 'Pay', testMode: 'Test mode',
     payHint: 'Opens GPay, PhonePe or Paytm on the phone. On a laptop, scan the code.', demoUpi: ' Sample UPI ID: no money can move.',
     hello: 'Namaste! Apna order boliye. Mic dabakar rakhiye, ya sample voice note chuniye.',
     hold: 'Hold to speak', listening: 'Bol rahe hain… chhodkar bhejein, bahar khiskakar cancel', type: 'Ya yahan likhiye', thinking: 'Samajh raha hoon…',
   },
   hi: {
-    total: 'कुल', credit: 'क्रेडिट इस्तेमाल (बिना बिल वाले ऑर्डर सहित)', avail: 'उपलब्ध', pay: 'भुगतान करें', testMode: 'टेस्ट मोड',
+    total: 'कुल', check: 'क्या यह ऑर्डर सही है?', credit: 'क्रेडिट इस्तेमाल (बिना बिल वाले ऑर्डर सहित)', avail: 'उपलब्ध', pay: 'भुगतान करें', testMode: 'टेस्ट मोड',
     payHint: 'फ़ोन पर GPay, PhonePe या Paytm खुलेगा। लैपटॉप पर कोड स्कैन करें।', demoUpi: ' सैंपल UPI ID: इससे पैसे नहीं जा सकते।',
     hello: 'नमस्ते! अपना ऑर्डर बोलिए। माइक दबाकर रखिए, या सैंपल वॉइस नोट चुनिए।',
     hold: 'दबाकर बोलिए', listening: 'सुन रहे हैं… छोड़कर भेजें, बाहर खिसकाकर कैंसल', type: 'या यहाँ लिखिए', thinking: 'समझ रहा हूँ…',
   },
   ta: {
-    total: 'மொத்தம்', credit: 'பயன்படுத்திய கிரெடிட் (பில் ஆகாத ஆர்டர்கள் உட்பட)', avail: 'கிடைப்பது', pay: 'செலுத்துங்கள்', testMode: 'சோதனை முறை',
+    total: 'மொத்தம்', check: 'இந்த ஆர்டர் சரியா?', credit: 'பயன்படுத்திய கிரெடிட் (பில் ஆகாத ஆர்டர்கள் உட்பட)', avail: 'கிடைப்பது', pay: 'செலுத்துங்கள்', testMode: 'சோதனை முறை',
     payHint: 'போனில் GPay, PhonePe அல்லது Paytm திறக்கும். லேப்டாப்பில் குறியீட்டை ஸ்கேன் செய்யுங்கள்.', demoUpi: ' மாதிரி UPI ID: பணம் செல்லாது.',
     hello: 'வணக்கம்! உங்கள் ஆர்டரைச் சொல்லுங்கள். மைக்கை அழுத்திப் பிடியுங்கள், அல்லது மாதிரி குரல் செய்தியைத் தேர்ந்தெடுங்கள்.',
     hold: 'அழுத்திப் பேசுங்கள்', listening: 'கேட்கிறோம்… விட்டால் அனுப்பும், வெளியே இழுத்தால் ரத்து', type: 'அல்லது இங்கே எழுதுங்கள்', thinking: 'புரிந்துகொள்கிறோம்…',

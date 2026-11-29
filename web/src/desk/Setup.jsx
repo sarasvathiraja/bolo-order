@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, rupee } from '../api.js'
-import { Panel } from '../ui.jsx'
+import { Panel, Segmented } from '../ui.jsx'
 
 function Catalogue({ products, reloadProducts }) {
   const [res, setRes] = useState(null)
@@ -12,7 +12,9 @@ function Catalogue({ products, reloadProducts }) {
     setErr(''); setRes(null); setBusy(true)
     try { setRes(await api.importProducts(file)); await reloadProducts() } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
+  const [all, setAll] = useState(false)
   const list = Object.values(products).filter((p) => !q || (p.name + ' ' + p.sku + ' ' + p.aliases.join(' ')).toLowerCase().includes(q.toLowerCase()))
+  const limit = q || all ? 40 : 8  // a short preview keeps payments and staff in view
   return (
     <Panel title="Your product list" sub={<>Upload your own products from Excel or CSV. New SKUs are added and existing ones updated (price, stock, names); nothing is deleted.
       Put the names retailers really say in <b>aliases</b>, separated by "|", for example <i>laal sabun|lal sabun</i>.</>}>
@@ -28,9 +30,12 @@ function Catalogue({ products, reloadProducts }) {
           <ul className="al">{res.skipped.map((x) => <li key={x.row}>Row {x.row}: {x.reason}</li>)}</ul></>}</div>}
       <input className="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products or spoken names" aria-label="Search products" />
       <div className="scroll"><table className="t"><thead><tr><th>SKU</th><th>Product</th><th>Names retailers say</th><th>Price</th><th>Stock</th></tr></thead>
-        <tbody>{list.slice(0, 40).map((p) => <tr key={p.sku}><td><small>{p.sku}</small></td><td>{p.name}</td>
+        <tbody>{list.slice(0, limit).map((p) => <tr key={p.sku}><td><small>{p.sku}</small></td><td>{p.name}</td>
           <td><small>{p.aliases.join(', ')}</small></td><td className="n">₹{p.price}</td><td className="n">{p.stock}</td></tr>)}</tbody></table></div>
-      {list.length > 40 && <p className="sub">Showing 40 of {list.length}. Search to find others.</p>}
+      {list.length > limit && (limit === 8
+        ? <button className="small" onClick={() => setAll(true)}>Show all {list.length} products</button>
+        : <p className="sub">Showing 40 of {list.length}. Search to find others.</p>)}
+      {all && !q && <button className="small" onClick={() => setAll(false)}>Show fewer</button>}
     </Panel>
   )
 }
@@ -87,7 +92,27 @@ function SystemStatus({ status }) {
   )
 }
 
-const ROLE_HELP = { staff: 'orders, catalogue matches, calls, reminders', manager: '+ credit overrides, reject, billing, payments', owner: '+ settings, catalogue upload, staff' }
+const ROLE_HELP = {
+  staff: 'Orders, product matches, calls, reminders',
+  manager: 'Everything staff can do, plus credit overrides, rejecting, billing and payments',
+  owner: 'Everything, plus settings, the product list and staff accounts',
+}
+const RANK = { owner: 0, manager: 1, staff: 2 }
+const POLICIES = [['auto', 'Auto-ready routine orders'], ['review', 'Review every order']]
+
+// How orders are handled, and the demo reset (owner only).
+function OrderRules({ status, refreshStatus }) {
+  const reset = async () => { if (confirm('Reset all demo data?')) { await api.demoReset(); location.reload() } }
+  return (
+    <Panel title="Order rules" sub="Routine orders that match the catalogue, stock and credit can go straight to billing, or every order can wait for staff review.">
+      <div className="toggle">Approval policy:
+        <Segmented className="inline" options={POLICIES} value={status?.distributor?.policy} label="Approval policy"
+          onChange={async (v) => { await api.setPolicy(v); refreshStatus() }} />
+        {status?.demo_mode && <button className="ghost" onClick={reset}>Reset demo data</button>}
+      </div>
+    </Panel>
+  )
+}
 
 // Named staff accounts (owner only). Passwords are stored only as salted hashes on the server.
 function Staff({ me }) {
@@ -105,7 +130,7 @@ function Staff({ me }) {
   return (
     <Panel title="Staff accounts" sub="Each person signs in with their own account, so the audit trail shows who approved, billed or rejected. Managers approve credit overrides; only owners change settings.">
       <table className="t staff-t"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Can do</th><th /></tr></thead>
-        <tbody>{list.map((u) => (
+        <tbody>{[...list].sort((a, b) => RANK[a.role] - RANK[b.role] || a.name.localeCompare(b.name)).map((u) => (
           <tr key={u.username} className={u.active ? '' : 'off'}>
             <td>{u.name}{u.demo && <> <span className="chip mute">sample</span></>}</td><td>{u.username}</td><td>{u.role}</td>
             <td><small>{ROLE_HELP[u.role]}</small></td>
@@ -127,7 +152,7 @@ function Staff({ me }) {
 export default function Setup(props) {
   const owner = props.me?.role === 'owner'
   return <>
-    {owner ? <><Catalogue {...props} /><Payments {...props} /><Staff me={props.me} /></>
+    {owner ? <><OrderRules {...props} /><Catalogue {...props} /><Payments {...props} /><Staff me={props.me} /></>
       : <p className="keynote">Settings, the product list and staff accounts are managed by the owner. You are signed in as {props.me?.name} ({props.me?.role}).</p>}
     <SystemStatus status={props.status} />
   </>

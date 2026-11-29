@@ -52,8 +52,7 @@ export default function Desk({ status, tick, refreshStatus, retailers, me }) {
       </div>
 
       {tab === 'agents' && <Agents tick={tick} />}
-      {tab === 'insights' && <Insights status={status} metrics={data.metrics} aliases={data.aliases} products={products}
-        retailers={retailers} refreshStatus={refreshStatus} />}
+      {tab === 'insights' && <Insights metrics={data.metrics} aliases={data.aliases} products={products} retailers={retailers} />}
       {tab === 'setup' && <Setup status={status} refreshStatus={refreshStatus} products={products} reloadProducts={reloadProducts} me={me} />}
       {tab === 'orders' && <>
         {calls.length > 0 && (
@@ -63,7 +62,7 @@ export default function Desk({ status, tick, refreshStatus, retailers, me }) {
                 <button className="small" onClick={async () => { await api.resolveHandoff(c.id); refresh() }}>Mark called</button></li>))}
             </ul>
           </Panel>)}
-        <OrderList orders={data.orders} selected={order?.id} onSelect={select} fresh={fresh} retailers={retailers} />
+        <OrderList orders={data.orders} selected={order?.id} onSelect={select} fresh={fresh} />
         {order && <Review o={order} products={products} refresh={refresh} key={order.id} me={me} />}
       </>}
     </section>

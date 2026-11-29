@@ -235,3 +235,8 @@ pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10
 .decision .d-head { display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap; font-size: 16px }
 .decision p { margin: 6px 0 0; font-size: 14px } .decision .btns { margin-top: 10px; flex-wrap: wrap }
 .evidence { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); margin: 4px 0 6px }
+
+/* ---------- read-back card: the total and the question first ---------- */
+.card-total { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 2px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px }
+.card-total span { font-size: 13px; color: #545454 } .card-total b { font-size: 22px; letter-spacing: -.01em }
+.ask-q { margin: 10px 0 2px; font-weight: 600; font-size: 14.5px }

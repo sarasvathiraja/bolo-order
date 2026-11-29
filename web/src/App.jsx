@@ -46,7 +46,7 @@ export default function App() {
         <div className="top-right">
           {me && view !== 'chat' && (
             <span className="whoami" aria-label="Signed in">
-              <span className={'chip ' + (me.demo ? 'mute' : 'info')}>{me.name} · {me.role}</span>
+              <span className={'chip ' + (me.demo ? 'mute' : 'info')}>{me.demo ? me.name : `${me.name} · ${me.role}`}</span>
               {me.demo ? <button className="small" onClick={() => setNeedLogin(true)}>Sign in as staff</button>
                 : <button className="small" onClick={signOut}>Sign out</button>}
             </span>)}

@@ -18,6 +18,7 @@ export function OrderCard({ card, lang }) {
   const t = labels(lang)
   return (
     <div className="card" lang={uiLang(lang)}>
+      <div className="card-total"><span>{t.total}</span><b>{rupee(card.total)}</b></div>
       <table><tbody>{card.rows.map((r, i) => (
         <tr key={i}>
           <td>{(r.qty ?? '?') + ' ' + unit(r.unit, lang)}</td>
@@ -26,7 +27,7 @@ export function OrderCard({ card, lang }) {
           <td className="n">{r.name ? rupee(r.amount) : '–'}</td>
         </tr>))}
       </tbody></table>
-      <div className="sum">{t.total} <b>{rupee(card.total)}</b> · {t.credit} {rupee(card.outstanding)} · {t.avail}{' '}
+      <div className="sum">{t.credit} {rupee(card.outstanding)} · {t.avail}{' '}
         <b className={card.over ? 'bad' : ''}>{rupee(card.available)}</b></div>
     </div>
   )
@@ -55,6 +56,7 @@ export default function Message({ m, rid, chatLang, showButtons, onButton, onEdi
       <div className={voice ? 'transcript' : ''} lang={langTag(m.text, m.lang || chatLang)}>{m.text}</div>
       {m.card && <OrderCard card={m.card} lang={m.lang} />}
       {m.pay && <PayCard pay={m.pay} rid={rid} lang={m.lang} />}
+      {showButtons && m.buttons && m.card && <p className="ask-q" lang={uiLang(m.lang)}>{labels(m.lang).check}</p>}
       {showButtons && m.buttons && (
         <div className="btns" lang={langTag(m.buttons.join(' '), m.lang)}>{m.buttons.map((b, k) => <button key={b} className={k === 0 ? 'p' : ''} onClick={() => onButton(b)}>{b}</button>)}</div>
       )}
