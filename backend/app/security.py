@@ -27,9 +27,22 @@ SESSION_HOURS = 12
 _SECRET = (settings.session_secret or secrets.token_hex(32)).encode()
 
 # Roles, lowest to highest. Each role can do everything the roles below it can.
-ROLES = ("staff", "manager", "owner")
-ROLE_NOTE = {"staff": "orders, catalogue matches, calls, reminders", "manager": "+ approve credit overrides, reject, bill, payments",
-             "owner": "+ settings, catalogue upload, staff accounts"}
+ROLES = ("sales", "staff", "manager", "owner")
+ROLE_NAME = {"sales": "Sales", "staff": "Order desk", "manager": "Manager", "owner": "Owner"}
+ROLE_NOTE = {"sales": "your shops: reorders due, dues to collect, reminders, taking orders by phone",
+             "staff": "orders, product matches, calls, reminders",
+             "manager": "everything the order desk can do, plus credit overrides, rejecting, billing and payments",
+             "owner": "everything, plus settings, the product list and staff accounts"}
+# What each role may do; the server enforces every one of these, the screens only hide what isn't allowed.
+PERMS = {
+    "sales": {"remind"},
+    "staff": {"remind", "match", "approve", "call"},
+    "manager": {"remind", "match", "approve", "call", "override", "reject", "export", "payments"},
+    "owner": {"remind", "match", "approve", "call", "override", "reject", "export", "payments", "settings"},
+}
+ALL_PERMS = ("match", "approve", "override", "reject", "export", "payments", "settings", "call", "remind")
+TABS = {"sales": ["today", "orders", "agents"], "staff": ["today", "orders", "agents"],
+        "manager": ["today", "orders", "agents", "insights"], "owner": ["today", "orders", "agents", "insights", "setup"]}
 _ITER = 200_000
 
 

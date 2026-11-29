@@ -8,7 +8,8 @@ from .security import ROLES, check_password, hash_password, issue
 
 # Sample accounts so judges can try each role. They exist and work only in DEMO_MODE.
 DEMO_PASSWORD = "demo1234"  # noqa: S105 - published sample password; demo accounts are refused outside DEMO_MODE
-DEMO_STAFF = [("asha", "Asha (owner)", "owner"), ("vikram", "Vikram (manager)", "manager"), ("ravi", "Ravi (staff)", "staff")]
+DEMO_STAFF = [("asha", "Asha (owner)", "owner"), ("vikram", "Vikram (manager)", "manager"), ("ravi", "Ravi (order desk)", "staff"),
+              ("meena", "Meena (sales)", "sales")]
 _USERNAME = re.compile(r"^[a-z][a-z0-9._-]{2,31}$")
 # Checked when the username doesn't exist, so a wrong username takes as long as a wrong password.
 _DUMMY = hash_password("not-a-real-password")
@@ -45,7 +46,7 @@ def create(store, username: str, name: str, role: str, password: str) -> dict:
     if not _USERNAME.match(username):
         raise ValueError("Username: 3-32 letters, numbers, dot, dash or underscore, starting with a letter.")
     if role not in ROLES:
-        raise ValueError("Role must be staff, manager or owner.")
+        raise ValueError("Role must be sales, staff, manager or owner.")
     if len(password) < 8:
         raise ValueError("Password: at least 8 characters.")
     if not store.add_staff(username, name.strip()[:60] or username, role, hash_password(password)):

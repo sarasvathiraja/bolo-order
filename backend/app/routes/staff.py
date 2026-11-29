@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/staff")
 class StaffIn(BaseModel):
     username: str = Field(min_length=3, max_length=32)
     name: str = Field(min_length=1, max_length=60)
-    role: str = Field(pattern="^(staff|manager|owner)$")
+    role: str = Field(pattern="^(sales|staff|manager|owner)$")
     password: str = Field(min_length=8, max_length=200)
 
 

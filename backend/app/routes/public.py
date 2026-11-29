@@ -2,10 +2,10 @@
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from .. import staff
+from .. import home, staff
 from ..config import settings
 from ..deps import LOGIN_LIMIT, STAFF, store
-from ..security import ROLE_NOTE
+from ..security import ALL_PERMS, PERMS, ROLE_NAME, ROLE_NOTE, TABS
 
 router = APIRouter(prefix="/api")
 
@@ -45,5 +45,13 @@ def login(body: LoginIn):
 def me(user: dict = STAFF):
     """Who is signed in at the order desk, and what their role allows. In demo mode, the sample accounts to try."""
     demo = [{"username": u, "name": n, "role": r} for u, n, r in staff.DEMO_STAFF] if settings.demo_mode else []
-    return {**user, "can": ROLE_NOTE[user["role"]], "demo_accounts": demo,
+    role = user["role"]
+    return {**user, "role_name": ROLE_NAME[role], "can": ROLE_NOTE[role], "tabs": TABS[role],
+            "perms": {p: p in PERMS[role] for p in ALL_PERMS}, "demo_accounts": demo,
             "demo_password": staff.DEMO_PASSWORD if settings.demo_mode else None}
+
+
+@router.get("/home")
+def today(user: dict = STAFF):
+    """The signed-in person's "Today" screen, built around their role."""
+    return home.build(store(), user)

@@ -5,8 +5,9 @@ from pydantic import BaseModel
 
 from .. import orders
 from ..config import settings
-from ..deps import MANAGER, OPERATOR, OWNER, STAFF, bad_request, store
+from ..deps import DESK, MANAGER, OPERATOR, OWNER, bad_request, store
 from ..observability import metrics as ops_metrics
+from ..security import PERMS
 
 router = APIRouter(prefix="/api", dependencies=OPERATOR)
 
@@ -45,7 +46,7 @@ def _as(user, oid, fn, *args):
 
 
 @router.post("/orders/{oid}/lines/{i}/approve")
-def approve_line(oid: str, i: int, body: LineIn, user: dict = STAFF):
+def approve_line(oid: str, i: int, body: LineIn, user: dict = DESK):
     return _as(user, oid, orders.approve_line, i, body.sku)
 
 
@@ -60,20 +61,21 @@ def line_substitutes(oid: str, i: int):
 
 
 @router.post("/orders/{oid}/lines/{i}/substitute")
-def substitute(oid: str, i: int, body: LineIn, user: dict = STAFF):
+def substitute(oid: str, i: int, body: LineIn, user: dict = DESK):
     return _as(user, oid, orders.request_substitution, i, body.sku)
 
 
 @router.post("/orders/{oid}/call")
-def call(oid: str, user: dict = STAFF):
+def call(oid: str, user: dict = DESK):
     return {"handoff": _as(user, oid, orders.call_retailer)}
 
 
 @router.post("/orders/{oid}/approve")
-def approve(oid: str, user: dict = STAFF):
+def approve(oid: str, user: dict = DESK):
     """Any staff member can approve; an order over the retailer's credit limit needs a manager (credit override)."""
-    if _order(oid).get("over_credit") and user["role"] == "staff":
-        raise HTTPException(403, f"Over the credit limit: a manager must approve this override. You are signed in as {user['name']} (staff).")
+    if _order(oid).get("over_credit") and "override" not in PERMS[user["role"]]:
+        raise HTTPException(403, "Over the credit limit: a manager must approve this override. "
+                                 f"You are signed in as {user['name']} ({user['role']}).")
     return _as(user, oid, orders.approve_order)
 
 
@@ -93,7 +95,7 @@ def handoffs():
     return store().handoffs()
 
 
-@router.post("/handoffs/{hid}/resolve")
+@router.post("/handoffs/{hid}/resolve", dependencies=[DESK])
 def resolve_handoff(hid: str):
     if not store().resolve_handoff(hid):
         raise HTTPException(404, "Request not found")

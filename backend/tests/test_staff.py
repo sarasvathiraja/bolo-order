@@ -86,16 +86,16 @@ def test_role_rules_for_money_and_settings(client):
 
 def test_owner_adds_and_turns_off_staff_and_old_passes_stop_working(client):
     asha = login(client, "asha")
-    bad = client.post("/api/staff", json={"username": "meena", "name": "Meena", "role": "staff", "password": "short"}, headers=asha)
+    bad = client.post("/api/staff", json={"username": "priya", "name": "Priya", "role": "staff", "password": "short"}, headers=asha)
     assert bad.status_code == 422  # password too short
-    r = client.post("/api/staff", json={"username": "meena", "name": "Meena", "role": "staff", "password": "Meena-pass-1"}, headers=asha)
+    r = client.post("/api/staff", json={"username": "priya", "name": "Priya", "role": "staff", "password": "Priya-pass-1"}, headers=asha)
     assert r.status_code == 200 and "password" not in r.json()
-    assert client.post("/api/staff", json={"username": "meena", "name": "M", "role": "staff", "password": "Meena-pass-2"},
+    assert client.post("/api/staff", json={"username": "priya", "name": "M", "role": "staff", "password": "Priya-pass-2"},
                        headers=asha).status_code == 400  # taken
-    meena = login(client, "meena", "Meena-pass-1")
-    assert client.get("/api/orders", headers=meena).status_code == 200
-    assert client.post("/api/staff/meena/active", json={"active": False}, headers=asha).status_code == 200
-    assert client.get("/api/orders", headers=meena).status_code == 401  # turned off: the pass stops working at once
+    priya = login(client, "priya", "Priya-pass-1")
+    assert client.get("/api/orders", headers=priya).status_code == 200
+    assert client.post("/api/staff/priya/active", json={"active": False}, headers=asha).status_code == 200
+    assert client.get("/api/orders", headers=priya).status_code == 401  # turned off: the pass stops working at once
     assert client.post("/api/staff/asha/active", json={"active": False}, headers=asha).status_code == 400  # not yourself
 
 
@@ -111,3 +111,38 @@ def test_open_demo_desk_acts_as_the_demo_owner(fresh_store):
     c = TestClient(main.app)
     me = c.get("/api/me").json()
     assert me["role"] == "owner" and me["name"] == "Demo owner" and me["demo_password"] == staff.DEMO_PASSWORD
+
+
+def test_each_role_gets_its_own_today_screen_tabs_and_permissions(client):
+    h = {u: login(client, u) for u in ("asha", "vikram", "ravi", "meena")}
+    homes = {u: client.get("/api/home", headers=h[u]).json() for u in h}
+    assert [k["label"] for k in homes["asha"]["kpis"]][:2] == ["Orders today", "Waiting for a decision"]
+    assert homes["vikram"]["sections"][0]["title"] == "Needs your decision"
+    assert homes["ravi"]["sections"][0]["title"] == "My queue"
+    assert homes["meena"]["sections"][0]["title"] == "Shops to visit or call today"
+    meena_shops = {i["title"] for s in homes["meena"]["sections"] for i in s["items"]}
+    assert meena_shops and meena_shops <= {"Ramesh Kirana Store", "Gupta General Store", "Devi Stores", "Murugan Stores"}
+    me = {u: client.get("/api/me", headers=h[u]).json() for u in h}
+    assert me["asha"]["tabs"] == ["today", "orders", "agents", "insights", "setup"] and me["asha"]["perms"]["settings"]
+    assert me["vikram"]["perms"]["override"] and not me["vikram"]["perms"]["settings"] and "setup" not in me["vikram"]["tabs"]
+    assert me["ravi"]["perms"]["match"] and not me["ravi"]["perms"]["override"]
+    assert me["meena"]["perms"] == {p: p == "remind" for p in me["meena"]["perms"]} and me["meena"]["role_name"] == "Sales"
+
+
+def test_sales_can_look_and_remind_but_not_change_orders(client):
+    o = over_credit_order(client)
+    meena = login(client, "meena")
+    assert client.get("/api/orders", headers=meena).status_code == 200
+    assert client.get("/api/agents/reorder", headers=meena).status_code == 200
+    assert client.post(f"/api/orders/{o['id']}/approve", headers=meena).status_code == 403
+    assert client.post(f"/api/orders/{o['id']}/lines/0/approve", json={"sku": "LB125"}, headers=meena).status_code == 403
+    assert client.post(f"/api/orders/{o['id']}/call", headers=meena).status_code == 403
+    assert client.post("/api/retailers/r1/payment", json={"amount": 100}, headers=meena).status_code == 403
+
+
+def test_manager_today_lists_the_override_with_the_numbers(client):
+    o = over_credit_order(client)
+    vikram = client.get("/api/home", headers=login(client, "vikram")).json()
+    item = vikram["sections"][0]["items"][0]
+    assert item["title"].startswith(o["id"]) and "Over by ₹7,300" in item["lines"][0]
+    assert item["actions"][0] == {"kind": "open_order", "order_id": o["id"], "label": "Open order"}

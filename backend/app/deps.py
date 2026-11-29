@@ -6,7 +6,7 @@ from fastapi import Depends, Header, HTTPException
 
 from . import ai, staff
 from .config import settings
-from .security import at_least, rate_limit, read_token, token_from
+from .security import PERMS, at_least, rate_limit, read_token, token_from
 from .store import Store
 
 DEMO_OWNER = {"username": "demo", "name": "Demo owner", "role": "owner", "demo": True}
@@ -46,10 +46,22 @@ def retailer_access(authorization: str | None = Header(default=None), x_operator
     return current_staff(authorization, x_operator_token)
 
 
+def allowed(perm: str):
+    """Route guard: the caller's role must include this permission."""
+
+    def dep(user: Annotated[dict, Depends(current_staff)]):
+        if perm not in PERMS[user["role"]]:
+            raise HTTPException(403, f"Your role can't do this. You are signed in as {user['name']} ({user['role']}).")
+        return user
+
+    return dep
+
+
 OPERATOR = [Depends(current_staff)]              # any distributor staff
 STAFF = Depends(current_staff)                   # the same, as a value (who did it)
 MANAGER = Depends(role("manager"))               # credit overrides, reject, billing, payments
 OWNER = Depends(role("owner"))                   # settings, catalogue upload, staff accounts
+DESK = Depends(allowed("match"))                 # order-desk work: match lines, substitutes, approve within credit, calls
 RETAILER = Depends(retailer_access)              # retailer chat (open only in demo mode)
 CHAT_LIMIT = Depends(rate_limit("chat", settings.rate_chat))
 VOICE_LIMIT = Depends(rate_limit("voice", settings.rate_voice))
