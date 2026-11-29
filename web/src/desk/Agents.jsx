@@ -1,5 +1,5 @@
 import {
-  ArrowLeft, ArrowRight, Bot, CheckCircle2, Clock, Copy, EllipsisVertical, Eye, EyeOff, FileText, Gauge, IndianRupee, Info, Lock,
+  ArrowLeft, ArrowRight, Bot, CheckCircle2, ChevronRight, Clock, Copy, EllipsisVertical, Eye, EyeOff, FileText, Gauge, IndianRupee, Info, Lock,
   MessageCircle, Mic, Package, RotateCcw, Search, SendHorizontal, ShoppingCart, Sparkles, Store, Target, Trash2, TriangleAlert, Wallet,
 } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -46,7 +46,7 @@ function Cell({ value, link }) {
   return value
 }
 
-// The co-pilot's answer: one summary line, then a table whose shop names and order IDs open those pages.
+// Bolo's answer: one summary line, then a table whose shop names and order IDs open those pages.
 function Result({ res }) {
   const cols = res.rows?.length ? Object.keys(res.rows[0]) : []
   const isNum = (c) => res.rows.every((r) => NUMERIC.test(String(r[c])))
@@ -90,31 +90,33 @@ function Copilot() {
     setQ(''); setBusy('')
   }
 
+  const turns = [...history].reverse()
   return (
-    <section className="ag-card copilot-hero" aria-label="Bolo Co-pilot">
-      <div className="copilot-head"><span className="mark" aria-hidden="true"><Sparkles className="icon" /></span><h3>Bolo Co-pilot</h3>
-        <span className="ai-chip">AI</span>
+    <section className="ag-card copilot-hero ask-bolo" id="ask-bolo" aria-labelledby="ask-bolo-h">
+      <div className="copilot-head"><span className="mark" aria-hidden="true"><Sparkles className="icon" /></span>
+        <div><h3 id="ask-bolo-h">Ask Bolo <span className="assist-name">Bolo Business Assistant</span></h3>
+          <p className="agent-sub">Ask anything about your business. Bolo finds the answer.</p></div>
         {history.length > 0 && <button type="button" className="small ghost clear-btn" onClick={() => setHistory([])}>
           <Trash2 className="icon sm" aria-hidden="true" />Clear</button>}</div>
-      <p className="hero-q">What would you like to do today?</p>
       <form className="ask" onSubmit={(e) => { e.preventDefault(); ask() }}>
         <Mic className="icon ask-mic" aria-hidden="true" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about shops, orders, stock, reorders or collections…"
-          aria-label="Question for the co-pilot" maxLength={300} />
+          aria-label="Question for Bolo Business Assistant" maxLength={300} />
         <button className="p send-round" disabled={!q.trim() || !!busy} aria-label={busy ? 'Looking it up' : 'Ask'} title="Ask">
           <SendHorizontal className="icon sm" aria-hidden="true" /></button>
       </form>
       <div className="qs">{QUESTIONS.map(([x, Icon]) => <button key={x} type="button" disabled={!!busy} onClick={() => ask(x)}>
         <Icon className="icon sm" aria-hidden="true" />{x}</button>)}</div>
-      <p className="readonly"><Lock className="icon sm" aria-hidden="true" />Looks things up; never changes orders, prices or payments.</p>
       {(busy || history.length > 0) && <div className="conv" aria-live="polite">
-        {busy && <div className="turn pending"><p className="you">{busy}</p><p className="sub">Looking it up…</p></div>}
-        {history.map((h) => (
+        {turns.map((h) => (
           <div className="turn" key={h.id}>
             <p className="you">{h.q}</p>
-            {h.err ? <p className="bad" role="alert">{h.err}</p> : <Result res={h.res} />}
+            <div className="bot"><span className="bot-ic" aria-hidden="true"><Sparkles className="icon sm" /></span>
+              {h.err ? <p className="bad" role="alert">{h.err}</p> : <Result res={h.res} />}</div>
           </div>))}
+        {busy && <div className="turn pending"><p className="you">{busy}</p><p className="sub">Looking it up…</p></div>}
       </div>}
+      <p className="readonly"><Lock className="icon sm" aria-hidden="true" />Looks things up; never changes orders, prices or payments.</p>
     </section>
   )
 }
@@ -180,10 +182,10 @@ const CatChip = ({ r }) => <span className={'chip ' + TONE[r.category_key]} titl
 function ShopIcon() { return <span className="shop-ic" aria-hidden="true"><Store className="icon sm" /></span> }
 
 // ---------- overview: priority actions ----------
-function PriorityActions({ items, rule, byId, onSent }) {
+function PriorityActions({ items, rule, byId, onSent, title = 'What needs your attention' }) {
   return (
-    <section className="ag-card nba" aria-label="Priority actions">
-      <div className="card-head"><Target className="icon head-ic" aria-hidden="true" /><h3>Priority actions</h3>
+    <section className="ag-card nba" id="attention" aria-label={title}>
+      <div className="card-head"><Target className="icon head-ic" aria-hidden="true" /><h3>{title}</h3>
         <span className="count-chip gold">{items.length} pending</span><InfoTip label="How these are ranked" text={rule} /></div>
       {items.length === 0 ? <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />Nothing urgent. Every reminder that matters has gone out today.</p> : (
         <ol className="nba-list">{items.map((a, i) => {
@@ -241,7 +243,8 @@ function AgentCard({ kind, Icon, title, sub, rows, rule, empty, onSent, more }) 
     <section className="ag-card agent-card" aria-label={title}>
       <div className="card-head"><span className="big-ic" aria-hidden="true"><Icon className="icon" /></span>
         <div><h3><a className="head-ln" href={to.view(kind)}>{title}</a><span className="count-chip">{plural(rows.length, 'shop')}</span>
-          <InfoTip label={`How the ${title.toLowerCase()} decides`} text={rule} /></h3><p className="agent-sub">{sub}</p></div></div>
+          <InfoTip label={`How the ${title} decides`} text={rule} /></h3><p className="agent-sub">{sub}</p>
+          <p className="tagline" aria-label="Detect, recommend, prepare">Detect · Recommend · Prepare</p></div></div>
       {rows.length === 0 ? <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />{empty}</p>
         : <ul className="card-rows">{rows.slice(0, SHOW).map((r) => <CardRow key={r.id} r={r} kind={kind} onSent={onSent} />)}</ul>}
       <a className="view-all" href={to.view(kind)}>{more}{rows.length > SHOW ? ` (${rows.length})` : ''}<ArrowRight className="icon sm" aria-hidden="true" /></a>
@@ -280,7 +283,7 @@ function RowMenu({ r, onOrderForShop, onNote }) {
 
 const VIEWS = {
   reorder: {
-    Icon: RotateCcw, title: 'Reorder recommendations', sub: 'Shops that are due to reorder based on their order pattern.', unit: 'shop',
+    Icon: RotateCcw, title: 'Reorder Agent', sub: 'Shops that are due to reorder based on their order pattern.', unit: 'shop',
     kpis: (rows) => {
       const priced = rows.filter((r) => r.estimated_order_value != null)
       return [
@@ -309,7 +312,7 @@ const VIEWS = {
     ],
   },
   collections: {
-    Icon: IndianRupee, title: 'Collections', sub: 'Shops with outstanding dues or approaching their credit limit, most urgent first.', unit: 'shop',
+    Icon: IndianRupee, title: 'Collections Agent', sub: 'Shops with outstanding dues or approaching their credit limit, most urgent first.', unit: 'shop',
     kpis: (rows) => [
       { Icon: Store, label: 'Shops with dues', value: rows.length, tone: 'ok' },
       { Icon: Wallet, label: 'Total due', value: rupee(rows.reduce((s, r) => s + r.dues, 0)), tone: 'info' },
@@ -365,7 +368,7 @@ function FullView({ kind, rows, rule, onSent, onOrderForShop, onNote }) {
   const { Icon } = cfg
   return (
     <div className="full-view">
-      <nav className="crumbs" aria-label="Breadcrumb"><a className="back-ln" href={to.view()}><ArrowLeft className="icon sm" aria-hidden="true" />Agents</a></nav>
+      <nav className="crumbs" aria-label="Breadcrumb"><a className="back-ln" href={to.view()}><ArrowLeft className="icon sm" aria-hidden="true" />AI Team</a></nav>
       <div className="page-head"><span className="big-ic lg" aria-hidden="true"><Icon className="icon" /></span>
         <div><h2>{cfg.title}</h2><p className="agent-sub">{cfg.sub} <InfoTip label="How this list is decided" text={rule} /></p></div></div>
       <div className="ag-kpis">{cfg.kpis(rows).map((k) => (
@@ -395,7 +398,7 @@ function FullView({ kind, rows, rule, onSent, onOrderForShop, onNote }) {
 // Distributor agents. They look and suggest; staff approve and press send. Nothing changes orders or money.
 export default function Agents({ tick, onOrderForShop }) {
   const { params } = useRoute()
-  const view = VIEWS[params.view] ? params.view : null
+  const view = VIEWS[params.view] || params.view === 'actions' ? params.view : null
   const [board, setBoard] = useState(null)
   const [err, setErr] = useState('')
   const [note, setNote] = useState(null)
@@ -430,26 +433,36 @@ export default function Agents({ tick, onOrderForShop }) {
     return (
       <div className="agents">
         {flash}
-        {loading || <FullView key={view} kind={view} rows={lists[view]} rule={board.rules?.[view]} onSent={onSent} onOrderForShop={onOrderForShop} onNote={onNote} />}
+        {loading || (view === 'actions' ? <div className="full-view">
+          <nav className="crumbs" aria-label="Breadcrumb"><a className="back-ln" href={to.view()}><ArrowLeft className="icon sm" aria-hidden="true" />AI Team</a></nav>
+          <PriorityActions title="Priority actions" items={board.next_actions || []} rule={board.rules?.next_actions} byId={byId} onSent={onSent} />
+        </div> : <FullView key={view} kind={view} rows={lists[view]} rule={board.rules?.[view]} onSent={onSent} onOrderForShop={onOrderForShop} onNote={onNote} />)}
       </div>
     )
   }
 
   return (
     <div className="agents">
-      <div className="page-title"><h2>Agents</h2><p>AI agents that help you manage orders, reorders and collections</p></div>
+      <div className="page-title"><h2>AI Team</h2><p>Your AI team is watching orders, reorders and collections. You approve every action.</p></div>
       {flash}
       {board && err && <p className="bad" role="alert">{err}</p>}
-      <div className="agents-top">
-        <Copilot />
-        {board ? <PriorityActions items={board.next_actions || []} rule={board.rules?.next_actions} byId={byId} onSent={onSent} /> : loading}
-      </div>
-      {board && <div className="agent-cols">
-        <AgentCard kind="reorder" Icon={RotateCcw} title="Reorder agent" sub="Shops that are due to reorder based on their order pattern"
-          rows={lists.reorder} rule={board.rules?.reorder} empty="Every shop is on its usual rhythm." onSent={onSent} more="View all reorder recommendations" />
-        <AgentCard kind="collections" Icon={IndianRupee} title="Collections helper" sub="Shops with outstanding dues or approaching credit limit"
-          rows={lists.collections} rule={board.rules?.collections} empty="No dues right now." onSent={onSent} more="View all collections" />
-      </div>}
+      {board ? <>
+        <nav className="ag-tiles" aria-label="Summary">
+          {[['reorder', RotateCcw, lists.reorder.length, 'Reorders due'], ['collections', IndianRupee, lists.collections.length, 'Shops with dues'],
+            ['actions', Target, (board.next_actions || []).length, 'Priority actions']].map(([k, Icon, n, label]) => (
+            <a key={k} className={'ag-tile t-' + k} href={to.view(k)} aria-label={`${n} ${label}`}>
+              <span className="tile-ic" aria-hidden="true"><Icon className="icon" /></span><b>{n}</b>
+              <span className="tile-label">{label}<ChevronRight className="icon sm" aria-hidden="true" /></span></a>))}
+        </nav>
+        <PriorityActions items={board.next_actions || []} rule={board.rules?.next_actions} byId={byId} onSent={onSent} />
+        <div className="agent-cols">
+          <AgentCard kind="reorder" Icon={RotateCcw} title="Reorder Agent" sub="Shops that are due to reorder based on their order pattern"
+            rows={lists.reorder} rule={board.rules?.reorder} empty="Every shop is on its usual rhythm." onSent={onSent} more="View all reorder recommendations" />
+          <AgentCard kind="collections" Icon={IndianRupee} title="Collections Agent" sub="Shops with outstanding dues or approaching credit limit"
+            rows={lists.collections} rule={board.rules?.collections} empty="No dues right now." onSent={onSent} more="View all collections" />
+        </div>
+      </> : loading}
+      <Copilot />
     </div>
   )
 }

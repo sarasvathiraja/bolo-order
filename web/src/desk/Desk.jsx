@@ -15,7 +15,7 @@ import Shop from './Shop.jsx'
 import './shell.css'
 
 const NAV = {
-  today: { label: 'Today', Icon: Sun }, orders: { label: 'Orders', Icon: ReceiptText }, agents: { label: 'Agents', Icon: Sparkles },
+  today: { label: 'Today', Icon: Sun }, orders: { label: 'Orders', Icon: ReceiptText }, agents: { label: 'AI Team', Icon: Sparkles },
   insights: { label: 'Insights', Icon: BarChart3 }, setup: { label: 'Setup', Icon: Settings },
 }
 
