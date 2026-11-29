@@ -90,7 +90,7 @@ export function Copilot({ onClose }) {
     setQ(''); setBusy('')
   }
 
-  const turns = [...history].reverse()
+  const turns = history  // newest question first
   return (
     <section className="ag-card copilot-hero ask-bolo" id="ask-bolo" aria-labelledby="ask-bolo-h">
       <div className="copilot-head"><span className="mark" aria-hidden="true"><Sparkles className="icon" /></span>
@@ -109,13 +109,13 @@ export function Copilot({ onClose }) {
       <div className="qs">{QUESTIONS.map(([x, Icon]) => <button key={x} type="button" disabled={!!busy} onClick={() => ask(x)}>
         <Icon className="icon sm" aria-hidden="true" />{x}</button>)}</div>
       {(busy || history.length > 0) && <div className="conv" aria-live="polite">
+        {busy && <div className="turn pending"><p className="you">{busy}</p><p className="sub">Looking it up…</p></div>}
         {turns.map((h) => (
           <div className="turn" key={h.id}>
             <p className="you">{h.q}</p>
             <div className="bot"><span className="bot-ic" aria-hidden="true"><Sparkles className="icon sm" /></span>
               {h.err ? <p className="bad" role="alert">{h.err}</p> : <Result res={h.res} />}</div>
           </div>))}
-        {busy && <div className="turn pending"><p className="you">{busy}</p><p className="sub">Looking it up…</p></div>}
       </div>}
       <p className="readonly"><Lock className="icon sm" aria-hidden="true" />Looks things up; never changes orders, prices or payments.</p>
     </section>
