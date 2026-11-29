@@ -331,3 +331,5 @@ button.link.demo-view:hover { text-decoration: underline }
 @media (max-width: 980px) { .landing { grid-template-columns: 1fr } .landing-brand { padding: 28px 22px; gap: 14px } .landing-card { padding: 22px 16px }
   .lb-scene { grid-template-columns: 1fr } .lb-art { max-width: 320px } }
 @media (max-width: 520px) { .try-grid { grid-template-columns: repeat(2, 1fr) } .try-grid.shops { grid-template-columns: repeat(2, 1fr) } .lb-benefits li { font-size: 12px } }
+/* inputs that sit inside a styled box (search, sign-in fields) show the box's focus ring only */
+.searchbox input:focus-visible, .field input:focus-visible, .ask input:focus-visible { outline: none }

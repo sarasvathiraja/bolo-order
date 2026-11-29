@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Clock, Gauge, IndianRupee, Info, MessageCircle,
+  AlertTriangle, ArrowRight, CheckCircle2, Clock, Gauge, IndianRupee, Info,
   Phone, PhoneCall, RotateCcw, Search, ShieldAlert, ShoppingBag, ShoppingCart, Store, Wallet,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -58,21 +58,11 @@ function Action({ a, item, sid, onOpenOrder, onOrderForShop, onDone }) {
   return null
 }
 
-// A drafted message: one line until opened, so the list stays short.
+// A drafted message, shown in full: it's short, so there's nothing to open or hide.
 export function Draft({ draft }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className={'draft-box' + (open ? '' : ' closed')}>
-      <p className="draft" lang={langTag(draft.text, draft.lang)}>{draft.text}</p>
-      <button type="button" className="draft-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? <ChevronUp className="icon sm" aria-hidden="true" /> : <ChevronDown className="icon sm" aria-hidden="true" />}{open ? 'Hide' : 'Preview'}
-      </button>
-    </div>
-  )
+  return <p className="draft draft-full" lang={langTag(draft.text, draft.lang)}>{draft.text}</p>
 }
 
-// A card opens the shop's details; its own buttons, links and forms do their own thing.
-const INNER = 'a, button, input, select, textarea, form, label, summary'
 function Item({ item, sid, ...handlers }) {
   const hero = (item.chips || []).some((c) => c.tone === 'bad') && item.actions?.some((a) => a.kind === 'open_order')
   const open = item.retailer_id && handlers.onOpenShop ? () => handlers.onOpenShop(item.retailer_id) : null
