@@ -143,3 +143,56 @@ def test_remove_word_needs_a_manager_and_really_forgets(client, monkeypatch, fre
     monkeypatch.setattr(main.settings, "operator_password", "")
     out = say(client, "Gulabi tikki 3 packet")  # matched by the catalogue again, not the removed word
     assert "Lux 100 g" not in out["replies"][-1]["text"]
+
+
+# ---------- period filter (last N days) and the daily series ----------
+def _age(store, oid, days):
+    """Move an order back in time, as if it was placed `days` days ago."""
+    import datetime as dt
+    o = store.order(oid)
+    store.db.orders.update_one({"id": oid}, {"$set": {"created_at": o["created_at"] - dt.timedelta(days=days)}})
+
+
+def test_period_filter_reconciles_and_leaves_out_older_orders(client, fresh_store):
+    make_orders(client)
+    every = client.get("/api/insights").json()
+    old = client.get("/api/orders").json()[-1]["id"]          # the first order placed
+    _age(fresh_store, old, 20)
+    for days in (1, 7, 30):
+        m = client.get(f"/api/metrics?days={days}").json()
+        s = client.get(f"/api/insights?days={days}").json()
+        assert s["north_star"] == {k: m["north_star"][k] for k in ("value", "total", "share")}, days
+        for k in ("line_accuracy", "first_time_right", "needs_review", "credit_flags", "learned_aliases", "open_callbacks",
+                  "minutes_saved", "cost_per_order", "cost_total", "orders"):
+            assert s[k] == m[k], (days, k)
+        assert s["period"]["days"] == days
+        rows = client.get(f"/api/insights/orders?days={days}").json()["rows"]
+        assert (old in [r["id"] for r in rows]) == (days == 30), days
+    assert client.get("/api/insights?days=30").json()["orders"] == every["orders"]
+    assert client.get("/api/insights?days=7").json()["orders"] == every["orders"] - 1
+    # no param = all time, exactly as before
+    assert client.get("/api/insights").json()["north_star"] == every["north_star"]
+    assert client.get("/api/insights?days=0").status_code == 422
+
+
+def test_daily_series_reconciles_with_the_period(client, fresh_store):
+    make_orders(client)
+    old = client.get("/api/orders").json()[-1]["id"]
+    _age(fresh_store, old, 3)
+    ser = client.get("/api/insights/series?days=7").json()["days"]
+    assert len(ser) == 7 and ser == sorted(ser, key=lambda d: d["date"])
+    s = client.get("/api/insights?days=7").json()["north_star"]
+    assert sum(d["total"] for d in ser) == s["total"] and sum(d["hands_free"] for d in ser) == s["value"]
+    assert sum(d["total"] > 0 for d in ser) == 2                # today and three days ago: real days only
+    assert all(d["rate"] is None for d in ser if d["total"] == 0)
+    assert ser[-1]["total"] == s["total"] - 1
+
+
+def test_previous_period_only_when_it_had_orders(client, fresh_store):
+    make_orders(client)
+    assert client.get("/api/insights?days=7").json()["previous"] is None
+    assert client.get("/api/insights").json()["previous"] is None
+    old = client.get("/api/orders").json()[-1]["id"]
+    _age(fresh_store, old, 9)                                     # falls in the 7 days before the last 7
+    prev = client.get("/api/insights?days=7").json()["previous"]
+    assert prev is not None and prev["total"] == 1

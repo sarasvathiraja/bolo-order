@@ -1,9 +1,9 @@
 """Distributor order desk: review, approve, substitute, export; insights and settings."""
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from .. import orders
+from .. import insights, orders
 from ..config import settings
 from ..deps import DESK, MANAGER, OPERATOR, OWNER, STAFF, bad_request, store
 from ..observability import metrics as ops_metrics
@@ -175,8 +175,8 @@ def aliases():
 
 
 @router.get("/metrics")
-def metrics():
-    return orders.metrics(store(), settings)
+def metrics(days: int | None = Query(None, ge=1, le=366)):
+    return orders.metrics(insights.scoped(store(), days), settings)
 
 
 @router.post("/policy", dependencies=[OWNER])

@@ -1,20 +1,39 @@
 /* Insights: question headings, clickable figures, drill-downs and the info popover. Same green palette and cards as ops.css. */
-.iq .iq-q { font-size: 17px; font-weight: 600; margin: 26px 0 10px; letter-spacing: -.01em }
-.iq .iq-q:first-of-type { margin-top: 8px }
+/* page header: title, one line, period picker */
+.iq.panel { background: transparent; border: 0; box-shadow: none; padding: 4px 2px }
+.iq-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px }
+.iq-head h1 { font-size: 24px; font-weight: 650; margin: 0; letter-spacing: -.015em } .iq-head p { margin: 2px 0 0; color: var(--mute); font-size: 14px }
+.iq-period-pick { position: relative; display: inline-flex; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: var(--shadow); color: var(--ink) }
+.iq-period-pick > .icon { position: absolute; left: 10px; pointer-events: none; color: var(--mute) }
+.iq-period-pick select { appearance: none; -webkit-appearance: none; border: 0; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23121a15' stroke-width='2'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 10px center;
+  font: inherit; font-size: 13.5px; font-weight: 500; padding: 8px 30px 8px 32px; min-height: 38px; border-radius: 10px; cursor: pointer; color: inherit }
+.iq-period-pick:hover { border-color: #c4d3c8 } .iq-period-pick:focus-within { outline: 2px solid var(--info); outline-offset: 2px }
+
+/* grouped sections in tinted panels */
+.iq-group { background: var(--tint); border: 1px solid #e3eee6; border-radius: 16px; padding: 12px 12px 12px; margin-top: 12px }
+.iq .iq-q { display: flex; align-items: center; gap: 8px; font-size: 15.5px; font-weight: 600; margin: 0 2px 10px; letter-spacing: -.01em }
+.iq .iq-q > .icon { color: var(--primary) } .iq .iq-q small { font-size: 13px; font-weight: 500; color: var(--mute) }
+.iq-group .ikpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) }
+.iq-calls { display: flex; align-items: center; gap: 8px; margin: 8px 4px 0; padding: 8px 12px; border-radius: 10px; color: var(--ink); text-decoration: none; font-size: 13.5px }
+.iq-calls > .icon:first-child { color: var(--primary) } .iq-calls small { color: var(--mute) } .iq-calls > .icon:last-child { margin-left: auto; color: var(--mute) }
+.iq-calls:hover { background: var(--surface2) } .iq-calls:focus-visible { outline: 2px solid var(--info); outline-offset: 2px }
 .iq-period { color: var(--mute); font-size: 13px; margin: 0 0 4px }
 .iq-est-note { color: var(--mute); font-size: 13px; margin: -4px 0 10px }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 
 /* clickable figures: the whole card is a link; the info button sits on top, outside the link */
 .iq-card { position: relative; padding: 0; transition: box-shadow .15s, border-color .15s, transform .05s }
-.iq-card:hover { box-shadow: var(--shadowUp); border-color: #c4d3c8 }
+.iq-card { border-radius: 14px } .iq-card:hover { box-shadow: var(--shadowUp); border-color: var(--primary) }
+.iq-card:has(.iq-card-link:focus-visible) { border-color: var(--primary) }
 .iq-card:has(.iq-card-link:active) { transform: translateY(1px); box-shadow: var(--shadow) }
-.iq-card-link { display: grid; gap: 4px; padding: 12px 40px 12px 14px; color: inherit; text-decoration: none; border-radius: 12px; min-height: 100% }
+.iq-card-link { display: grid; gap: 3px; align-content: start; padding: 14px 40px 14px 16px; color: inherit; text-decoration: none; border-radius: 12px; min-height: 100% }
 .iq-card-link:focus-visible, .iq-ns-link:focus-visible, .iq-ref:focus-visible, .iq-back:focus-visible { outline: 2px solid var(--info); outline-offset: 2px }
 .iq-card-link > .icon:first-child { color: var(--primary) } .ikpi-est .iq-card-link > .icon:first-child { color: var(--goldInk) }
-.iq-card-link b { font-size: 26px; font-weight: 600 }
-.iq-card-link span { font-size: 13px; color: var(--mute); display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
-.iq-sample { font-size: 12px; color: var(--mute) }
+.iq-card-link > .icon:first-child { width: 22px; height: 22px; margin-bottom: 4px }
+.iq-card-link b { font-size: 24px; font-weight: 650; color: var(--primary); letter-spacing: -.01em } .ikpi-est .iq-card-link b { color: var(--ink) }
+.iq-card-link .iq-card-label { font-size: 14px; color: var(--ink); font-weight: 500 }
+.iq-sample { font-size: 12.5px; color: var(--mute) }
 .iq-go { position: absolute; right: 12px; bottom: 12px; color: var(--mute); transition: transform .15s, color .15s }
 .iq-card:hover .iq-go { color: var(--primary); transform: translateX(2px) }
 .iq-info { position: absolute; top: 8px; right: 8px }
@@ -22,11 +41,17 @@
 /* the main goal banner */
 .iq-ns { position: relative; display: block; padding: 0; margin-bottom: 10px; transition: background .15s }
 .iq-ns:hover { background: var(--primaryHover) }
-.iq-ns-link { display: grid; grid-template-columns: auto auto 1fr; gap: 16px; align-items: center; color: inherit; text-decoration: none;
-  padding: 18px 56px 18px 22px; border-radius: inherit }
+.iq-ns { border-radius: 16px; background: linear-gradient(135deg, #0e5f37, #0a4729) }
+.iq-ns:hover { background: linear-gradient(135deg, #0a4729, #083b22) }
+.iq-ns small { color: var(--gold); text-transform: none; letter-spacing: 0; font-size: 13px }
+.iq-ns-link { display: grid; grid-template-columns: auto auto minmax(120px, 220px) 1fr; gap: 20px; align-items: center; color: inherit; text-decoration: none;
+  padding: 20px 56px 20px 24px; border-radius: inherit }
+.iq-ns-link > .icon.lg { width: 34px; height: 34px }
+.iq-ns .ns-label { font-size: 14.5px; color: #e4f1ea; line-height: 1.35 }
+.iq-spark { justify-self: end; display: flex; align-items: flex-end; gap: 6px; height: 48px }
+.iq-spark span { width: 10px; background: #5fbf86; border-radius: 3px 3px 0 0; min-height: 4px }
+.iq-spark span:last-child { background: #9be0b5 }
 .iq-ns-link:active { opacity: .92 }
-.iq-ns-go { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-size: 13px; color: #b9dccf }
-.iq-ns:hover .iq-ns-go { color: #fff }
 .iq-ns .iq-info { top: 50%; right: 14px; transform: translateY(-50%) }
 
 /* info popover */
@@ -43,17 +68,46 @@
 .ipop dt { font-size: 11.5px; color: var(--mute); font-weight: 600; margin-top: 6px }
 .ipop dd { margin: 0 }
 
-/* shop words on the overview */
-.iq-words { margin-top: 12px; background: var(--surface2); border-radius: 12px; padding: 10px 12px 12px }
-.iq-words-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px } .iq-words-head h3 { font-size: 14px; margin: 0; font-weight: 600 }
-.iq-words-head .button { margin-left: auto }
 
 /* drill-downs */
-.iq-drill { display: grid; gap: 10px }
-.iq-back { justify-self: start; text-decoration: none }
-.iq-drill-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
-.iq-drill-title { font-size: 20px; margin: 0; font-weight: 600 } .iq-drill-title:focus { outline: none }
-.iq-reload { margin-left: auto }
+.iq-drill { display: grid; gap: 12px }
+.iq-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.iq-bar-end { margin-left: auto; display: flex; gap: 8px; align-items: center }
+.iq-back { text-decoration: none; background: #fff; border: 1px solid var(--line) }
+.iq-reload { background: #fff; border: 1px solid var(--line); min-height: 38px }
+.iq-drill-head { display: flex; align-items: flex-start; gap: 14px }
+.iq-tile { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--primarySoft); color: var(--primary) }
+.iq-tile .icon { width: 26px; height: 26px } .iq-tile.est { background: var(--goldBg); color: var(--goldInk) }
+.iq-drill-titleline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap }
+.iq-drill-title { font-size: 21px; margin: 0; font-weight: 650; letter-spacing: -.01em } .iq-drill-title:focus { outline: none }
+.iq-def { margin: 2px 0 0; color: var(--mute); font-size: 14px; max-width: 70ch }
+.iq-value, .iq-trend, .iq-records, .iq-card-box { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 16px 20px }
+.iq-value { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+.iq-value b { display: block; font-size: 34px; font-weight: 650; color: var(--primary); letter-spacing: -.015em; line-height: 1.1 }
+.iq-value span { color: var(--ink); font-size: 14px } .iq-value .iq-period { display: block; margin-top: 2px; font-size: 12.5px }
+.iq-change { display: grid; gap: 1px; background: var(--okBg); color: var(--ok); border-radius: 12px; padding: 8px 14px }
+.iq-change b { display: flex; align-items: center; gap: 4px; font-size: 16px } .iq-change small { color: var(--mute); font-size: 12.5px }
+.iq-change.down { background: var(--warnBg); color: var(--warn) } .iq-change.flat { background: var(--surface2); color: var(--ink) }
+.iq .iq-trend h3, .iq .iq-card-box h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600 }
+.iq-trend svg { width: 100%; height: auto; max-height: 220px; display: block }
+.iq-trend text { font-size: 11px; fill: var(--mute); font-family: inherit }
+.iq-trend .grid { stroke: var(--line); stroke-dasharray: 3 4 } .iq-trend .ln { fill: none; stroke: var(--primary); stroke-width: 2.5 }
+.iq-trend circle { fill: #fff; stroke: var(--primary); stroke-width: 2 }
+.iq-trend .tag { fill: var(--primary) } .iq-trend .tag-t { fill: #fff; font-weight: 600; font-size: 12px }
+.iq-records { padding: 14px 16px } .iq-records .scroll { border: 1px solid var(--line); border-radius: 10px }
+.iq-records-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px }
+.iq .iq-records-head h3 { margin: 0 auto 0 0; font-size: 17px; font-weight: 650 } .iq-records-head h3 span { font-weight: 600 }
+.iq-search, .iq-filter { position: relative; display: inline-flex; align-items: center }
+.iq-search > .icon, .iq-filter > .icon { position: absolute; left: 10px; color: var(--mute); pointer-events: none }
+.iq-search input { padding: 6px 10px 6px 32px; font-size: 13.5px; min-height: 38px; min-width: 220px; border-radius: 10px }
+.iq-filter select { padding: 6px 10px 6px 32px; font-size: 13.5px; min-height: 38px; border-radius: 10px; font-weight: 500 }
+.iq-records .iq-t thead th { background: var(--surface2) }
+.iq-pages { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--mute) }
+.iq-page-btns { display: flex; gap: 4px; align-items: center }
+.iq-page-btns button { min-width: 34px; min-height: 34px; padding: 0 8px; border: 1px solid var(--line); background: #fff }
+.iq-page-btns button[aria-current=page] { background: var(--primary); color: #fff; border-color: var(--primary) }
+.iq-page-btns button:disabled { opacity: .45 } .iq-gap { padding: 0 4px }
+.iq-none { padding: 10px 2px }
 .spin { animation: iqspin 1s linear infinite } @keyframes iqspin { to { transform: rotate(360deg) } }
 .iq-defs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
 .iq-defs > div { background: var(--surface2); border-radius: 12px; padding: 10px 12px } .iq-defs p { margin: 2px 0 0; font-size: 13.5px }
@@ -84,10 +138,12 @@
 .iq-remove { border-top: 1px solid var(--line); padding-top: 10px }
 .iq-confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13.5px }
 
-@media (max-width: 720px) {
-  .iq-defs { grid-template-columns: 1fr }
-  .iq-ns-link { grid-template-columns: auto 1fr; padding-right: 48px } .iq-ns-link .ns-label { grid-column: 1 / -1 }
-  .iq-reload { margin-left: 0 }
+@media (max-width: 860px) {
+  .iq-ns-link { grid-template-columns: auto 1fr; padding-right: 48px } .iq-ns-link .ns-label { grid-column: 2 } .iq-spark { grid-column: 1 / -1; justify-self: start }
+}
+@media (max-width: 600px) {
+  .iq-defs { grid-template-columns: 1fr } .iq-group .ikpis { grid-template-columns: 1fr }
+  .iq-ns b { font-size: 30px } .iq-bar-end { margin-left: 0 } .iq-search input { min-width: 0; width: 100% } .iq-search { flex: 1 }
 }
 .iq-t tbody th, .iq-calc tbody th { text-align: left; color: var(--ink); font-size: 13.5px; font-weight: 400; padding: 10px 12px; border-bottom: 1px solid var(--line) }
 .iq-t tbody tr:last-child th, .iq-calc tbody tr:last-child th { border-bottom: 0 }

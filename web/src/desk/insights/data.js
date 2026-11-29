@@ -54,3 +54,16 @@ export function periodText(p) {
   const a = when(p.from), b = when(p.to)
   return `${p.label} · ${p.orders} order${p.orders === 1 ? '' : 's'}, ${a === b ? a : `${a} to ${b}`}`
 }
+
+// Reporting period (#/insights?period=7): Today, last 7 or 30 days, or all time (no param).
+export const PERIODS = [['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['', 'All time']]
+export const periodDays = (p) => (['1', '7', '30'].includes(p) ? Number(p) : null)
+export const withDays = (path, days) => (days ? `${path}${path.includes('?') ? '&' : '?'}days=${days}` : path)
+export const periodName = (days) => PERIODS.find(([k]) => k === String(days || ''))[1]
+
+export function hm(min) {
+  const m = Math.round(min || 0)
+  if (m < 60) return `${m} min`
+  return `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`
+}
+export const shortDay = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' })

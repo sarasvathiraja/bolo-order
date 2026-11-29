@@ -169,4 +169,4 @@
 }
 .app .os-empty { min-height: 200px; display: grid; place-items: center }
 /* The left rail stays in place and runs the full height of the window while the page scrolls */
-.app .desk.with-rail > .rail { position: sticky; top: 16px; align-self: start; height: calc(100dvh - 32px); align-content: start; overflow-y: auto; z-index: 3 }
+@media (min-width: 761px) { .app .desk.with-rail > .rail { position: sticky; top: 16px; align-self: start; height: calc(100dvh - 32px); align-content: start; overflow-y: auto; z-index: 3 } }

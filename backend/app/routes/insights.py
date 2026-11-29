@@ -1,5 +1,5 @@
 """Insights drill-downs: read-only lists behind each figure, plus forgetting a saved shop word (managers)."""
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .. import insights
@@ -7,6 +7,11 @@ from ..config import settings
 from ..deps import MANAGER, OPERATOR, bad_request, store
 
 router = APIRouter(prefix="/api/insights", dependencies=OPERATOR)
+Days = Query(None, ge=1, le=366, description="Only the last N days (India time, today included). Leave out for all time.")
+
+
+def st(days):
+    return insights.scoped(store(), days)
 
 
 class WordIn(BaseModel):
@@ -15,33 +20,38 @@ class WordIn(BaseModel):
 
 
 @router.get("")
-def summary():
-    return insights.summary(store(), settings)
+def summary(days: int | None = Days):
+    return insights.summary(st(days), settings)
 
 
 @router.get("/orders")
-def orders():
-    return insights.order_breakdown(store())
+def orders(days: int | None = Days):
+    return insights.order_breakdown(st(days))
 
 
 @router.get("/lines")
-def lines():
-    return insights.line_rows(store())
+def lines(days: int | None = Days):
+    return insights.line_rows(st(days))
 
 
 @router.get("/review")
-def review():
-    return insights.review_queue(store())
+def review(days: int | None = Days):
+    return insights.review_queue(st(days))
 
 
 @router.get("/credit")
-def credit():
-    return insights.credit_orders(store())
+def credit(days: int | None = Days):
+    return insights.credit_orders(st(days))
 
 
 @router.get("/words")
-def words():
-    return insights.words(store())
+def words(days: int | None = Days):
+    return insights.words(st(days))
+
+
+@router.get("/series")
+def series(days: int = Query(7, ge=1, le=366)):
+    return insights.daily(store(), days)
 
 
 @router.get("/words/{retailer_id}/{phrase}")
@@ -59,15 +69,15 @@ def remove_word(body: WordIn, user: dict = MANAGER):
 
 
 @router.get("/callbacks")
-def callbacks():
-    return insights.callbacks(store())
+def callbacks(days: int | None = Days):
+    return insights.callbacks(st(days))
 
 
 @router.get("/time")
-def time_saved():
-    return insights.time_saved(store(), settings)
+def time_saved(days: int | None = Days):
+    return insights.time_saved(st(days), settings)
 
 
 @router.get("/cost")
-def cost():
-    return insights.cost(store(), settings)
+def cost(days: int | None = Days):
+    return insights.cost(st(days), settings)
