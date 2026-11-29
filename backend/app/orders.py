@@ -205,7 +205,9 @@ def _cell(v):
 def export_csv(store, oid):
     """A billing-ready file (Tally can import CSV via a mapping; a native connector is on the roadmap)."""
     o, cat = store.order(oid), store.catalogue()
-    if not o or o["status"] not in (READY, EXPORTED):
+    if o and o["status"] == EXPORTED:  # billing twice would double the dues and take the stock twice
+        raise ValueError(f"Order {oid} was already exported to billing. It was not exported again.")
+    if not o or o["status"] != READY:
         raise ValueError("Only orders ready for billing can be exported.")
     buf = io.StringIO()
     w = csv.writer(buf)
@@ -218,11 +220,13 @@ def export_csv(store, oid):
         rate = 0 if ln.get("free") else p["price"]
         w.writerow([_cell(x) for x in (o["id"], o["retailer_name"], p["sku"], p["name"] + (" (free, scheme)" if ln.get("free") else ""),
                                        ln["qty"], ln["unit"], units, rate, units * rate)])
-    if o["status"] == READY:
-        o["status"] = EXPORTED
-        o["audit"].append({"at": now(), "event": "Exported to billing (CSV); retailer outstanding and stock updated"})
-        store.save_order(o, expect_status=READY)
-        store.bill(o, cat)
+    o["status"] = EXPORTED
+    o["audit"].append({"at": now(), "event": "Exported to billing (CSV); retailer outstanding and stock updated"})
+    try:
+        store.save_order(o, expect_status=READY)  # compare-and-set: of two exports at once, only one bills
+    except ValueError:
+        raise ValueError(f"Order {oid} was already exported to billing. It was not exported again.") from None
+    store.bill(o, cat)
     return buf.getvalue()
 
 
@@ -422,3 +426,169 @@ def record_payment(store, rid, amount, by=None):
         raise ValueError("Retailer not found")
     notify(store, rid, f"₹{amount:,.0f} ka payment mil gaya, dhanyavaad! Naya bakaya ₹{r['outstanding']:,.0f}.")
     return r
+
+
+# ---------- desk edits to one item (before billing): quantity, remove, flag, change product ----------
+EDITABLE = (REVIEW, READY)
+MAX_QTY = 9999
+
+
+def _editable_line(store, oid, i):
+    o = store.order(oid)
+    if not o:
+        raise ValueError("Order not found")
+    if o["status"] not in EDITABLE:
+        raise ValueError("Items can be changed only while the order needs review or is ready for billing.")
+    if i < 0 or i >= len(o["lines"]):
+        raise ValueError("Item not found")
+    ln = o["lines"][i]
+    if ln.get("free"):
+        raise ValueError("Free scheme items follow the paid item; change that item instead.")
+    if ln.get("removed"):
+        raise ValueError("This item was removed from the order.")
+    return o, ln
+
+
+def _name(cat, ln):
+    p = cat.get(ln.get("sku")) if ln.get("sku") else None
+    return p["name"] if p else f'"{ln.get("phrase")}"'
+
+
+def _sync_free(o, i):
+    """Keep the scheme's free line in step with the paid line's quantity (or drop it)."""
+    ln = o["lines"][i]
+    fq = 0 if ln.get("removed") or not ln.get("sku") else free_qty(ln)
+    free = next((x for x in o["lines"] if x.get("free") and not x.get("removed")
+                 and x["sku"] == ln.get("sku") and x["unit"] == ln.get("unit")), None)
+    if free and fq:
+        free["qty"] = fq
+    elif free:
+        free["removed"] = True
+    elif fq:
+        sc = scheme_for(ln["sku"], ln["unit"])
+        o["lines"].append({"phrase": "scheme", "sku": ln["sku"], "qty": fq, "unit": ln["unit"], "cp": 1, "ck": 1, "ok": True,
+                           "free": True, "src": f"free under {sc['buy']}+1 scheme", "eng": "rules", "cat_chk": "Scheme rule",
+                           "candidates": [ln["sku"]], "suggest": []})
+
+
+def _recheck(store, o, why):
+    """After a desk edit: new total at current prices, then credit and stock, as approval checks them.
+    A ready order that now fails a check, or was flagged, goes back to Needs review.
+    A credit override already approved still stands if the total did not go up."""
+    cat = store.catalogue(exclude_order=o["id"])
+    was_over, old_total = o.get("over_credit"), o.get("total") or 0
+    o["total"] = _total(o["lines"], cat)
+    r = store.retailer(o["retailer_id"], exclude_order=o["id"])
+    o["over_credit"] = r["outstanding"] + r["open"] + o["total"] > r["limit"]
+    credit_problem = o["over_credit"] and not (was_over and o["total"] <= old_total)
+    short = [cat.get(ln["sku"])["name"] for ln in o["lines"] if ln.get("sku") and not ln.get("removed") and ln.get("qty")
+             and cat.get(ln["sku"]) and units_of(cat.get(ln["sku"]), ln["qty"], ln["unit"]) > cat.get(ln["sku"])["stock"]]
+    problem = why or ("Credit limit exceeded" if credit_problem else f"Stock short: {', '.join(short)}" if short else None)
+    if o["status"] == READY and problem:
+        o["status"], o["reason"] = REVIEW, problem
+        o.pop("approved_by_operator", None)
+        o["audit"].append({"at": now(), "event": f"Moved back to {REVIEW}: {problem}"})
+    elif o["status"] == REVIEW:
+        if why:
+            o["reason"] = why
+        elif o["over_credit"]:
+            o["reason"] = "Credit limit exceeded"
+        elif o.get("reason") == "Credit limit exceeded":
+            o["reason"] = "Within the credit limit now: approve again"
+        if short:
+            o["recheck_failed"] = "Out of stock now: " + ", ".join(short)
+        else:
+            o.pop("recheck_failed", None)
+    return o
+
+
+def edit_quantity(store, oid, i, qty):
+    o, ln = _editable_line(store, oid, i)
+    if not isinstance(qty, int) or qty < 1 or qty > MAX_QTY:
+        raise ValueError(f"Quantity must be a whole number from 1 to {MAX_QTY}.")
+    old, prev = ln.get("qty"), o["status"]
+    if old == qty:
+        return o
+    ln.update(qty=qty, qty_edited=True)
+    _sync_free(o, i)
+    o["audit"].append({"at": now(), "event": f'Line {i + 1} {_name(store.catalogue(), ln)}: quantity changed from '
+                       f'{old if old is not None else "?"} to {qty} {ln.get("unit") or ""}'.rstrip()})
+    _recheck(store, o, None)
+    store.save_order(o, expect_status=prev)
+    return o
+
+
+def remove_line(store, oid, i):
+    o, ln = _editable_line(store, oid, i)
+    if sum(1 for x in o["lines"] if not x.get("removed") and not x.get("free")) <= 1:
+        raise ValueError("This is the last item. Reject the order instead.")
+    prev = o["status"]
+    ln.update(removed=True, approved=True, removed_by_desk=True, src=f'{ln.get("src") or ""} · removed by desk'.lstrip(" ·"))
+    _sync_free(o, i)
+    o["audit"].append({"at": now(), "event": f'Line {i + 1} {_name(store.catalogue(), ln)}: removed from the order'})
+    _recheck(store, o, None)
+    store.save_order(o, expect_status=prev)
+    return o
+
+
+def flag_line(store, oid, i, flag=True, note=""):
+    o, ln = _editable_line(store, oid, i)
+    prev, name = o["status"], _name(store.catalogue(), ln)
+    note = (note or "").strip()[:200]
+    if flag:
+        ln["flagged"] = {"note": note, "at": now()}
+        o["audit"].append({"at": now(), "event": f'Line {i + 1} {name}: flagged for review' + (f' ("{note}")' if note else "")})
+        _recheck(store, o, f"Flagged for review: {name}" + (f" ({note})" if note else ""))
+    else:
+        if not ln.pop("flagged", None):
+            return o
+        o["audit"].append({"at": now(), "event": f'Line {i + 1} {name}: flag cleared'})
+        if o["status"] == REVIEW and (o.get("reason") or "").startswith("Flagged for review") \
+                and not any(x.get("flagged") for x in o["lines"]):
+            o["reason"] = "Credit limit exceeded" if o.get("over_credit") else "Flag cleared: approve again"
+    store.save_order(o, expect_status=prev)
+    return o
+
+
+def change_product(store, oid, i, sku):
+    """Change the matched product. On a ready order this sends it back to Needs review, so it is approved again."""
+    o, ln = _editable_line(store, oid, i)
+    if not sku or not store.catalogue().get(sku):
+        raise ValueError("Choose a product from the catalogue first.")
+    if o["status"] == READY:
+        if sku == ln.get("sku"):
+            return o
+        o["status"], o["reason"] = REVIEW, "Product changed by the desk: approve again"
+        o.pop("approved_by_operator", None)
+        o["audit"].append({"at": now(), "event": f"Moved back to {REVIEW}: product changed on line {i + 1}"})
+        store.save_order(o, expect_status=READY)
+    o = approve_line(store, oid, i, sku)
+    _sync_free(o, i)
+    _recheck(store, o, None)
+    store.save_order(o, expect_status=REVIEW)
+    return o
+
+
+def whatsapp_for_order(store, oid):
+    """The newest message the retailer got about this order (else their newest update), and a note in the history."""
+    o = store.order(oid)
+    if not o:
+        raise ValueError("Order not found")
+    r = store.retailer(o["retailer_id"])
+    m = next((x for x in reversed(store.messages(o["retailer_id"])) if x["who"] == "bot" and oid in x["text"]), None)
+    out = whatsapp_link(r, m["text"]) if m else latest_update(store, o["retailer_id"])
+    store.add_audit(oid, "WhatsApp update opened for the retailer")
+    return out
+
+
+def transcript(store, oid):
+    """The chat that led to this order: messages since the retailer's previous order, up to this one."""
+    o = store.order(oid)
+    if not o:
+        raise ValueError("Order not found")
+    before = [x["created_at"] for x in store.retailer_orders(o["retailer_id"], limit=50) if x["created_at"] < o["created_at"]]
+    start = max(before) if before else None
+    msgs = [m for m in store.messages(o["retailer_id"], limit=500)
+            if m["at"] <= o["created_at"] and (start is None or m["at"] > start)]
+    return {"messages": [{"who": m["who"], "text": m["text"], "at": m["at"], "voice": bool(m.get("voice"))} for m in msgs][-40:],
+            "recording_kept": False}
