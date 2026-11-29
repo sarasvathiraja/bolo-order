@@ -77,7 +77,11 @@ def ask_next(t, conv, retailer, cat):
             t.say(f'"{said(ln)}" matlab {opts[0]["name"]}? Haan ya nahi?', buttons=["Haan", "Nahi"])
         elif ln.get("kind") == "pack":
             packs = [p["name"].replace(p["name"].rsplit(" ", 2)[0], "").strip() for p in opts]
-            t.say(f"{title(opts[0]['brand'])} kaunsa pack, {' ya '.join(packs)}?", buttons=packs)
+            if len(set(packs)) < len(packs):  # same size, different variety: say the full names
+                names = [p["name"] for p in opts]
+                t.say(f"{said(ln, cap=True)} kaunsa chahiye, {' ya '.join(names)}?", buttons=names)
+            else:
+                t.say(f"{title(opts[0]['brand'])} kaunsa pack, {' ya '.join(packs)}?", buttons=packs)
         else:
             names = [title(p["brand"]) for p in opts]
             t.say(f"{said(ln, cap=True)} kaunsa chahiye, {' ya '.join(names)}?", buttons=names)

@@ -114,7 +114,7 @@ function decide({ o, open, credit, products }) {
 function readyChecks(o, perms) {
   const live = o.lines.filter((l) => !l.removed && !l.free)
   const said = (rx) => o.audit.some((a) => rx.test(a.event))
-  const done = [`All ${live.length} item${live.length === 1 ? '' : 's'} matched to products`]
+  const done = [live.length === 1 ? 'The item is matched to a product' : `All ${live.length} items matched to products`]
   done.push(o.over_credit ? 'Over the credit limit: approved as a credit override' : "Within the shop's credit limit")
   if (said(/^Retailer confirmed/)) done.push('The retailer said "haan"')
   done.push(said(/^Rechecked stock/) ? 'Stock, prices and credit rechecked at approval' : 'Stock was available when the order came in')

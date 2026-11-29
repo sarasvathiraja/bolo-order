@@ -21,7 +21,7 @@ def make_orders(c):
     say(c, "Bhai, laal wala sabun 5 carton, Surf ke 2 bade packet, aur tel ke 10 dabbe bhej dena")
     say(c, "Fortune")
     say(c, "haan")                                             # clean after one question
-    say(c, "Aashirvaad atta 5 kg 10 packet", rid="r3")
+    say(c, "Aashirvaad atta 10 packet", rid="r3")
     assert say(c, "5 kg", rid="r3")["mode"] == "confirm"     # which pack? one question
     say(c, "haan", rid="r3")
     say(c, "Lifebuoy 5 carton", rid="r2")
@@ -88,9 +88,9 @@ def test_line_rows_back_both_understanding_figures(client):
 def test_review_queue_credit_and_callbacks(client):
     make_orders(client)
     q = client.get("/api/insights/review").json()
-    assert q["count"] == client.get("/api/metrics").json()["needs_review"] == 2  # over credit + a line not understood
-    assert {r["reason"] for r in q["rows"]} == {"Credit limit exceeded", "A line needs review"}
-    assert all(r["waiting_minutes"] >= 0 for r in q["rows"]) and sum(r["open_lines"] for r in q["rows"]) == 1
+    assert q["count"] == client.get("/api/metrics").json()["needs_review"] == 1  # the over-credit order
+    assert {r["reason"] for r in q["rows"]} == {"Credit limit exceeded"}
+    assert all(r["waiting_minutes"] >= 0 for r in q["rows"]) and sum(r["open_lines"] for r in q["rows"]) == 0
     cr = client.get("/api/insights/credit").json()["rows"]
     assert len(cr) == 1 and cr[0]["retailer_id"] == "r2" and cr[0]["over_by"] > 0
     assert cr[0]["outstanding"] + cr[0]["other_open"] + cr[0]["order_total"] - cr[0]["limit"] == pytest.approx(cr[0]["over_by"])

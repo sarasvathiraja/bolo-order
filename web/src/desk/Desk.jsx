@@ -95,10 +95,12 @@ export default function Desk({ status, tick, refreshStatus, retailers, me, onOrd
                 <button className="small" onClick={async () => { await api.resolveHandoff(c.id); refresh() }}>Mark called</button></li>))}
             </ul>
           </Panel>)}
-        <OrderList orders={data.orders} selected={order?.id} onSelect={select} fresh={fresh} products={products}
+        <div className="orders-split">
+          <div className="os-list"><OrderList orders={data.orders} selected={order?.id} onSelect={select} fresh={fresh} products={products}
           filter={route.params.show} when={route.params.when} q={route.params.q || ''} onOpenShop={openShop}
-          onFilter={(show, extra = {}) => navigate('orders', { ...route.params, show, ...extra }, { replace: true })} />
-        {order && <Review o={order} products={products} refresh={refresh} key={order.id} me={me} onOpenShop={openShop} />}
+          onFilter={(show, extra = {}) => navigate('orders', { ...route.params, show, ...extra }, { replace: true })} /></div>
+          <div className="os-detail">{order ? <Review o={order} products={products} refresh={refresh} key={order.id} me={me} onOpenShop={openShop} /> : <div className="panel os-empty"><p className="sub">Pick an order on the left to see it here.</p></div>}</div>
+        </div>
       </>}
       </div>
     </section>

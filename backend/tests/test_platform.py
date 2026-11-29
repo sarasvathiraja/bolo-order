@@ -124,7 +124,7 @@ def test_prompt_structure_and_injection_hygiene():
 def test_shortlist_scales_down_the_prompt():
     cat, r = Catalogue(seed.product_docs()), seed.RETAILERS[0]
     picked = [p["sku"] for p in shortlist("tel ke 10 dabbe", r, [], cat)]
-    assert {"FS1L", "SG1L"} <= set(picked) and len(picked) < 10
+    assert {"FS1L", "SG1L"} <= set(picked) and len(picked) < 16  # the oils only, not all 46 products
 
 
 # ---------- parser ----------

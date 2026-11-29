@@ -21,7 +21,7 @@ def test_template_then_csv_import_adds_and_updates():
             "NB1L,Nandini Toned Milk 1 L,54,300,haal|nandini milk,nandini,12\n"  # new product
             "BAD SKU!,Broken,abc,1,,,\n")                                  # skipped, reported
     r = c.post("/api/products/import", files={"file": ("p.csv", csv_.encode(), "text/csv")}).json()
-    assert (r["added"], r["updated"], r["skipped_count"]) == (1, 1, 1) and r["total_products"] == 41
+    assert (r["added"], r["updated"], r["skipped_count"]) == (1, 1, 1) and r["total_products"] == 47
     prods = {p["sku"]: p for p in c.get("/api/products").json()}
     assert prods["LB125"]["price"] == 32 and prods["NB1L"]["aliases"] == ["haal", "nandini milk", "nandini"]
     rep = c.post("/api/chat", json={"retailer_id": "r1", "text": "Nandini 2 carton"}).json()["replies"]

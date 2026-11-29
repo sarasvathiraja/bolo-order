@@ -78,6 +78,28 @@ class Catalogue:
         return list(self.items.values())
 
 
+# A pack size the retailer names, e.g. "1 litre", "5 L", "500 ml", "10 kg" (only when another number gives the quantity).
+PACK_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(ml|l|lt|ltr|litre|liter|litres|liters|kg|kilo|g|gm|gram|grams)\b", re.I)
+_PACK_UNIT = {"ml": "ml", "kg": "kg", "kilo": "kg", "g": "g", "gm": "g", "gram": "g", "grams": "g"}
+
+
+def pack_of(text: str):
+    """("1", "l") from "Saffola 1 litre", or None."""
+    m = PACK_RE.search(text or "")
+    if not m:
+        return None
+    n = m.group(1).rstrip("0").rstrip(".") if "." in m.group(1) else m.group(1)
+    return n, _PACK_UNIT.get(m.group(2).lower(), "l")
+
+
+def by_pack(cands: list, pack) -> list:
+    """Keep the products whose name carries the pack size the retailer said; all of them if none match."""
+    if not pack:
+        return cands
+    hit = [p for p in cands if pack_of(p["name"]) == pack]
+    return hit or cands
+
+
 def parse_segment(seg: str):
     if re.search(r"\[shor|\.\.\.|\?\?\?", seg):
         m = re.search(r"(\d+)\s*([a-z]+)", seg, re.I)
@@ -85,6 +107,11 @@ def parse_segment(seg: str):
                 "unit": unit_name(m.group(2).lower()) if m else "pc", "phrase": "(unclear)"}
     if re.search(r"(^|\s)-\s*\d", seg):  # "-5 carton" is not a real quantity: ask again
         seg = re.sub(r"-\s*\d+", " ", seg)
+    pack = None
+    m = PACK_RE.search(seg)
+    if m and re.search(r"\d", seg[:m.start()] + seg[m.end():]):  # "Saffola 1 litre 30 carton": 1 litre is the pack
+        pack = pack_of(m.group(0))
+        seg = seg[:m.start()] + " " + seg[m.end():]
     words = norm(seg).split()
     qty = unit = size = None
     rest = []
@@ -107,7 +134,7 @@ def parse_segment(seg: str):
     phrase = " ".join(rest)
     if not phrase and qty is None:
         return None
-    return {"phrase": phrase, "qty": qty, "unit": unit or "pc", "size": size}
+    return {"phrase": phrase, "qty": qty, "unit": unit or "pc", "size": size, "pack": pack}
 
 
 def _ask_brands(cands, retailer, kind_src, cp):
@@ -127,6 +154,11 @@ def match_rules(line: dict, retailer: dict, learned: list, cat: Catalogue) -> di
     if hit:
         return {"sku": hit["sku"], "conf": .97, "src": "learned alias", "cat_chk": "Matched by approved alias"}
     c = [p for p in cat.all() if any(f" {a} " in f" {ph} " for a in p["al"])]
+    if c:  # the most specific words win: "saffola active" beats plain "saffola"
+        best = {p["sku"]: max(len(a) for a in p["al"] if f" {a} " in f" {ph} ") for p in c}
+        top = max(best.values())
+        c = [p for p in c if best[p["sku"]] == top]
+    c = by_pack(c, line.get("pack"))
     fuzzy = False
     if not c:
         c = [p for p in cat.all() if any(len(x) > 3 and any(len(y) > 3 and lev(x, y) <= 1
@@ -155,6 +187,15 @@ def match_rules(line: dict, retailer: dict, learned: list, cat: Catalogue) -> di
     return {"sku": c[0]["sku"], "conf": conf, "src": src, "cat_chk": "Matched in catalogue"}
 
 
+def _glue_pack(seg: str) -> str:
+    """ "Saffola 1 litre 30 carton" -> "Saffola 1l 30 carton", so the pack size isn't read as a second item."""
+    m = PACK_RE.search(seg)
+    if not m or not re.search(r"\d", seg[:m.start()] + seg[m.end():]):
+        return seg
+    n, u = pack_of(m.group(0))
+    return seg[:m.start()] + f" {n}{u} " + seg[m.end():]
+
+
 def split_items(seg: str) -> list:
     """Split "Lifebuoy 5 carton Surf 2 packet" (no comma or "aur") into one piece per item."""
     words = seg.split()
@@ -179,7 +220,7 @@ def build_rules(text: str, retailer: dict, learned: list, cat: Catalogue) -> lis
     out = []
     original = re.sub(r"([,.!?])", r" \1 ", text)
     text = to_hinglish(original)  # Tamil "matrum" -> "aur" before splitting
-    segs = [p for seg in re.split(r",|\baur\b|\band\b", text, flags=re.I) for p in split_items(seg)]
+    segs = [p for seg in re.split(r",|\baur\b|\band\b", text, flags=re.I) for p in split_items(_glue_pack(seg))]
     for seg in segs:
         line = parse_segment(seg)
         if not line:
@@ -223,6 +264,9 @@ def validate_ai_items(items, retailer: dict, learned: list, cat: Catalogue) -> l
         size = it.get("size") if it.get("size") in ("big", "small") else None
         line = {"phrase": strip_fillers(str(it.get("phrase") or "")) or "(unclear)", "qty": qty,
                 "unit": unit, "size": size, "eng": "ai", "ai": ai}
+        said_pack = pack_of(str(it.get("phrase") or "")) or pack_of(str(it.get("size") or ""))
+        if said_pack and len(valid) > 1:  # the retailer named the pack ("5 litre"): keep only that pack
+            valid = [p["sku"] for p in by_pack([cat.get(x) for x in valid], said_pack)]
         hit = next((a for a in learned if a["retailer_id"] == retailer["id"] and a["phrase"] == line["phrase"]), None)
         if hit:
             line.update(sku=hit["sku"], conf=.97, cp=.97, ck=.97, src="learned alias", cat_chk="Matched by approved alias")

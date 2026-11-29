@@ -57,7 +57,7 @@ input, select { border: 1px solid var(--line); border-radius: 10px; background: 
 .chip.mute { color: var(--mute); background: var(--muteBg) }
 
 /* ---------- page ---------- */
-.app { max-width: 1440px; margin: 0 auto; padding: 20px 24px }
+.app { max-width: none; margin: 0; padding: 20px 24px }
 .top { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 18px }
 .top h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em }
 .top p { margin: 4px 0 0; color: var(--mute); font-size: 14px }

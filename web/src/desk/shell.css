@@ -158,3 +158,13 @@
 .app .shop-money b { font-size: 18px } .app .shop-money b.bad { color: var(--bad) }
 .app .shop-page .btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start }
 .app tr.click:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px }
+/* Orders: list on the left, the chosen order fixed on the right (wide screens); stacked on smaller ones */
+.app .orders-split { display: grid; gap: 16px; align-items: start }
+@media (min-width: 1200px) {
+  .app .orders-split { grid-template-columns: minmax(420px, 0.85fr) minmax(0, 1.15fr) }
+  .app .os-detail { position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow: auto; border-radius: 18px; padding: 1px }
+  .app .os-list .olist th:nth-child(3), .app .os-list .olist td:nth-child(3),
+  .app .os-list .olist th:nth-child(5), .app .os-list .olist td:nth-child(5) { display: none }  /* items and delivery show on the right */
+  .app .os-list .filters { flex-wrap: wrap } .app .os-list .filters > .searchbox { flex: 1 1 100%; margin-left: 0 }
+}
+.app .os-empty { min-height: 200px; display: grid; place-items: center }

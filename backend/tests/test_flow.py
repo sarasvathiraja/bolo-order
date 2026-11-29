@@ -29,7 +29,7 @@ def say(c, text, rid="r1"):
 def test_starts_without_keys(client):
     st = client.get("/api/status").json()
     assert st["ai"] is False and "key not set" in st["message"]
-    assert len(client.get("/api/products").json()) == 40
+    assert len(client.get("/api/products").json()) == 46
 
 
 def test_main_order_clarify_confirm(client):
@@ -71,7 +71,7 @@ def test_correction_is_learned_for_next_order(client):
 
 
 def test_partial_stock_and_out_of_stock(client):
-    text, _ = say(client, "Saffola 30 carton")
+    text, _ = say(client, "Saffola Gold 1 litre 30 carton")
     assert "sirf 25 carton" in text
     say(client, "haan")
     text, _ = say(client, "Tide 10 packet", rid="r3")
@@ -278,7 +278,7 @@ def test_first_requests_together_seed_once(monkeypatch):
     ts = [threading.Thread(target=deps.store) for _ in range(8)]
     [t.start() for t in ts]
     [t.join() for t in ts]
-    assert len(s.retailers()) == 6 and len(s.products()) == 40
+    assert len(s.retailers()) == 6 and len(s.products()) == 46
 
 
 def test_adding_a_product_never_wipes_data(client):
@@ -288,7 +288,7 @@ def test_adding_a_product_never_wipes_data(client):
     s.db.products.insert_one({"distributor_id": "d1", "sku": "NEW1", "name": "New 1", "cat": "x", "brand": "new",
                               "rank": 1, "per_carton": 1, "price": 1, "stock": 1, "aliases": ["new"]})
     s.seed_if_empty()
-    assert len(s.orders()) == 1 and len(s.products()) == 41
+    assert len(s.orders()) == 1 and len(s.products()) == 47
 
 
 def test_credit_counts_unbilled_orders(client):
@@ -349,3 +349,17 @@ def test_stale_order_update_is_refused(client):
     assert client.post(f"/api/orders/{oid}/reject").status_code == 200
     r = client.post(f"/api/orders/{oid}/approve")
     assert r.status_code == 400
+
+
+def test_spoken_pack_size_picks_the_pack(client):
+    text, mode = say(client, "Saffola 5 litre 2 carton")
+    assert mode == "confirm" and "Saffola Gold 5 L" in text  # no needless question
+    client.post("/api/chat/r1/reset")
+    text, mode = say(client, "saffola 2 carton")
+    assert mode == "ask" and "1 L ya 5 L" in text             # two packs, none named: ask
+    client.post("/api/chat/r1/reset")
+    text, _ = say(client, "Saffola active 2 carton")
+    assert "Saffola Active 1 L" in text                       # the more specific words win
+    client.post("/api/chat/r1/reset")
+    text, mode = say(client, "Aashirvaad atta 5 kg 10 packet")
+    assert mode == "confirm" and "10 packet Aashirvaad Atta 5 kg" in text  # 5 kg is the pack, 10 the quantity
