@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowLeftRight, CheckCircle2, Circle, Download, Flag, Info, MessageCircle, PackageX, Pencil, Phone, Receipt, ShieldAlert,
   ShieldCheck, Sparkles, Trash2, X } from 'lucide-react'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { api, rupee } from '../api.js'
 import { permsOf } from '../roles.js'
 import { Panel, day } from '../ui.jsx'
@@ -126,23 +126,23 @@ function readyChecks(o, perms) {
 }
 
 // A credit override is a deliberate decision: confirm the amount and give a reason, recorded with your name.
-function ConfirmOverride({ overBy, onConfirm, onCancel }) {
+function ConfirmOverride({ overBy, onConfirm, onCancel, busy }) {
   const [reason, setReason] = useState('')
   return (
     <div className="confirm" role="group" aria-label="Confirm credit override">
       <p><ShieldCheck className="icon" aria-hidden="true" /> Approve <b className="money">{overBy || 'this amount'}</b> over the credit limit?</p>
       <label>Reason (optional)<input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Pays on time, festival stock" /></label>
-      <div className="btns"><button className="btn-gold" onClick={() => onConfirm(reason.trim())}>Confirm override</button>
+      <div className="btns"><button className="btn-gold" disabled={busy} onClick={() => onConfirm(reason.trim())}>{busy ? 'Saving…' : 'Confirm override'}</button>
         <button onClick={onCancel}>Cancel</button></div>
     </div>
   )
 }
 
-function ConfirmReject({ onConfirm, onCancel }) {
+function ConfirmReject({ onConfirm, onCancel, busy }) {
   return (
     <div className="confirm bad-confirm" role="group" aria-label="Confirm reject">
       <p><X className="icon" aria-hidden="true" /> Reject this order? The retailer is told, and it can't be undone.</p>
-      <div className="btns"><button className="ghost-bad" onClick={onConfirm}>Reject order</button><button onClick={onCancel}>Keep it</button></div>
+      <div className="btns"><button className="ghost-bad" disabled={busy} onClick={onConfirm}>{busy ? 'Rejecting…' : 'Reject order'}</button><button onClick={onCancel}>Keep it</button></div>
     </div>
   )
 }
@@ -161,9 +161,12 @@ export default function Review({ o, products, refresh, me, onOpenShop }) {
   const [panels, setPanels] = useState({})  // item index -> open panel
   const act = async (fn) => { setErr(''); setDone(null); try { await fn(); setConfirming(''); await refresh() } catch (e) { setErr(e.message) } }
   const run = async (fn, ok) => { setErr(''); setDone(null); await fn(); await refresh(); if (ok) setDone({ text: ok }) }  // errors go to the item panel
+  const running = useRef(false)  // blocks a double click before the button re-renders as disabled
   const hero = (key, fn, ok) => async () => {
+    if (running.current) return
+    running.current = true
     setBusy(key); setErr(''); setDone(null)
-    try { const r = await fn(); setConfirming(''); await refresh(); if (ok) setDone(typeof ok === 'function' ? ok(r) : { text: ok }) } catch (e) { setErr(e.message) } finally { setBusy('') }
+    try { const r = await fn(); setConfirming(''); await refresh(); if (ok) setDone(typeof ok === 'function' ? ok(r) : { text: ok }) } catch (e) { setErr(e.message) } finally { setBusy(''); running.current = false }
   }
   const review = o.status === 'Needs review'
   const ready = o.status === 'Ready for billing'
@@ -206,9 +209,9 @@ export default function Review({ o, products, refresh, me, onOpenShop }) {
           <ul aria-label="Still to do"><li className="ck-h">Still to do</li>{checks.todo.map((c) => <li key={c}><Circle className="icon sm" aria-hidden="true" />{c}</li>)}</ul>
         </div>}
         {review && o.over_credit && !perms.override && <p className="note"><ShieldAlert className="icon sm" aria-hidden="true" /> A manager must approve a credit override.</p>}
-        {confirming === 'override' ? <ConfirmOverride overBy={d.overBy} onCancel={() => setConfirming('')}
+        {confirming === 'override' ? <ConfirmOverride busy={!!busy} overBy={d.overBy} onCancel={() => setConfirming('')}
           onConfirm={(reason) => hero('approve', () => api.approve(o.id, reason), 'Credit override approved.')()} />
-          : confirming === 'reject' ? <ConfirmReject onCancel={() => setConfirming('')} onConfirm={hero('reject', () => api.reject(o.id), 'Order rejected. The retailer was told.')} /> : (
+          : confirming === 'reject' ? <ConfirmReject busy={!!busy} onCancel={() => setConfirming('')} onConfirm={hero('reject', () => api.reject(o.id), 'Order rejected. The retailer was told.')} /> : (
           <div className="btns">
             {review && <>
               {open.length > 0 && allChosen && canMatchAll && <button className="p" disabled={!!busy} onClick={approveAll}><Sparkles className="icon sm" aria-hidden="true" />{busy === 'approve' ? 'Approving…' : 'Use suggestions and approve'}</button>}

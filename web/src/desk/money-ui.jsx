@@ -76,7 +76,7 @@ export function RecordPayment({ rid, shop, hint, onDone, label = 'Record payment
       const r = await api.payPayment(rid, { amount: n, mode: f.mode, reference: f.mode === 'cash' ? null : f.reference.trim() || null,
         paid_on: f.paid_on, notes: f.notes.trim() || null, idempotency_key: f.key })
       setOpen(false); setDone(r.payment)
-      onDone?.(`${rupee(n)} recorded for ${shop} as ${r.payment.id}. Dues now ${rupee(r.outstanding)}. They get a receipt on WhatsApp.`)
+      onDone?.(`${rupee(n)} recorded for ${shop} as ${r.payment.id}. Dues now ${rupee(r.outstanding)}. A receipt was sent to their Bolo chat.`)
     } catch (x) { setErr(x.message) } finally { setBusy(false) }
   }
   const ref = REF[f.mode]

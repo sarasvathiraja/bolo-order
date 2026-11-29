@@ -7,10 +7,12 @@ export default function AskBolo() {
   const [open, setOpen] = useState(false)
   useEffect(() => {
     const show = () => setOpen(true)
+    const hide = () => setOpen(false)
+    window.addEventListener('hashchange', hide)
     const esc = (e) => { if (e.key === 'Escape') setOpen(false) }
     window.addEventListener('bolo:ask', show)
     window.addEventListener('keydown', esc)
-    return () => { window.removeEventListener('bolo:ask', show); window.removeEventListener('keydown', esc) }
+    return () => { window.removeEventListener('hashchange', hide); window.removeEventListener('bolo:ask', show); window.removeEventListener('keydown', esc) }
   }, [])
   return (
     <>

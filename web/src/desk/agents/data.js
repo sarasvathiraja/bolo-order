@@ -28,9 +28,9 @@ export const agentsApi = {
 export const to = {
   shop: (id) => href('shop/' + id),
   order: (id) => href('orders', { show: 'all', id }),
-  dues: (rid) => href('money/dues', { rid }),
+  dues: () => href('money/dues'),
   risk: () => href('money/risk'),
-  payments: (rid) => href('money/payments', { rid }),
+  payments: (rid) => href('money/payments', { shop: rid }),
   view: (view) => href('agents', view ? { view } : {}),
 }
 

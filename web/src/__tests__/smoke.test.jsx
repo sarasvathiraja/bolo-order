@@ -93,7 +93,7 @@ test('agents tab: next best actions, linked answers, history, and send logs a re
   await settle()
   expect(el.querySelector('.answer').textContent).toContain('₹36,500')
   expect(el.querySelector('.answer a[href="#/shop/r2"]')).not.toBeNull()
-  expect(el.querySelector('.answer a[href="#/money/payments?rid=r2"]')).not.toBeNull()
+  expect(el.querySelector('.answer a[href="#/money/payments?shop=r2"]')).not.toBeNull()
   expect(el.querySelectorAll('.turn').length).toBe(1)
   act(() => [...el.querySelectorAll('button')].find((b) => b.textContent === 'Clear').click())
   expect(el.querySelectorAll('.turn').length).toBe(0)

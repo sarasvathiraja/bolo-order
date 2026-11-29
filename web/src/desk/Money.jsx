@@ -55,7 +55,7 @@ export default function Money({ view, params, tick, me }) {
           <option value="">Any status</option>{statuses.map((x) => <option key={x}>{x}</option>)}</select>}
         {filtered && <button type="button" className="small ghost" onClick={() => navigate('money/payments', { hours: hours || undefined }, { replace: true })}>Clear filters</button>}
       </div>
-      <p className="sub">{pays.length} payments · <b className="money">{rupee(pays.reduce((a, p) => a + p.amount, 0))}</b>.
+      <p className="sub">{pays.length} payment{pays.length === 1 ? '' : 's'} · <b className="money">{rupee(pays.reduce((a, p) => a + p.amount, 0))}</b>.
         All are <b>recorded manually</b> by staff; none is checked with a bank. Range is by recording time; the dates filter by the day paid.</p>
       {receipt && <Receipt pid={receipt} onClose={() => filt('id', '')} />}
       {pays.length === 0 ? <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />{filtered ? 'No payments match these filters.' : 'No payments recorded in this period.'}</p>

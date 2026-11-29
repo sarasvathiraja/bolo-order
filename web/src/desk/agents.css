@@ -217,3 +217,4 @@
 .bolo-panel .copilot-head { align-items: flex-start } .bolo-panel .bolo-close { margin-left: 4px }
 @media (max-width: 640px) { .bolo-fab .fab-label { display: none } .bolo-fab { width: 56px; padding: 0; justify-content: center } .bolo-fab .fab-mic { left: 30px } }
 .bolo-panel a { color: var(--primary); text-decoration-color: var(--primarySoft) } .bolo-panel a:hover { color: var(--rail) }
+.app .ag-table-wrap, .app .scroll { position: relative }

@@ -63,6 +63,9 @@ export function Draft({ draft }) {
   return <p className="draft draft-full" lang={langTag(draft.text, draft.lang)}>{draft.text}</p>
 }
 
+// A card opens the shop's details; its own buttons, links and forms do their own thing.
+const INNER = 'a, button, input, select, textarea, form, label, summary'
+
 function Item({ item, sid, ...handlers }) {
   const hero = (item.chips || []).some((c) => c.tone === 'bad') && item.actions?.some((a) => a.kind === 'open_order')
   const open = item.retailer_id && handlers.onOpenShop ? () => handlers.onOpenShop(item.retailer_id) : null

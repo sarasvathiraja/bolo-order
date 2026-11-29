@@ -19,7 +19,8 @@ const initials = (n) => {
 export default function App() {
   const [status, setStatus] = useState(null)
   const [retailers, setRetailers] = useState([])
-  const [rid, setRid] = useState('r1')
+  const [rid, setRidState] = useState(() => { try { return sessionStorage.getItem('bolo:rid') || 'r1' } catch { return 'r1' } })
+  const setRid = (id) => { setRidState(id); try { sessionStorage.setItem('bolo:rid', id) } catch { /* private mode */ } }
   const [tick, setTick] = useState(0)
   // mode: how this person came in (null = the sign-in screen). view: what is on screen right now.
   const [mode, setMode] = useState(saved)
@@ -50,7 +51,7 @@ export default function App() {
     setMode(m); if (m) setView(m)
   }
   const loggedIn = (m, shop) => { if (shop) setRid(shop); enter(m); setError(''); load(); refreshMe(); setTick((t) => t + 1) }
-  const signOut = () => { api.logout(); enter(null); refreshMe(); setTick((t) => t + 1) }
+  const signOut = () => { try { sessionStorage.removeItem('boloCopilotHistory'); sessionStorage.removeItem('bolo:rid') } catch { /* private mode */ } api.logout(); enter(null); refreshMe(); setTick((t) => t + 1) }
   const shop = retailers.find((r) => r.id === rid)
   // Who is signed in, shown on every screen: initials avatar, name, role.
   const person = mode === 'chat' ? { name: shop?.name || 'Retailer', role: 'Retailer · ordering by voice', tone: 'shop' }
@@ -72,7 +73,7 @@ export default function App() {
         <div className="top-right">
           {mode && (
             <span className="whoami" aria-label="Signed in">
-              {mode === 'desk' && view === 'both' &&
+              {mode === 'desk' && view !== 'desk' &&
                 <button className="small" onClick={() => setView('desk')}><X className="icon sm" aria-hidden="true" />Close shop chat</button>}
               {person.name && (
                 <span className="person">

@@ -3,7 +3,7 @@ import { navigate, useRoute } from '../route.js'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Panel } from '../ui.jsx'
-import { tabsOf } from '../roles.js'
+import { permsOf, tabsOf } from '../roles.js'
 import Agents from './Agents.jsx'
 import AskBolo from './AskBolo.jsx'
 import Home from './Home.jsx'
@@ -93,7 +93,8 @@ export default function Desk({ status, tick, refreshStatus, retailers, me, onOrd
           <Panel className="callbacks" title="Call back requested" sub="These shops asked for a person. Call, then mark done.">
             <ul className="al">{calls.map((c) => (
               <li key={c.id}><b>{c.retailer_name}</b>: "{c.text}" <small>{new Date(c.at).toLocaleTimeString()}</small>{' '}
-                <button className="small" onClick={async () => { await api.resolveHandoff(c.id); refresh() }}>Mark called</button></li>))}
+                {permsOf(me).call && <button className="small" onClick={async () => {
+                  try { await api.resolveHandoff(c.id); refresh() } catch (x) { window.alert(x.message) } }}>Mark called</button>}</li>))}
             </ul>
           </Panel>)}
         <div className="orders-split">
