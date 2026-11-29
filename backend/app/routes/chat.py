@@ -62,6 +62,8 @@ async def chat_audio(retailer_id: Annotated[str, Form(max_length=40)], audio: An
         raise HTTPException(400, "Speech key not set. The browser mic, a sample voice note or typing still work.") from None
     except ai.BudgetExceeded:
         raise HTTPException(429, "Today's voice limit is used up. Please type, or use the browser mic.") from None
+    except ai.NothingHeard:
+        raise HTTPException(422, "Couldn't hear that clearly. Hold the mic, speak close to the phone, then let go.") from None
     except Exception as e:
         ai.log.exception("speech-to-text failed")
         raise HTTPException(502, "Speech service unavailable. Please type or use a sample voice note.") from e

@@ -74,8 +74,8 @@ export const api = {
   setLang: (rid, lang) => post(`/api/chat/${rid}/lang`, { lang }),
   resetChat: (rid) => post(`/api/chat/${rid}/reset`),
   tts: (rid, text) => post('/api/tts', { retailer_id: rid, text }),
-  transcribe: async (rid, blob, seconds) =>
-    (await upload('/api/chat/audio', { retailer_id: rid, seconds, audio: [blob, 'note.webm'] })).transcript,
+  transcribe: async (rid, blob, seconds, name = 'note.webm') =>
+    (await upload('/api/chat/audio', { retailer_id: rid, seconds, audio: [blob, name] })).transcript,
   // order desk
   orders: () => request('/api/orders'),
   approveLine: (oid, i, sku) => post(`/api/orders/${oid}/lines/${i}/approve`, { sku }),

@@ -21,7 +21,12 @@ export function useHoldToTalk({ rid, lang, serverSpeech, onText, onNote }) {
     mr.onstop = async () => {
       stream.getTracks().forEach((t) => t.stop())
       if (cancelled.current) return
-      try { onText(await api.transcribe(rid, new Blob(chunks, { type: 'audio/webm' }), (Date.now() - t0) / 1000)) }
+      const secs = (Date.now() - t0) / 1000
+      // A tap, not a hold: nothing useful to send, so say how to use the mic instead of showing an error.
+      if (secs < 0.8) { onNote('Hold the mic button while you speak, then let go.'); return }
+      const type = mr.mimeType || 'audio/webm'
+      const name = type.includes('mp4') ? 'note.mp4' : type.includes('ogg') ? 'note.ogg' : 'note.webm'
+      try { onText(await api.transcribe(rid, new Blob(chunks, { type }), secs, name)) }
       catch (e) { onNote(e.message) }
     }
     mr.start()

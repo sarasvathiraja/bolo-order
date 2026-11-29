@@ -194,29 +194,51 @@ def interpret(store):
 SARVAM = "https://api.sarvam.ai"
 
 
+class NothingHeard(Exception):
+    """The recording had no speech the service could pick up."""
+
+
+def _sarvam_stt(store, rid, audio, filename):
+    r = httpx.post(f"{SARVAM}/speech-to-text", timeout=30,
+                   headers={"api-subscription-key": settings.sarvam_api_key},
+                   data={"model": settings.sarvam_stt_model, "mode": settings.sarvam_stt_mode,
+                         "language_code": SPEECH_CODE[store.language(rid)]},
+                   files={"file": (filename, audio)})
+    r.raise_for_status()
+    return (r.json().get("transcript") or "").strip()
+
+
+def _groq_stt(store, rid, audio, filename):
+    r = httpx.post(f"{GROQ}/audio/transcriptions", timeout=30,
+                   headers={"Authorization": f"Bearer {settings.groq_api_key}"},
+                   data={"model": settings.groq_stt_model, "prompt": STT_HINT, "response_format": "json",
+                         "language": SPEECH_CODE[store.language(rid)][:2]},
+                   files={"file": (filename, audio)})
+    r.raise_for_status()
+    return (r.json().get("text") or "").strip()
+
+
 def transcribe(store, rid, audio: bytes, filename: str, seconds: float = 0):
-    """Server-side speech-to-text: Sarvam first, then Groq Whisper.
-    Raises KeyError when no speech key is set (the browser's own recognition is used instead)."""
-    if settings.sarvam_api_key or settings.groq_api_key:
-        budget.take()
-    if settings.sarvam_api_key:
-        r = httpx.post(f"{SARVAM}/speech-to-text", timeout=30,
-                       headers={"api-subscription-key": settings.sarvam_api_key},
-                       data={"model": settings.sarvam_stt_model, "mode": settings.sarvam_stt_mode,
-                             "language_code": SPEECH_CODE[store.language(rid)]},
-                       files={"file": (filename, audio)})
-        r.raise_for_status()
-        text = (r.json().get("transcript") or "").strip()
-    elif settings.groq_api_key:
-        r = httpx.post(f"{GROQ}/audio/transcriptions", timeout=30,
-                       headers={"Authorization": f"Bearer {settings.groq_api_key}"},
-                       data={"model": settings.groq_stt_model, "prompt": STT_HINT, "response_format": "json",
-                             "language": SPEECH_CODE[store.language(rid)][:2]},
-                       files={"file": (filename, audio)})
-        r.raise_for_status()
-        text = (r.json().get("text") or "").strip()
-    else:
+    """Server-side speech-to-text: Sarvam first; if Sarvam fails, Groq Whisper (when its key is set).
+    Raises KeyError when no speech key is set (the browser's own recognition is used instead),
+    NothingHeard when the note had no speech."""
+    engines = ([_sarvam_stt] if settings.sarvam_api_key else []) + ([_groq_stt] if settings.groq_api_key else [])
+    if not engines:
         raise KeyError("Speech key not set")
+    budget.take()
+    text, last = "", None
+    for engine in engines:
+        try:
+            text = engine(store, rid, audio, filename)
+            if text:
+                break
+        except Exception as e:  # noqa: BLE001 - try the next service; the last error is raised below
+            log.warning("speech-to-text via %s failed: %s", engine.__name__, getattr(getattr(e, "response", None), "text", e))
+            last = e
+    if not text:
+        if last is not None and not isinstance(last, httpx.HTTPStatusError):
+            raise last
+        raise NothingHeard()
     store.log_usage(rid, "audio_seconds", seconds or 10)
     return text
 
