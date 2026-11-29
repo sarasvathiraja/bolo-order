@@ -52,22 +52,46 @@ test('login shows the server error and keeps the password out of storage', async
   expect(JSON.stringify({ ...sessionStorage })).not.toContain('nope')
 })
 
-test('agents tab: co-pilot answers and drafts show with send links', async () => {
+test('agents tab: next best actions, linked answers, history, and send logs a reminder', async () => {
   const { default: Agents } = await import('../desk/Agents.jsx')
+  window.sessionStorage.clear()
+  window.location.hash = '#/agents'
+  const reorder = [{ id: 'r6', shop: 'Murugan Stores', days_since: 8, usual_every_days: 6, overdue_days: 2, reason: 'Usually orders every 6 days.',
+    last_order_id: null, last_order_source: 'before_app', suggested_action: 'Send the reminder', lang: 'ta', text: 'வணக்கம் Murugan Stores!', link: 'https://wa.me/?text=x' }]
+  const collections = [{ id: 'r2', shop: 'Gupta General Store', dues: 36500, overdue: 14500, credit_used_pct: 91, near_limit: true, category_key: 'overdue',
+    category: 'Overdue payment', suggested_action: 'Ask for the ₹14,500 overdue first', last_reminder_at: null, lang: 'hinglish', text: 'Namaste Gupta!', link: 'https://wa.me/?text=y' }]
+  const next = [{ kind: 'collections', retailer_id: 'r2', shop: 'Gupta General Store', title: 'Collect ₹14,500 overdue from Gupta General Store',
+    why: '₹36,500 due in all.', impact: 14500, button: 'Send payment reminder', lang: 'hinglish', text: 'Namaste Gupta!', link: 'https://wa.me/?text=y' }]
   const R = {
-    '/api/agents/reorder': [{ id: 'r6', shop: 'Murugan Stores', days_since: 8, usual_every_days: 6, lang: 'ta', text: 'வணக்கம் Murugan Stores!', link: 'https://wa.me/?text=x' }],
-    '/api/agents/collections': [{ id: 'r2', shop: 'Gupta General Store', dues: 36500, credit_used_pct: 91, near_limit: true, lang: 'hinglish', text: 'Namaste Gupta!', link: 'https://wa.me/?text=y' }],
-    '/api/agents/copilot': { answer: 'Gupta General Store: ₹36,500 due', steps: [{ tool: 'top_dues', args: {}, rows: 1 }], engine: 'rules' },
+    '/api/agents/board': { reorder, collections, next_actions: next, rules: { reorder: 'r', collections: 'c', next_actions: 'n' } },
+    '/api/agents/copilot': { answer: 'Gupta General Store: ₹36,500 due', summary: 'Gupta General Store owes the most: ₹36,500.',
+      rows: [{ Shop: 'Gupta General Store', Dues: '₹36,500' }], links: [{ Shop: { shop: 'r2' }, payments: 'r2' }],
+      entities: { shops: [{ name: 'Gupta General Store', id: 'r2' }], orders: [] }, steps: [{ tool: 'top_dues', args: {}, rows: 1 }], engine: 'rules' },
+    '/api/shops/r2/reminders': { ok: true },
   }
   vi.stubGlobal('fetch', vi.fn((url) => json(R[url] ?? [])))
   act(() => root.render(<Agents tick={0} />))
   await settle()
   expect(el.textContent).toContain('Murugan Stores')
+  expect(el.textContent).toContain('Collect ₹14,500 overdue from Gupta General Store')
   expect(el.querySelector('.draft[lang=ta]')).not.toBeNull()
-  expect(el.querySelectorAll('a.wa-link').length).toBe(2)
+  expect(el.querySelectorAll('a.wa-link').length).toBe(3)
+  expect([...el.querySelectorAll('.count')].map((c) => c.textContent)).toEqual(['1', '1', '1'])
+  expect(el.textContent).toContain('before using Bolo Order')
+  expect(fetch.mock.calls.filter(([u]) => u === '/api/agents/board').length).toBe(1)  // one request per refresh
   act(() => [...el.querySelectorAll('.qs button')][0].click())
   await settle()
   expect(el.querySelector('.answer').textContent).toContain('₹36,500')
+  expect(el.querySelector('.answer a[href="#/shop/r2"]')).not.toBeNull()
+  expect(el.querySelector('.answer a[href="#/money/payments?rid=r2"]')).not.toBeNull()
+  expect(el.querySelectorAll('.turn').length).toBe(1)
+  act(() => [...el.querySelectorAll('button')].find((b) => b.textContent === 'Clear').click())
+  expect(el.querySelectorAll('.turn').length).toBe(0)
+  const send = el.querySelector('.nba a.wa-link')
+  send.addEventListener('click', (e) => e.preventDefault())  // jsdom can't open WhatsApp
+  act(() => send.click())
+  await settle()
+  expect(fetch).toHaveBeenCalledWith('/api/shops/r2/reminders', expect.objectContaining({ method: 'POST', body: JSON.stringify({ kind: 'collections' }) }))
 })
 
 test('today: home renders KPIs, sections, empty text and actions from the server', async () => {

@@ -1,0 +1,68 @@
+/* Agents screen: next best actions, co-pilot conversation, linked agent rows, full views. Builds on shell.css. */
+.app .agents-top { display: grid; gap: 16px; align-items: start }
+@media (min-width: 1280px) { .app .agents-top { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) } }
+
+/* links inside agent content */
+.app .agents a.ln, .app .agents a.shop-ln, .app .agents a.head-ln, .app .agents a.back-ln {
+  color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; border-radius: 4px }
+.app .agents a.ln:hover, .app .agents a.shop-ln:hover, .app .agents a.head-ln:hover, .app .agents a.back-ln:hover {
+  color: var(--primary); text-decoration-color: currentColor }
+.app .agents a.ln:active, .app .agents a.shop-ln:active, .app .agents a.head-ln:active { color: var(--primaryHover) }
+.app .agents a:focus-visible, .app .agents .info-btn:focus-visible { outline: 2px solid var(--info); outline-offset: 2px }
+.app .agents a.ln.t-bad, .app .agents .t-bad { color: var(--bad) }
+.app .agents a.shop-ln { font-weight: 600; font-size: 15px; text-decoration-color: transparent }
+.app .agents a.shop-ln:hover { text-decoration-color: currentColor }
+.app .agents a.head-ln { display: inline-flex; align-items: center; gap: 8px; text-decoration: none }
+.app .agents a.head-ln .count { font-weight: 400 }
+.app .agents a.back-ln { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; justify-self: start; text-decoration: none; padding: 4px 2px }
+.app .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+
+/* info tips */
+.app .agents .info-btn { background: transparent; color: var(--mute); min-height: 28px; min-width: 28px; padding: 0; border-radius: 999px; display: inline-grid; place-items: center }
+.app .agents .info-btn:hover, .app .agents .info-btn[aria-expanded=true] { background: var(--surface2); color: var(--ink) }
+.app .agents .sec-head { flex-wrap: wrap }
+.app .agents .rule-note { flex-basis: 100%; margin: 4px 0 0; font-size: 13px; color: var(--mute); background: var(--surface2); border-radius: 10px; padding: 8px 12px; line-height: 1.45 }
+
+/* co-pilot conversation */
+.app .copilot-head .clear-btn { margin-left: auto }
+.app .conv { display: grid; gap: 12px; margin-top: 12px }
+.app .conv-empty { margin: 0; color: var(--mute); font-size: 13.5px }
+.app .turn { display: grid; gap: 0 }
+.app .turn .you { margin: 0; justify-self: end; background: var(--me); border-radius: 14px 14px 4px 14px; padding: 6px 12px; font-size: 14px; max-width: 85% }
+.app .turn .answer { margin-top: 8px }
+.app .turn.pending .sub { margin: 8px 0 0 }
+.app .res-scroll { overflow-x: auto }
+.app .qs button:disabled { opacity: .6 }
+
+/* next best actions */
+.app .nba { display: grid; gap: 10px; align-content: start; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; box-shadow: var(--shadow) }
+.app .nba-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 }
+.app .nba-item { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px 10px; padding: 12px 0; border-top: 1px solid var(--line) }
+.app .nba-item:first-child { border-top: 0; padding-top: 4px }
+.app .nba-item .rank { width: 24px; height: 24px; border-radius: 999px; background: var(--primarySoft); color: var(--primary); font-size: 12.5px; font-weight: 600; display: grid; place-items: center }
+.app .nba-body { display: grid; gap: 2px } .app .nba-body b { font-size: 15px; font-weight: 600 }
+.app .nba-body span { font-size: 13px; color: var(--mute) }
+.app .nba-acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 6px }
+.app .nba-acts .shop-open { display: inline-flex; align-items: center; gap: 4px; font-size: 13px }
+.app .btn-wa.big { min-height: 36px; font-size: 13.5px; padding: 4px 14px }
+
+/* agent rows */
+.app .agent-row .who { gap: 3px }
+.app .agent-row .title-line { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center }
+.app .agent-row .ag-meta { font-size: 13px; color: var(--mute) }
+.app .agent-row .ctx { justify-self: start; margin-top: 2px }
+.app .agent-row .next-step { font-size: 13px; color: var(--ink); font-weight: 500 }
+.app .send-wrap { display: grid; justify-items: end; gap: 4px; align-self: start }
+.app .sent-note { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ok); white-space: nowrap }
+.app .btn-wa:active { background: #12703a }
+.app .btn-wa:focus-visible { outline: 2px solid var(--info); outline-offset: 2px }
+.app .agent-col.full .agent-row { padding: 14px 18px }
+.app .agent-col.full .agent-row .draft-box.closed .draft { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+
+@media (max-width: 760px) {
+  .app .agent-row { grid-template-columns: 1fr }
+  .app .send-wrap { justify-items: start }
+  .app .nba-item { grid-template-columns: 24px minmax(0, 1fr) }
+}
+@media (pointer: coarse) { .app .agents .info-btn { min-height: 44px; min-width: 44px } .app .btn-wa { min-height: 44px } }
+.app .conv { max-height: 640px; overflow-y: auto; padding-right: 2px }

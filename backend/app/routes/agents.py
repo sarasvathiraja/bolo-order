@@ -26,5 +26,17 @@ def reorder():
 
 @router.get("/collections")
 def collections():
-    """Shops with dues, with a drafted polite reminder and the UPI ID."""
-    return agents.collections_due(store())
+    """Shops with dues, most urgent first (overdue, then credit used, then amount), with a category and a drafted reminder."""
+    return sorted(agents.collections_due(store()), key=agents.priority)
+
+
+@router.get("/next-actions")
+def next_actions():
+    """The 3-5 things most worth doing now across both agents, ranked by money at stake; collecting beats a reorder push."""
+    return {"items": agents.next_actions(store()), "rule": agents.RULES["next_actions"]}
+
+
+@router.get("/board")
+def board():
+    """Everything the Agents screen shows in one request: reorder list, collections list, next best actions and the rules."""
+    return agents.board(store())
