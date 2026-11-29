@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, rupee } from '../api.js'
+import { permsOf } from '../roles.js'
 import { Panel, StatusChip, day, openWhatsApp } from '../ui.jsx'
 import OutOfStock from './OutOfStock.jsx'
 import ProductPicker from './ProductPicker.jsx'
@@ -11,7 +12,7 @@ function download(name, text) {
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; a.click()
 }
 
-function LineRow({ o, l, i, products, showAi, review, pick, setPick, act, canSub }) {
+function LineRow({ o, l, i, products, showAi, review, pick, setPick, act, canSub, canMatch }) {
   const needs = review && !l.ok && !l.approved && !l.removed
   const chosen = pick || l.sku || (l.candidates || [])[0] || (l.suggest || [])[0]
   return (
@@ -24,7 +25,7 @@ function LineRow({ o, l, i, products, showAi, review, pick, setPick, act, canSub
         {l.substituted_from && <><br /><small>↺ replaced {products[l.substituted_from]?.name}</small></>}
         {l.removed && <><br /><small className="bad">✕ removed by retailer</small></>}</td>
       <td>
-        {needs ? <>
+        {needs && !canMatch ? <span className="chip warn">needs a match</span> : needs ? <>
           <ProductPicker line={l} products={products} value={pick || l.sku} onChange={setPick} />
           <button className="small p" disabled={!chosen} onClick={() => act(() => api.approveLine(o.id, i, chosen))}>
             {chosen ? `Use ${products[chosen]?.name}` : 'Choose a product'}</button>
@@ -37,8 +38,7 @@ function LineRow({ o, l, i, products, showAi, review, pick, setPick, act, canSub
 }
 
 // The answer first: what's wrong with this order, the numbers behind it, and what to do next.
-function decide({ o, open, credit, me, products }) {
-  const staffOnly = me?.role === 'staff'
+function decide({ o, open, credit, perms, products }) {
   if (o.status === 'Ready for billing') {
     return { tone: 'ok', title: 'Ready for billing', lines: [o.over_credit ? 'Approved over the credit limit (credit override); see the audit trail for who approved it.'
       : 'All products matched, in stock and within credit.'] }
@@ -53,7 +53,7 @@ function decide({ o, open, credit, me, products }) {
     const avail = Math.max(credit.limit - credit.outstanding - (credit.open - o.total), 0)
     lines.push(`Order ${rupee(o.total)} · Available credit ${rupee(avail)} · Over by ${rupee(o.total - avail)}`)
     lines.push(`Dues ${rupee(credit.outstanding)} · Other unbilled orders ${rupee(Math.max(credit.open - o.total, 0))} · Limit ${rupee(credit.limit)}`)
-    if (staffOnly) lines.push('A manager must approve a credit override.')
+    if (!perms.override) lines.push('A manager must approve a credit override.')
   }
   if (open.length) lines.push(`${open.length} line${open.length > 1 ? 's need' : ' needs'} a product match: ` + open.map(([l]) => `"${l.phrase}"`).join(', '))
   return { tone: o.over_credit ? 'bad' : 'warn', title, lines }
@@ -77,8 +77,11 @@ export default function Review({ o, products, refresh, me }) {
     for (const [l, i] of open) await api.approveLine(o.id, i, choice(l, i))
     await api.approve(o.id)
   })
-  const d = decide({ o, open, credit, me, products })
-  const needsManager = o.over_credit && me?.role === 'staff'
+  const perms = permsOf(me)
+  const d = decide({ o, open, credit, perms, products })
+  // Show only what this person may do; the server checks the same rules.
+  const canApprove = o.over_credit ? perms.override : perms.approve
+  const canMatchAll = perms.match && canApprove
   return (
     <Panel title={`${o.id} · ${o.retailer_name}`}>
       <div className={'decision d-' + d.tone} role="region" aria-label="What needs to happen">
@@ -87,25 +90,24 @@ export default function Review({ o, products, refresh, me }) {
         {d.lines.map((x, i) => <p key={i}>{x}</p>)}
         <div className="btns">
           {review && <>
-            {open.length > 0 && allChosen && !needsManager && <button className="p" onClick={approveAll}>Approve {open.length} suggested line{open.length > 1 ? 's' : ''} and the order</button>}
-            <button className={open.length ? '' : 'p'} disabled={open.length > 0 || needsManager} title={needsManager ? 'Needs a manager' : undefined}
-              onClick={() => act(() => api.approve(o.id))}>{o.over_credit ? 'Approve credit override' : 'Approve order'}</button>
-            <button disabled={me?.role === 'staff'} title={me?.role === 'staff' ? 'Needs a manager' : undefined}
-              onClick={() => act(() => api.reject(o.id))}>Reject order</button></>}
-          {ps && <button onClick={() => act(() => api.callRetailer(o.id))}>Call retailer</button>}
-          {o.status === 'Ready for billing' &&
+            {open.length > 0 && allChosen && canMatchAll && <button className="p" onClick={approveAll}>Approve {open.length} suggested line{open.length > 1 ? 's' : ''} and the order</button>}
+            {canApprove && <button className={open.length ? '' : 'p'} disabled={open.length > 0}
+              onClick={() => act(() => api.approve(o.id))}>{o.over_credit ? 'Approve credit override' : 'Approve order'}</button>}
+            {perms.reject && <button onClick={() => act(() => api.reject(o.id))}>Reject order</button>}</>}
+          {ps && perms.call && <button onClick={() => act(() => api.callRetailer(o.id))}>Call retailer</button>}
+          {o.status === 'Ready for billing' && perms.export &&
             <button className="p" onClick={() => act(async () => download(`${o.id}.csv`, await api.exportCsv(o.id)))}>Export to billing (CSV)</button>}
           <button className="wa" title="Opens your WhatsApp with the latest update typed in the retailer's language"
             onClick={() => openWhatsApp(() => api.whatsapp(o.retailer_id)).catch((e) => setErr(e.message))}>Send update on WhatsApp</button>
         </div>
-        {review && open.length > 0 && <p className="sub why">Approve order unlocks once the highlighted line{open.length > 1 ? 's are' : ' is'} matched to a product.</p>}
+        {review && open.length > 0 && canApprove && <p className="sub why">Approve order unlocks once the highlighted line{open.length > 1 ? 's are' : ' is'} matched to a product.</p>}
         {err && <p className="bad" role="alert">{err}</p>}
       </div>
       <h3 className="evidence">Details</h3>
       <div className="scroll"><table className="t">
         <thead><tr><th>Spoken phrase</th>{o.lines.some((l) => l.ai) && <th>AI interpretation</th>}<th>Catalogue check</th><th>Match</th><th>Action</th></tr></thead>
         <tbody>{o.lines.map((l, i) => <LineRow key={i} {...{ o, l, i, products, review, act }} showAi={o.lines.some((x) => x.ai)}
-          canSub={review || o.status === 'Ready for billing'} pick={pick[i]} setPick={(v) => setPick({ ...pick, [i]: v })} />)}</tbody>
+          canSub={perms.match && (review || o.status === 'Ready for billing')} canMatch={perms.match} pick={pick[i]} setPick={(v) => setPick({ ...pick, [i]: v })} />)}</tbody>
       </table></div>
       <details><summary>Audit trail ({o.audit.length}) · engine: {o.engine}</summary>
         <p className="sub">The model only proposes candidates. The catalogue decides what exists, and the rules decide what is valid.</p>

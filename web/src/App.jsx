@@ -3,6 +3,7 @@ import { api } from './api.js'
 import Chat from './chat/Chat.jsx'
 import Desk from './desk/Desk.jsx'
 import Login from './Login.jsx'
+import { ROLE_LABEL } from './roles.js'
 import { Segmented } from './ui.jsx'
 
 const VIEWS = [['both', 'Both'], ['chat', 'Retailer'], ['desk', 'Distributor']]
@@ -38,6 +39,8 @@ export default function App() {
 
   const loggedIn = () => { setNeedLogin(false); setError(''); load(); refreshMe(); setTick((t) => t + 1) }
   const signOut = () => { api.logout(); refreshMe(); setTick((t) => t + 1) }
+  // Staff or sales taking an order for a shop (e.g. on the phone): open that shop's chat next to the desk.
+  const orderForShop = (id) => { setRid(id); setView(window.innerWidth < 760 ? 'chat' : 'both') }
 
   return (
     <div className="app">
@@ -46,7 +49,7 @@ export default function App() {
         <div className="top-right">
           {me && view !== 'chat' && (
             <span className="whoami" aria-label="Signed in">
-              <span className={'chip ' + (me.demo ? 'mute' : 'info')}>{me.demo ? me.name : `${me.name} · ${me.role}`}</span>
+              <span className={'chip ' + (me.demo ? 'mute' : 'info')}>{me.demo ? me.name : `${me.name} · ${ROLE_LABEL[me.role] || me.role}`}</span>
               {me.demo ? <button className="small" onClick={() => setNeedLogin(true)}>Sign in as staff</button>
                 : <button className="small" onClick={signOut}>Sign out</button>}
             </span>)}
@@ -58,7 +61,7 @@ export default function App() {
       <main className={'wrap view-' + view}>
         {retailers.length > 0 && view !== 'desk' &&
           <Chat retailers={retailers} rid={rid} setRid={setRid} status={status} onChange={() => setTick((t) => t + 1)} />}
-        {view !== 'chat' && status && <Desk status={status} tick={tick} refreshStatus={refreshStatus} retailers={retailers} me={me} />}
+        {view !== 'chat' && status && <Desk status={status} tick={tick} refreshStatus={refreshStatus} retailers={retailers} me={me} onOrderForShop={orderForShop} />}
       </main>
       <footer className="foot">The AI only interprets; the catalogue and rules decide. With no AI key, the rules engine runs the same flow.</footer>
     </div>

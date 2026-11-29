@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Panel, Segmented } from '../ui.jsx'
+import { tabsOf } from '../roles.js'
 import Agents from './Agents.jsx'
+import Home from './Home.jsx'
 import Insights from './Insights.jsx'
 import OrderList, { useCounts } from './OrderList.jsx'
 import Review from './Review.jsx'
@@ -14,11 +16,11 @@ function beep() {
   } catch { /* sound is optional */ }
 }
 
-export default function Desk({ status, tick, refreshStatus, retailers, me }) {
+export default function Desk({ status, tick, refreshStatus, retailers, me, onOrderForShop }) {
   const [data, setData] = useState({ orders: [], metrics: null, aliases: [], calls: [] })
   const [products, setProducts] = useState({})
   const [sel, setSel] = useState(null)
-  const [tab, setTab] = useState('orders')
+  const [tab, setTab] = useState('today')
   const [fresh, setFresh] = useState([])
   const known = useRef(null)
 
@@ -42,7 +44,12 @@ export default function Desk({ status, tick, refreshStatus, retailers, me }) {
   const order = data.orders.find((o) => o.id === sel)
   const calls = data.calls.filter((c) => c.status === 'open')
   const select = (id) => { setSel(id); setFresh((f) => f.filter((x) => x !== id)) }
-  const tabs = [['orders', 'Orders', counts.action ? <span className="badge">{counts.action}</span> : null], ['agents', 'Agents'], ['insights', 'Insights'], ['setup', 'Setup']]
+  const LABELS = { today: ['Today'], orders: ['Orders', counts.action ? <span className="badge">{counts.action}</span> : null],
+    agents: ['Agents'], insights: ['Insights'], setup: ['Setup'] }
+  const allowed = tabsOf(me)
+  const tabs = allowed.map((k) => [k, ...LABELS[k]])
+  useEffect(() => { if (!allowed.includes(tab)) setTab(allowed[0]) }, [allowed.join()])
+  const openOrder = (id) => { select(id); setTab('orders') }
 
   return (
     <section className="desk" aria-label="Distributor order desk">
@@ -51,6 +58,7 @@ export default function Desk({ status, tick, refreshStatus, retailers, me }) {
         <Segmented className="tabs" options={tabs} value={tab} onChange={setTab} label="Desk sections" />
       </div>
 
+      {tab === 'today' && <Home tick={tick} onOpenOrder={openOrder} onOrderForShop={onOrderForShop} />}
       {tab === 'agents' && <Agents tick={tick} />}
       {tab === 'insights' && <Insights metrics={data.metrics} aliases={data.aliases} products={products} retailers={retailers} />}
       {tab === 'setup' && <Setup status={status} refreshStatus={refreshStatus} products={products} reloadProducts={reloadProducts} me={me} />}

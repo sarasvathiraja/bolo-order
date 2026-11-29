@@ -22,7 +22,12 @@ export default function OrderList({ orders, selected, onSelect, fresh }) {
   useEffect(() => { if (filter === 'all' && counts.action) setFilter('action') }, [counts.action > 0])
   const shown = orders.filter(FILTERS.find((x) => x[0] === filter)[2])
     .filter((o) => !q || (o.id + ' ' + o.retailer_name).toLowerCase().includes(q.toLowerCase()))
-  useEffect(() => { if (shown.length && !shown.some((o) => o.id === selected)) onSelect(shown[0].id) }, [shown.map((o) => o.id).join()])
+  useEffect(() => {
+    if (!shown.length || shown.some((o) => o.id === selected)) return
+    // An order opened from elsewhere (e.g. Today) stays selected: show all orders instead of jumping away.
+    if (selected && orders.some((o) => o.id === selected)) setFilter('all')
+    else onSelect(shown[0].id)
+  }, [shown.map((o) => o.id).join(), selected])
 
   return (
     <Panel title="Orders">
