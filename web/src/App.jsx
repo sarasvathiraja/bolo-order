@@ -10,6 +10,8 @@ import './desk/shell.css'
 const MODE_KEY = 'bolo:mode'
 const saved = () => { try { return sessionStorage.getItem(MODE_KEY) } catch { return null } }
 
+const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+
 export default function App() {
   const [status, setStatus] = useState(null)
   const [retailers, setRetailers] = useState([])
@@ -45,8 +47,12 @@ export default function App() {
   }
   const loggedIn = (m, shop) => { if (shop) setRid(shop); enter(m); setError(''); load(); refreshMe(); setTick((t) => t + 1) }
   const signOut = () => { api.logout(); enter(null); refreshMe(); setTick((t) => t + 1) }
-  const who = mode === 'chat' ? 'Retailer app' : mode === 'both' ? 'Demo view'
-    : me && !me.demo ? `${me.name} · ${ROLE_LABEL[me.role] || me.role}` : me?.name
+  const shop = retailers.find((r) => r.id === rid)
+  // Who is signed in, shown on every screen: initials avatar, name, role.
+  const person = mode === 'chat' ? { name: shop?.name || 'Retailer', role: 'Retailer · ordering by voice', tone: 'shop' }
+    : mode === 'both' ? { name: 'Demo view', role: 'Retailer and order desk', tone: 'demo' }
+    : me && !me.demo ? { name: me.name, role: ROLE_LABEL[me.role] || me.role, tone: me.role }
+    : { name: me?.name || 'Demo owner', role: 'Owner (demo)', tone: 'owner' }
   // Staff or sales taking an order for a shop (e.g. on the phone): open that shop's chat next to the desk.
   const orderForShop = (id) => { setRid(id); setView(window.innerWidth < 760 ? 'chat' : 'both') }
 
@@ -64,8 +70,12 @@ export default function App() {
             <span className="whoami" aria-label="Signed in">
               {mode === 'desk' && view === 'both' &&
                 <button className="small" onClick={() => setView('desk')}><X className="icon sm" aria-hidden="true" />Close shop chat</button>}
-              {who && <span className={'chip ' + (mode === 'desk' && me && !me.demo ? 'role-' + me.role : 'mute')}>{who}</span>}
-              <button className="small" onClick={signOut}><LogOut className="icon sm" aria-hidden="true" />Sign out</button>
+              {person.name && (
+                <span className="person">
+                  <span className={'avatar av-' + person.tone} aria-hidden="true">{initials(person.name)}</span>
+                  <span className="person-text"><b>{person.name}</b><small>{person.role}</small></span>
+                </span>)}
+              <button className="small signout" onClick={signOut}><LogOut className="icon sm" aria-hidden="true" />Sign out</button>
             </span>)}
         </div>
       </header>}
