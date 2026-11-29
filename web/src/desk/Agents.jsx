@@ -1,6 +1,6 @@
 import {
   ArrowLeft, ArrowRight, Bot, CheckCircle2, ChevronRight, Clock, Copy, EllipsisVertical, Eye, EyeOff, FileText, Gauge, IndianRupee, Info, Lock,
-  MessageCircle, Mic, Package, RotateCcw, Search, SendHorizontal, ShoppingCart, Sparkles, Store, Target, Trash2, TriangleAlert, Wallet,
+  MessageCircle, Mic, Package, RotateCcw, Search, SendHorizontal, ShoppingCart, Sparkles, Store, Target, Trash2, TriangleAlert, Wallet, X,
 } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, rupee } from '../api.js'
@@ -74,7 +74,7 @@ function Result({ res }) {
   )
 }
 
-function Copilot() {
+export function Copilot({ onClose }) {
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState('')
   const [history, setHistory] = useState(loadHistory)
@@ -97,7 +97,8 @@ function Copilot() {
         <div><h3 id="ask-bolo-h">Ask Bolo <span className="assist-name">Bolo Business Assistant</span></h3>
           <p className="agent-sub">Ask anything about your business. Bolo finds the answer.</p></div>
         {history.length > 0 && <button type="button" className="small ghost clear-btn" onClick={() => setHistory([])}>
-          <Trash2 className="icon sm" aria-hidden="true" />Clear</button>}</div>
+          <Trash2 className="icon sm" aria-hidden="true" />Clear</button>}
+        {onClose && <button type="button" className="small ghost bolo-close" onClick={onClose} aria-label="Close Ask Bolo"><X className="icon sm" /></button>}</div>
       <form className="ask" onSubmit={(e) => { e.preventDefault(); ask() }}>
         <Mic className="icon ask-mic" aria-hidden="true" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about shops, orders, stock, reorders or collections…"
@@ -462,7 +463,6 @@ export default function Agents({ tick, onOrderForShop }) {
             rows={lists.collections} rule={board.rules?.collections} empty="No dues right now." onSent={onSent} more="View all collections" />
         </div>
       </> : loading}
-      <Copilot />
     </div>
   )
 }

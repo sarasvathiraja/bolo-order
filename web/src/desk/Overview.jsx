@@ -25,7 +25,7 @@ export default function Overview({ more, onOpenShop, perms }) {
     ['Open order queue', ClipboardList, href('orders', { show: 'action' }), true],
     ['Record a payment', Wallet, href('money/dues'), perms.payments],
     ['Send payment reminders', MessageCircle, href('agents'), true],
-    ['Ask Bolo', Sparkles, href('agents'), true],
+    ['Ask Bolo', Sparkles, null, true],
     ['Add a product', PackagePlus, href('setup', { tab: 'products' }), perms.settings],
   ].filter((x) => x[3])
   return (
@@ -75,7 +75,8 @@ export default function Overview({ more, onOpenShop, perms }) {
 
         <Block Icon={Zap} title="Quick actions">
           <div className="ov-quick">{quick.map(([label, Icon, to]) => (
-            <a key={label} className="button small" href={to}><Icon className="icon sm" aria-hidden="true" />{label}</a>))}</div>
+            to ? <a key={label} className="button small" href={to}><Icon className="icon sm" aria-hidden="true" />{label}</a>
+            : <button key={label} type="button" className="small" onClick={() => window.dispatchEvent(new Event('bolo:ask'))}><Icon className="icon sm" aria-hidden="true" />{label}</button>))}</div>
         </Block>
       </div>
     </div>

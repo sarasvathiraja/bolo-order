@@ -207,3 +207,17 @@
 .app .turn .bot .bad { margin: 0 }
 .app .bot-ic { color: var(--primary); padding-top: 10px }
 @media (max-width: 760px) { .app .ag-tiles { grid-template-columns: 1fr } .app .ag-tile b { font-size: 24px } }
+/* Ask Bolo: floating chat button + panel on every desk screen */
+.bolo-fab { position: fixed; right: 24px; bottom: 24px; z-index: 40; min-height: 56px; padding: 0 20px 0 16px; border-radius: 999px; gap: 10px;
+  background: var(--primary); color: #fff; font-weight: 600; font-size: 15px; box-shadow: 0 10px 28px rgba(10,71,41,.35); position: fixed }
+.bolo-fab:hover { background: var(--rail) } .bolo-fab:active { transform: translateY(1px) } .bolo-fab:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px }
+.bolo-fab .fab-mic { position: absolute; left: 34px; top: 8px; width: 18px; height: 18px; border-radius: 50%; background: var(--gold); color: var(--rail); display: grid; place-items: center }
+.bolo-fab .fab-mic .icon { width: 11px; height: 11px }
+.bolo-fab.on { width: 56px; padding: 0; justify-content: center }
+.bolo-panel { position: fixed; right: 24px; bottom: 92px; z-index: 40; width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 120px); overflow: auto;
+  border-radius: 20px; box-shadow: 0 24px 60px rgba(10,71,41,.25) }
+.bolo-panel .copilot-hero { margin: 0; border-radius: 20px }
+.bolo-panel .qs button { font-size: 13px; min-height: 36px }
+.bolo-panel .copilot-head { align-items: flex-start } .bolo-panel .bolo-close { margin-left: 4px }
+@media (max-width: 640px) { .bolo-fab .fab-label { display: none } .bolo-fab { width: 56px; padding: 0; justify-content: center } .bolo-fab .fab-mic { left: 30px } }
+.bolo-panel a { color: var(--primary); text-decoration-color: var(--primarySoft) } .bolo-panel a:hover { color: var(--rail) }

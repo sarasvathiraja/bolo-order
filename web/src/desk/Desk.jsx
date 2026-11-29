@@ -5,6 +5,7 @@ import { api } from '../api.js'
 import { Panel } from '../ui.jsx'
 import { tabsOf } from '../roles.js'
 import Agents from './Agents.jsx'
+import AskBolo from './AskBolo.jsx'
 import Home from './Home.jsx'
 import Insights from './Insights.jsx'
 import Money from './Money.jsx'
@@ -103,6 +104,7 @@ export default function Desk({ status, tick, refreshStatus, retailers, me, onOrd
         </div>
       </>}
       </div>
+      <AskBolo />
     </section>
   )
 }

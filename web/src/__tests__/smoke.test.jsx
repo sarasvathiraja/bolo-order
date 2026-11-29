@@ -57,7 +57,7 @@ test('login shows the server error and keeps the password out of storage', async
 })
 
 test('agents tab: next best actions, linked answers, history, and send logs a reminder', async () => {
-  const { default: Agents } = await import('../desk/Agents.jsx')
+  const { default: Agents, Copilot } = await import('../desk/Agents.jsx')
   window.sessionStorage.clear()
   window.location.hash = '#/agents'
   const reorder = [{ id: 'r6', shop: 'Murugan Stores', days_since: 8, usual_every_days: 6, overdue_days: 2, reason: 'Usually orders every 6 days.',
@@ -74,7 +74,7 @@ test('agents tab: next best actions, linked answers, history, and send logs a re
     '/api/shops/r2/reminders': { ok: true },
   }
   vi.stubGlobal('fetch', vi.fn((url) => json(R[url] ?? [])))
-  act(() => root.render(<Agents tick={0} />))
+  act(() => root.render(<><Agents tick={0} /><Copilot /></>))  // Ask Bolo now floats on every screen; render it alongside
   await settle()
   expect(el.textContent).toContain('Murugan Stores')
   expect([...el.querySelectorAll('.ag-tile')].map((t) => [t.getAttribute('href'), t.querySelector('b').textContent]))
