@@ -10,7 +10,11 @@ import './desk/shell.css'
 const MODE_KEY = 'bolo:mode'
 const saved = () => { try { return sessionStorage.getItem(MODE_KEY) } catch { return null } }
 
-const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+// Two letters always: "Asha" -> AS, "Murugan Stores" -> MS
+const initials = (n) => {
+  const w = n.split(/\s+/).filter(Boolean)
+  return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '').slice(0, 2)).toUpperCase()
+}
 
 export default function App() {
   const [status, setStatus] = useState(null)
