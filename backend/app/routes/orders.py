@@ -51,7 +51,9 @@ def line_substitutes(oid: str, i: int):
     o, cat = _order(oid), store().catalogue()
     if i >= len(o["lines"]) or not o["lines"][i].get("sku"):
         raise HTTPException(404, "Line not found")
-    return [cat.get(s) | {"al": None} for s in orders.substitutes(cat, o["lines"][i])][:8]
+    ln, old = o["lines"][i], cat.get(o["lines"][i]["sku"])
+    return [cat.get(s) | {"al": None, "price_diff": orders.price_diff(old, cat.get(s), ln) if old else None}
+            for s in orders.substitutes(cat, ln)][:8]
 
 
 @router.post("/orders/{oid}/lines/{i}/substitute")

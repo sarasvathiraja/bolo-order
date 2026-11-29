@@ -36,6 +36,7 @@ export function PayCard({ pay, rid, lang }) {
   const t = labels(lang)
   return (
     <div className="pay">
+      {pay.demo && <span className="chip warn test-mode">{t.testMode}</span>}
       <a className="button p" href={pay.link}>{t.pay} {rupee(pay.amount)} · UPI</a>
       <img src={`/api/retailers/${rid}/upi-qr.svg?a=${pay.amount}`} alt="UPI QR code" width="116" height="116" />
       <small>{t.payHint}{pay.demo && t.demoUpi}</small>
@@ -44,14 +45,14 @@ export function PayCard({ pay, rid, lang }) {
 }
 
 // One chat bubble: retailer voice note or text, or a bot reply with its order card, pay card and buttons.
-export default function Message({ m, rid, showButtons, onButton, onEdit }) {
+export default function Message({ m, rid, chatLang, showButtons, onButton, onEdit }) {
   const mine = m.who === 'retailer'
   const cls = ['msg', mine ? 'r' : 'b', m.pending && 'pending', m.receipt && 'receipt', m.notice && 'notice'].filter(Boolean).join(' ')
   const voice = mine && m.voice
   return (
     <div className={cls}>
       {voice && <VoiceNote text={m.text} />}
-      <div className={voice ? 'transcript' : ''} lang={langTag(m.text, m.lang)}>{m.text}</div>
+      <div className={voice ? 'transcript' : ''} lang={langTag(m.text, m.lang || chatLang)}>{m.text}</div>
       {m.card && <OrderCard card={m.card} lang={m.lang} />}
       {m.pay && <PayCard pay={m.pay} rid={rid} lang={m.lang} />}
       {showButtons && m.buttons && (

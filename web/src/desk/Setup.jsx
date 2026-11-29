@@ -62,7 +62,7 @@ function Payments({ status, refreshStatus }) {
       <form className="upload" onSubmit={saveUpi}>
         <input value={upi} onChange={(e) => setUpi(e.target.value)} placeholder="yourname@okaxis" aria-label="UPI ID" />
         <button className="p" type="submit">Save UPI ID</button>
-        {upi.endsWith('@demo') && <small>Sample ID: it cannot receive money. Put your real UPI ID here for a pilot.</small>}
+        {upi.endsWith('@demo') && <small><span className="chip warn">Test mode</span> Sample ID: it cannot receive money. Put your real UPI ID here for a pilot.</small>}
       </form>
       {msg && <p className="sub" role="status">{msg}</p>}
       <h3>Record a payment</h3>
@@ -73,6 +73,20 @@ function Payments({ status, refreshStatus }) {
   )
 }
 
+// Technical status for the team running the system; kept off the business screens.
+function SystemStatus({ status }) {
+  const p = status?.providers
+  if (!p) return null
+  const row = (label, v) => <div key={label}><small>{label}</small><b>{v}</b></div>
+  return (
+    <Panel title="System status" sub="Which service handles each step. When an AI service is not set up or not reachable, the built-in rules and the browser take over, so ordering keeps working.">
+      <div className="sysstat">{[row('Order understanding', p.interpretation), row('Translation', p.translation),
+        row('Speech to text', p.speech_to_text), row('Voice replies', p.voice)]}</div>
+      {status.message && <p className="sub">{status.message}</p>}
+    </Panel>
+  )
+}
+
 export default function Setup(props) {
-  return <><Catalogue {...props} /><Payments {...props} /></>
+  return <><Catalogue {...props} /><Payments {...props} /><SystemStatus status={props.status} /></>
 }

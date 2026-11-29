@@ -158,3 +158,11 @@ def test_tamil_read_back_shows_the_retailers_own_words():
     assert lang.original_phrase("லைஃப்பாய் சோப் 10 பெட்டி", "lifebuoy choop") == "லைஃப்பாய் சோப்"
     assert lang.original_phrase("sivappu soap 5 petti", "laal soap") == "sivappu soap"
     assert lang.original_phrase("Lifebuoy 2 carton", "something else") == "something else"  # no match: unchanged
+
+
+def test_substitute_question_with_price_change_translates():
+    for diff, ta, hi in (("₹1,440 zyada", "₹1,440 அதிகம்", "₹1,440 ज़्यादा"), ("₹200 kam", "₹200 குறைவு", "₹200 कम"),
+                         ("same price", "அதே விலை", "वही दाम")):
+        text = f"Order BO-1001: Lifebuoy 125 g ka stock khatam ho gaya. Uski jagah 5 carton Lux 100 g (₹12,240, {diff}) bhej dein? Haan ya nahi?"
+        assert ta in lang.tr(text, "ta") and "Haan" not in lang.tr(text, "ta")
+        assert hi in lang.tr(text, "hi")
