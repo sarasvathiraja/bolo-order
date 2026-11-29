@@ -166,3 +166,12 @@ def test_substitute_question_with_price_change_translates():
         text = f"Order BO-1001: Lifebuoy 125 g ka stock khatam ho gaya. Uski jagah 5 carton Lux 100 g (₹12,240, {diff}) bhej dein? Haan ya nahi?"
         assert ta in lang.tr(text, "ta") and "Haan" not in lang.tr(text, "ta")
         assert hi in lang.tr(text, "hi")
+
+
+def test_tamil_clarifying_question_uses_the_retailers_own_words():
+    c = client()
+    q = say(c, "sivappu soap 3 petti", rid="r6")[-1]["text"]
+    assert q.startswith("Sivappu soap:") and "Laal" not in q  # Tanglish as said, not the engine's "laal soap"
+    c.post("/api/chat/r6/reset")
+    q = say(c, "எண்ணெய் 10 டப்பா", rid="r6")[-1]["text"]
+    assert q.startswith("எண்ணெய்:") and "Tel" not in q  # Tamil script kept, still translated around it

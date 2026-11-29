@@ -54,6 +54,12 @@ def next_issue(conv, retailer, cat):
     return None
 
 
+def said(ln, cap=False):
+    """The retailer's own words for a line (Tamil or Tanglish as spoken), else the engine's reading."""
+    text = ln.get("said") or ln["phrase"]
+    return text[:1].upper() + text[1:] if cap and text[:1].isascii() else text
+
+
 def ask_next(t, conv, retailer, cat):
     q = next_issue(conv, retailer, cat)
     conv["q"] = q
@@ -68,13 +74,13 @@ def ask_next(t, conv, retailer, cat):
     elif q["type"] == "choose":
         opts = [cat.get(s) for s in ln["ask"]]
         if ln.get("kind") == "confirm":
-            t.say(f'"{ln["phrase"]}" matlab {opts[0]["name"]}? Haan ya nahi?', buttons=["Haan", "Nahi"])
+            t.say(f'"{said(ln)}" matlab {opts[0]["name"]}? Haan ya nahi?', buttons=["Haan", "Nahi"])
         elif ln.get("kind") == "pack":
             packs = [p["name"].replace(p["name"].rsplit(" ", 2)[0], "").strip() for p in opts]
             t.say(f"{title(opts[0]['brand'])} kaunsa pack, {' ya '.join(packs)}?", buttons=packs)
         else:
             names = [title(p["brand"]) for p in opts]
-            t.say(f"{ln['phrase'].capitalize()} kaunsa chahiye, {' ya '.join(names)}?", buttons=names)
+            t.say(f"{said(ln, cap=True)} kaunsa chahiye, {' ya '.join(names)}?", buttons=names)
     elif q["type"] == "qty":
         t.say(f"{cat.get(ln['sku'])['name']} kitna chahiye?")
     elif q["type"] == "unusual":
