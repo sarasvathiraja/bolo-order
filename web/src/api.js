@@ -128,6 +128,7 @@ const qs = (params) => {
 Object.assign(api, {
   rules: () => request('/api/setup/rules'),
   setMode: (policy) => post('/api/setup/policy', { policy }),
+  setThreshold: (percent) => post('/api/setup/threshold', { percent }),
   resetDemo: () => post('/api/setup/reset'),
   activity: (kind) => request('/api/activity' + qs({ kind })),
   diagnostics: () => request('/api/diagnostics'),

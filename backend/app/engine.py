@@ -20,7 +20,8 @@ GENERIC = {"tel": "oil", "oil": "oil", "sabun": "soap", "soap": "soap", "powder"
            "biscuit": "biscuit", "chai": "tea", "patti": "tea", "atta": "atta", "noodles": "noodles"}
 YES_RE = re.compile(r"\b(haan|haa|ha|han|ok|okay|theek|thik|sahi|yes|bhej do)\b")
 NO_RE = re.compile(r"\b(nahi|nahin|na|no|mat)\b")
-CONFIDENCE_BAR = 0.8
+CONFIDENCE_BAR = 0.8  # default; each distributor can set its own match_threshold (60-95%) in Setup
+THRESHOLD_RANGE = (60, 95)
 
 
 def norm(s: str) -> str:
@@ -243,9 +244,9 @@ def _clamp(x):
         return 0.0
 
 
-def validate_ai_items(items, retailer: dict, learned: list, cat: Catalogue) -> list:
+def validate_ai_items(items, retailer: dict, learned: list, cat: Catalogue, bar: float = CONFIDENCE_BAR) -> list:
     """Turn the model's proposals into order lines. Unknown SKUs are dropped;
-    the catalogue and the 0.8 rule decide what is accepted or asked."""
+    the catalogue and the confidence bar (default 0.8, set per distributor) decide what is accepted or asked."""
     out = []
     for it in items if isinstance(items, list) else []:
         if not isinstance(it, dict):
@@ -284,11 +285,11 @@ def validate_ai_items(items, retailer: dict, learned: list, cat: Catalogue) -> l
             else:
                 line.update(ask=[p["sku"] for p in c], kind="pack", conf=.55, cp=cp, ck=min(ck, .55),
                             src="AI: pack unclear", cat_chk="Pack not certain: ask the retailer")
-        elif cp >= CONFIDENCE_BAR and ck >= CONFIDENCE_BAR:
+        elif cp >= bar and ck >= bar:
             line.update(sku=valid[0], conf=min(cp, ck), cp=cp, ck=ck, src="AI model", cat_chk="Matched in catalogue")
         else:
             line.update(ask=valid, kind="confirm", conf=min(cp, ck), cp=cp, ck=ck, src="AI: low confidence",
-                        cat_chk="Below 0.8: confirm with the retailer")
+                        cat_chk=f"Below {bar:.0%}: confirm with the retailer")
         out.append(line)
     return out
 
@@ -297,9 +298,9 @@ def is_resolved(line: dict) -> bool:
     return bool(line.get("sku")) and not line.get("unknown") and not line.get("none") and not line.get("ask")
 
 
-def line_ok(line: dict) -> bool:
-    return is_resolved(line) and line.get("cp", line.get("conf", 0)) >= CONFIDENCE_BAR \
-        and line.get("ck", line.get("conf", 0)) >= CONFIDENCE_BAR
+def line_ok(line: dict, bar: float = CONFIDENCE_BAR) -> bool:
+    return is_resolved(line) and line.get("cp", line.get("conf", 0)) >= bar \
+        and line.get("ck", line.get("conf", 0)) >= bar
 
 
 def shortlist(text: str, retailer: dict, learned: list, cat: Catalogue, k: int = 20) -> list:
