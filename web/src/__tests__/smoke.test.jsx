@@ -48,3 +48,21 @@ test('login shows the server error and keeps the password out of storage', async
   expect(done).not.toHaveBeenCalled()
   expect(JSON.stringify({ ...sessionStorage })).not.toContain('nope')
 })
+
+test('agents tab: co-pilot answers and drafts show with send links', async () => {
+  const { default: Agents } = await import('../desk/Agents.jsx')
+  const R = {
+    '/api/agents/reorder': [{ id: 'r6', shop: 'Murugan Stores', days_since: 8, usual_every_days: 6, lang: 'ta', text: 'வணக்கம் Murugan Stores!', link: 'https://wa.me/?text=x' }],
+    '/api/agents/collections': [{ id: 'r2', shop: 'Gupta General Store', dues: 36500, credit_used_pct: 91, near_limit: true, lang: 'hinglish', text: 'Namaste Gupta!', link: 'https://wa.me/?text=y' }],
+    '/api/agents/copilot': { answer: 'Gupta General Store: ₹36,500 due', steps: [{ tool: 'top_dues', args: {}, rows: 1 }], engine: 'rules' },
+  }
+  vi.stubGlobal('fetch', vi.fn((url) => json(R[url] ?? [])))
+  act(() => root.render(<Agents tick={0} />))
+  await settle()
+  expect(el.textContent).toContain('Murugan Stores')
+  expect(el.querySelector('.draft[lang=ta]')).not.toBeNull()
+  expect(el.querySelectorAll('a.wa-link').length).toBe(2)
+  act(() => [...el.querySelectorAll('.qs button')][0].click())
+  await settle()
+  expect(el.querySelector('.answer').textContent).toContain('₹36,500')
+})

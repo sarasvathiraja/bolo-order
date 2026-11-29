@@ -52,17 +52,17 @@ PRODUCTS = [
 ]
 
 RETAILERS = [
-    {"id": "r1", "name": "Ramesh Kirana Store", "phone": "", "limit": 60000, "outstanding": 18000,
+    {"id": "r1", "last_order_days": 9, "every_days": 7, "name": "Ramesh Kirana Store", "phone": "", "limit": 60000, "outstanding": 18000,
      "last": [["LB125", 5, "carton"], ["SE1K", 2, "packet"], ["FS1L", 10, "dabba"], ["PG80", 2, "carton"], ["MG70", 2, "carton"]]},
-    {"id": "r2", "name": "Gupta General Store", "phone": "", "limit": 40000, "outstanding": 36500,
+    {"id": "r2", "last_order_days": 4, "every_days": 5, "name": "Gupta General Store", "phone": "", "limit": 40000, "outstanding": 36500,
      "last": [["LX100", 2, "carton"], ["SE500", 6, "packet"], ["SG1L", 6, "dabba"]]},
-    {"id": "r3", "name": "Patel Provision", "phone": "", "limit": 80000, "outstanding": 22000,
+    {"id": "r3", "last_order_days": 12, "every_days": 10, "name": "Patel Provision", "phone": "", "limit": 80000, "outstanding": 22000,
      "last": [["AA5K", 10, "packet"], ["TT250", 1, "carton"], ["GD100", 2, "carton"]]},
-    {"id": "r4", "name": "Khan Traders", "phone": "", "limit": 50000, "outstanding": 9000,
+    {"id": "r4", "last_order_days": 3, "every_days": 7, "name": "Khan Traders", "phone": "", "limit": 50000, "outstanding": 9000,
      "last": [["RN250", 2, "carton"], ["WH1K", 6, "packet"], ["VM200", 1, "carton"]]},
-    {"id": "r5", "name": "Devi Stores", "phone": "", "limit": 30000, "outstanding": 12500,
+    {"id": "r5", "last_order_days": 15, "every_days": 7, "name": "Devi Stores", "phone": "", "limit": 30000, "outstanding": 12500,
      "last": [["PG250", 1, "carton"], ["MG280", 1, "carton"], ["RL250", 10, "packet"]]},
-    {"id": "r6", "name": "Murugan Stores", "phone": "", "limit": 45000, "outstanding": 8000, "lang": "ta",
+    {"id": "r6", "last_order_days": 8, "every_days": 6, "name": "Murugan Stores", "phone": "", "limit": 45000, "outstanding": 8000, "lang": "ta",
      "last": [["LB125", 3, "carton"], ["TS1K", 2, "carton"], ["SU1K", 1, "carton"], ["BR100", 10, "packet"]]},
 ]
 

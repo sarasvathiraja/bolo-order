@@ -187,6 +187,12 @@ A = r"(₹[\d,]+)"  # an amount
 ID = r"(BO-\d+|H-\d+|\S+)"
 # (pattern, Tamil, Hindi). Applied in order; the first that matches a sentence replaces it.
 _OUT = [
+    (r"Namaste (.+?)! Aapka pichla order (\d+) din pehle aaya tha\. Aapke usual items: (.+?)\. Wahi phir bhej dein\? Bas 'haan' boliye\.",
+     r"வணக்கம் \1! உங்கள் கடைசி ஆர்டர் \2 நாட்களுக்கு முன் வந்தது. வழக்கமான பொருட்கள்: \3. அதையே மீண்டும் அனுப்பலாமா? 'ஆமாம்' என்று சொல்லுங்கள்.",
+     r"नमस्ते \1! आपका पिछला ऑर्डर \2 दिन पहले आया था। आपके रोज़ के आइटम: \3। वही फिर भेज दें? बस 'हाँ' बोलिए।"),
+    (r"Namaste (.+?)! Aapka " + A + r" bakaya hai\. Suvidha ho to UPI se bhej dein: (\S+)\. Dhanyavaad!",
+     r"வணக்கம் \1! உங்கள் நிலுவை \2. வசதியாக இருந்தால் UPI மூலம் அனுப்புங்கள்: \3. நன்றி!",
+     r"नमस्ते \1! आपका \2 बकाया है। सुविधा हो तो UPI से भेज दें: \3। धन्यवाद!"),
     (r"Yeh order pehle hi ban chuka hai: (\S+)\. Wahi order ID wapas diya, duplicate nahi bana\.",
      r"இந்த ஆர்டர் ஏற்கனவே பதிவாகிவிட்டது: \1. அதே ஆர்டர் ID தான், புதியது உருவாகவில்லை.",
      r"यह ऑर्डर पहले ही बन चुका है: \1. वही ऑर्डर ID वापस दिया, नया नहीं बना।"),

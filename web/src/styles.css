@@ -26,7 +26,7 @@ button:hover, .button:hover { background: #e4e4e0 }
 button.p, .button.p { background: var(--primary); color: var(--onPrimary); font-weight: 500 }
 button.p:hover, .button.p:hover { background: #333 }
 button.wa { background: #25d366; color: #05301a; font-weight: 600 } button.wa:hover { background: #1fbd5b }
-button.small { min-height: 30px; font-size: 12.5px; padding: 2px 12px }
+button.small, .button.small { min-height: 30px; font-size: 12.5px; padding: 2px 12px }
 button:disabled { opacity: .4; cursor: default }
 button:focus-visible, select:focus-visible, input:focus-visible, .button:focus-visible { outline: 2px solid var(--info); outline-offset: 2px }
 .ghost { background: transparent; border: 1px solid var(--line) }
@@ -177,7 +177,7 @@ pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10
 /* Touch screens: every control at least 44 px tall, the recommended finger size */
 @media (pointer: coarse) {
   button, .button, select, input, .seg button, .views button, .pills button, .tabs button, .sample-row button,
-  .samples-toggle, button.small, .lnk, .who select, .t select, .nudge select, .oos select, .picker input, .paid input,
+  .samples-toggle, button.small, .button.small, .lnk, .who select, .t select, .nudge select, .oos select, .picker input, .paid input,
   .filters > input { min-height: 44px }
   .seg button { padding: 2px 12px; min-width: 44px }
 }
@@ -194,3 +194,19 @@ pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10
   .filters > input { margin-left: 0; min-width: 0; width: 100% }
   .kpis, .roi { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
+
+/* ---------- agents ---------- */
+.agents { display: grid; gap: 14px }
+.ask { display: flex; gap: 8px } .ask input { flex: 1; min-width: 0; border-radius: var(--pill); padding: 0 16px }
+.qs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px }
+.answer { margin-top: 12px; padding: 12px 14px; border-radius: var(--r); background: var(--surface) }
+.answer p { margin: 8px 0 0; white-space: pre-line; line-height: 1.5 }
+.steps { display: flex; gap: 6px; flex-wrap: wrap }
+.agent-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+.drafts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: 460px; overflow-y: auto }
+.drafts li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px }
+.drafts .row { display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap }
+.draft { margin: 0; font-size: 13.5px; background: var(--me); border-radius: 10px; padding: 8px 10px; line-height: 1.45 }
+.wa-link { justify-self: start; background: #25d366; color: #05301a; font-weight: 600 } .wa-link:hover { background: #1fbd5b }
+.center { text-align: center }
+@media (max-width: 1100px) { .agent-cols { grid-template-columns: 1fr } }

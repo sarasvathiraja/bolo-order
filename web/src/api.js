@@ -69,6 +69,10 @@ export const api = {
   recordPayment: (rid, amount) => post(`/api/retailers/${rid}/payment`, { amount }),
   whatsapp: (rid) => request(`/api/retailers/${rid}/whatsapp`),
   nudge: (rid) => post(`/api/retailers/${rid}/nudge`),
+  // agents (read-only; drafts open in the distributor's own WhatsApp)
+  ask: (question) => post('/api/agents/copilot', { question }),
+  reorderDue: () => request('/api/agents/reorder'),
+  collectionsDue: () => request('/api/agents/collections'),
 }
 
 export const rupee = (n) => '₹' + Math.round(n || 0).toLocaleString('en-IN')

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Panel, Segmented } from '../ui.jsx'
+import Agents from './Agents.jsx'
 import Insights from './Insights.jsx'
 import OrderList, { useCounts } from './OrderList.jsx'
 import Review from './Review.jsx'
@@ -41,7 +42,7 @@ export default function Desk({ status, tick, refreshStatus, retailers }) {
   const order = data.orders.find((o) => o.id === sel)
   const calls = data.calls.filter((c) => c.status === 'open')
   const select = (id) => { setSel(id); setFresh((f) => f.filter((x) => x !== id)) }
-  const tabs = [['orders', 'Orders', counts.action ? <span className="badge">{counts.action}</span> : null], ['insights', 'Insights'], ['setup', 'Setup']]
+  const tabs = [['orders', 'Orders', counts.action ? <span className="badge">{counts.action}</span> : null], ['agents', 'Agents'], ['insights', 'Insights'], ['setup', 'Setup']]
 
   return (
     <section className="desk" aria-label="Distributor order desk">
@@ -50,6 +51,7 @@ export default function Desk({ status, tick, refreshStatus, retailers }) {
         <Segmented className="tabs" options={tabs} value={tab} onChange={setTab} label="Desk sections" />
       </div>
 
+      {tab === 'agents' && <Agents tick={tick} />}
       {tab === 'insights' && <Insights status={status} metrics={data.metrics} aliases={data.aliases} products={products}
         retailers={retailers} refreshStatus={refreshStatus} />}
       {tab === 'setup' && <Setup status={status} refreshStatus={refreshStatus} products={products} reloadProducts={reloadProducts} />}

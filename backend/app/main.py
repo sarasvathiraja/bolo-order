@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .deps import store, use_store  # noqa: F401  (re-exported for tests)
 from .observability import observe_requests, setup_logging
-from .routes import catalogue, chat, orders, public, retailers
+from .routes import agents, catalogue, chat, orders, public, retailers
 from .security import SECURITY_HEADERS
 
 setup_logging()
@@ -24,7 +24,7 @@ if settings.demo_mode:
                 "for a real deployment.", "" if settings.operator_password else " and the order desk needs no login")
 
 # Order matters: /api/retailers/dues (staff) before /api/retailers/{rid}/... (chat).
-for r in (public, retailers, orders, catalogue, chat):
+for r in (public, retailers, orders, catalogue, agents, chat):
     app.include_router(r.router)
 
 

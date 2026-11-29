@@ -110,6 +110,25 @@ Stack: FastAPI, MongoDB, React (Vite), Docker Compose. Optional: Sarvam (speech 
 | MongoDB | Open source, runs in the same Docker setup |
 | WhatsApp Business API (pilot) | Not used in this prototype: the chat screen simulates the distributor's WhatsApp number |
 
+## AI pipeline and agents
+
+Orders go through a **checked AI pipeline**; the distributor also gets **agents** that look and suggest.
+
+| | Checked AI pipeline (orders) | Free-running agents |
+|---|---|---|
+| How it works | The AI does one job per step; code decides what happens next | The AI decides its own steps and calls tools by itself |
+| Accuracy with money | Exact: the AI can never change a price, amount or order ID | Riskier: an agent could take a wrong action |
+| Works when AI is down | Yes: the rules take over and the order still goes through | Usually stops |
+| Speed | About 1 second per order | Slower: several AI calls per order |
+
+Agents on the order desk (**Agents** tab). AI suggests, a person approves; none of them can place, change or bill an order:
+
+| Agent | What it does | How |
+|---|---|---|
+| Co-pilot | Answers "who owes the most?", "what's running out?", "which shops haven't ordered this week?" | The LLM chooses among six read-only tools (`backend/app/agents.py`), calls them and answers from their results; arguments are clamped; without a key a simple router picks the tool |
+| Reorder agent | Shops past their usual reorder day, with a drafted reminder of their usual items | Each shop's rhythm from its order history; the draft is in the shop's language and opens in the distributor's own WhatsApp |
+| Collections helper | Shops with dues, highest first, with a polite reminder and the UPI ID | Flags shops near their credit limit; staff press send |
+
 ## Production readiness
 
 | Area | What's in place |
@@ -120,7 +139,7 @@ Stack: FastAPI, MongoDB, React (Vite), Docker Compose. Optional: Sarvam (speech 
 | AI reliability | System prompt with few-shot examples; transcript treated as untrusted data; only a shortlist of relevant products sent; one retry, then circuit breaker; every model output validated against the catalogue; rules fallback; prompt version stored |
 | Observability | JSON logs with request IDs, latency and error counts per route at `/api/ops`, AI success/fallback counters, `/api/health` container health check; unknown `/api/...` addresses return 404; a startup warning when `DEMO_MODE` is on |
 | Security headers | CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy; CSV export protected from formula injection; container runs as a non-root user |
-| Quality gates | 72 backend tests (90% coverage) and frontend smoke tests (Vitest), lint (ruff), interpretation accuracy script (`backend/eval`), dependencies with no known vulnerabilities (pip-audit, npm audit), GitHub Actions CI for lint, tests, eval, web build and Docker build |
+| Quality gates | 82 backend tests (90% coverage) and frontend smoke tests (Vitest), lint (ruff), interpretation accuracy script (`backend/eval`), dependencies with no known vulnerabilities (pip-audit, npm audit), GitHub Actions CI for lint, tests, eval, web build and Docker build |
 
 Still needed for a real launch: retailer identity from the WhatsApp sender number, a queue between WhatsApp and the AI workers, managed MongoDB with auth and backups, a MongoDB transaction (instead of the in-process lock) and a shared rate-limit and AI-budget counter (Redis) once there is more than one server, and a larger evaluation set of real voice notes.
 
