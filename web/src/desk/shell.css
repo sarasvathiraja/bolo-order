@@ -101,3 +101,11 @@
 .app .agent-row .draft-box.closed .draft { display: none }
 .app .agent-row .draft-toggle { padding: 0; min-height: 24px }
 .app .setup { display: grid; gap: 16px } .app .setup-tabs { justify-self: start; flex-wrap: wrap }
+.app .rail a.rail-link { display: grid; justify-items: center; gap: 4px; min-height: 60px; padding: 8px 4px; border-radius: 12px; color: rgba(255,255,255,.78);
+  font-size: 12px; font-weight: 500; position: relative; text-decoration: none; transition: background .15s }
+.app .rail a.rail-link:hover { background: rgba(255,255,255,.10); color: #fff }
+.app .rail a.rail-link:active { background: rgba(255,255,255,.20) }
+.app .rail a.rail-link[aria-current=page] { background: rgba(255,255,255,.16); color: #fff }
+.app .rail a.rail-link:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+.app .shop-link { color: inherit; text-decoration: none; border-bottom: 1px dashed var(--line) } .app .shop-link:hover { color: var(--primary); border-bottom-color: var(--primary) }
+.app .chip-x { background: none; min-height: 0; padding: 0 0 0 6px; font-size: 14px; line-height: 1; color: inherit }

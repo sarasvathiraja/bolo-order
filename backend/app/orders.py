@@ -416,8 +416,8 @@ def upi_pay(store, retailer, amount=None):
             "demo": d["upi_id"].endswith("@demo")}
 
 
-def record_payment(store, rid, amount):
-    r = store.record_payment(rid, amount)
+def record_payment(store, rid, amount, by=None):
+    r = store.record_payment(rid, amount, by)
     if not r:
         raise ValueError("Retailer not found")
     notify(store, rid, f"₹{amount:,.0f} ka payment mil gaya, dhanyavaad! Naya bakaya ₹{r['outstanding']:,.0f}.")

@@ -56,7 +56,7 @@ class Store:
 
     def reset(self):
         for c in ("distributors", "products", "retailers", "aliases", "orders", "conversations",
-                  "messages", "counters", "usage", "handoffs", "payments"):
+                  "messages", "counters", "usage", "handoffs", "payments", "reminders"):
             self.db[c].delete_many({"distributor_id": self.did} if c != "distributors" else {"id": self.did})
         self.ensure_indexes()
         self.db.distributors.insert_one({**seed.DISTRIBUTOR, "policy": "auto"})
@@ -86,14 +86,14 @@ class Store:
         lang.set_brands([p["brand"] for p in self.products()])
         return added, updated
 
-    def record_payment(self, rid, amount):
+    def record_payment(self, rid, amount, by=None):
         """Lower dues in one atomic update; an overpayment leaves zero dues, never negative."""
         r = self.db.retailers.find_one_and_update(
             {"distributor_id": self.did, "id": rid},
             [{"$set": {"outstanding": {"$max": [0, {"$subtract": ["$outstanding", amount]}]}}}],
             projection={"_id": 0}, return_document=ReturnDocument.AFTER)
         if r:
-            self.db.payments.insert_one({"distributor_id": self.did, "retailer_id": rid, "amount": amount, "at": now()})
+            self.db.payments.insert_one({"distributor_id": self.did, "retailer_id": rid, "amount": amount, "at": now(), "by": by})
         return r
 
     def open_orders(self, exclude=None):

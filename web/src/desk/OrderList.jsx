@@ -28,34 +28,43 @@ export function useCounts(orders) {
 }
 
 // The order queue: filter tabs, search, and the table. "Needs action" opens first when there is something to do.
-export default function OrderList({ orders, selected, onSelect, fresh }) {
-  const counts = useCounts(orders)
-  const [filter, setFilter] = useState('all')
-  const [q, setQ] = useState('')
-  useEffect(() => { if (filter === 'all' && counts.action) setFilter('action') }, [counts.action > 0])
-  const shown = orders.filter(FILTERS.find((x) => x[0] === filter)[2])
-    .filter((o) => !q || (o.id + ' ' + o.retailer_name).toLowerCase().includes(q.toLowerCase()))
+const isToday = (o) => o.created_at && new Date(o.created_at).toDateString() === new Date().toDateString()
+
+// Filter, "today" and search live in the address bar (via onFilter), so back/forward and links keep them.
+export default function OrderList({ orders, selected, onSelect, fresh, filter: asked, when, q: q0 = '', onFilter, onOpenShop, products = {} }) {
+  const base = when === 'today' ? orders.filter(isToday) : orders
+  const counts = useCounts(base)
+  const filter = FILTERS.some((x) => x[0] === asked) ? asked : counts.action ? 'action' : 'all'
+  const setFilter = (k) => onFilter?.(k)
+  const [q, setQ] = useState(q0)
+  const match = (o) => {
+    if (!q) return true
+    const words = o.lines.map((l) => products[l.sku]?.name || l.phrase).join(' ')
+    return (o.id + ' ' + o.retailer_name + ' ' + words).toLowerCase().includes(q.toLowerCase())
+  }
+  const shown = base.filter(FILTERS.find((x) => x[0] === filter)[2]).filter(match)
   useEffect(() => {
     if (!shown.length || shown.some((o) => o.id === selected)) return
     // An order opened from elsewhere (e.g. Today) stays selected: show all orders instead of jumping away.
-    if (selected && orders.some((o) => o.id === selected)) setFilter('all')
-    else onSelect(shown[0].id)
+    if (selected && orders.some((o) => o.id === selected)) { if (filter !== 'all') setFilter('all') }
+    else onSelect(shown[0].id, true)
   }, [shown.map((o) => o.id).join(), selected])
 
   return (
-    <Panel title="Orders">
+    <Panel title="Orders" actions={when === 'today' ? <span className="chip info">Today only <button type="button" className="chip-x" aria-label="Show all days"
+      onClick={() => onFilter?.(filter, { when: '' })}>×</button></span> : null}>
       <div className="filters">
         <Segmented className="pills" label="Filter orders" value={filter} onChange={setFilter}
           options={FILTERS.map(([k, l]) => [k, l, <span className="cnt"> {counts[k]}</span>])} />
         <label className="searchbox"><Search className="icon sm" aria-hidden="true" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search order or shop" aria-label="Search orders" /></label>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search order, shop or product" aria-label="Search orders" /></label>
       </div>
       {orders.length === 0 ? <p className="empty">No orders yet.</p>
-        : shown.length === 0 ? <p className="empty">Nothing here. {filter === 'action' ? 'All caught up.' : ''}</p>
+        : shown.length === 0 ? <p className="empty">{q ? `No orders match "${q}".` : filter === 'action' ? 'Nothing needs action. All caught up.' : when === 'today' ? 'No orders today in this group.' : 'No orders in this group.'}</p>
         : <div className="scroll"><table className="t olist"><thead><tr><th>Order</th><th>Shop</th><th>Items</th><th className="n">Value</th><th>Delivery</th><th>Next</th></tr></thead>
           <tbody>{shown.map((o) => (
             <tr key={o.id} className={'click' + (selected === o.id ? ' sel' : '') + (fresh.includes(o.id) ? ' fresh' : '')} onClick={() => onSelect(o.id)}>
-              <td><b>{o.id}</b> {fresh.includes(o.id) && <span className="chip info">new</span>}</td><td>{o.retailer_name}</td>
+              <td><b>{o.id}</b> {fresh.includes(o.id) && <span className="chip info">new</span>}</td><td><a className="shop-link" href={'#/shop/' + o.retailer_id} onClick={(e) => e.stopPropagation()}>{o.retailer_name}</a></td>
               <td>{o.lines.filter((l) => !l.free && !l.removed).length}</td><td className="n money">{rupee(o.total)}</td>
               <td><small>{day(o.delivery_date)}</small></td><td><OrderState o={o} /></td></tr>))}
           </tbody></table></div>}

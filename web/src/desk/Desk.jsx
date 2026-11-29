@@ -1,4 +1,5 @@
 import { BarChart3, ReceiptText, Settings, Sparkles, Sun } from 'lucide-react'
+import { navigate, useRoute } from '../route.js'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Panel } from '../ui.jsx'
@@ -6,9 +7,11 @@ import { tabsOf } from '../roles.js'
 import Agents from './Agents.jsx'
 import Home from './Home.jsx'
 import Insights from './Insights.jsx'
+import Money from './Money.jsx'
 import OrderList, { useCounts } from './OrderList.jsx'
 import Review from './Review.jsx'
 import Setup from './Setup.jsx'
+import Shop from './Shop.jsx'
 import './shell.css'
 
 const NAV = {
@@ -26,8 +29,11 @@ function beep() {
 export default function Desk({ status, tick, refreshStatus, retailers, me, onOrderForShop }) {
   const [data, setData] = useState({ orders: [], metrics: null, aliases: [], calls: [] })
   const [products, setProducts] = useState({})
-  const [sel, setSel] = useState(null)
-  const [tab, setTab] = useState('today')
+  const route = useRoute()
+  // The address bar decides the screen: #/today, #/orders?show=action&id=BO-1001, #/money/dues, #/shop/r2 …
+  const page = route.parts[0] || 'today'
+  const tab = NAV[page] ? page : ['money', 'shop'].includes(page) ? page : 'today'
+  const sel = tab === 'orders' ? route.params.id || null : null
   const [fresh, setFresh] = useState([])
   const known = useRef(null)
 
@@ -47,13 +53,18 @@ export default function Desk({ status, tick, refreshStatus, retailers, me, onOrd
   useEffect(() => { const t = setInterval(() => refresh().catch(() => {}), 4000); return () => clearInterval(t) }, [])
 
   const counts = useCounts(data.orders)
-  useEffect(() => { document.title = (counts.action ? `(${counts.action}) ` : '') + 'Bolo Order' }, [counts.action])
+  const TITLES = { money: { dues: 'Dues', payments: 'Payments', risk: 'Credit risk' }[route.parts[1]] || 'Money', shop: 'Shop' }
+  const pageTitle = sel || NAV[tab]?.label || TITLES[tab]
+  useEffect(() => { document.title = (counts.action ? `(${counts.action}) ` : '') + pageTitle + ' · Bolo Order' }, [counts.action, pageTitle])
   const order = data.orders.find((o) => o.id === sel)
   const calls = data.calls.filter((c) => c.status === 'open')
-  const select = (id) => { setSel(id); setFresh((f) => f.filter((x) => x !== id)) }
+  const go = (path, params) => navigate(path, params)
+  const select = (id, auto = false) => { navigate('orders', { ...route.params, id }, { replace: auto }); setFresh((f) => f.filter((x) => x !== id)) }
   const allowed = tabsOf(me)
-  useEffect(() => { if (!allowed.includes(tab)) setTab(allowed[0]) }, [allowed.join()])
-  const openOrder = (id) => { select(id); setTab('orders') }
+  useEffect(() => { if (NAV[tab] && !allowed.includes(tab)) navigate(allowed[0], {}, { replace: true }) }, [allowed.join(), tab])
+  const openOrder = (id) => { setFresh((f) => f.filter((x) => x !== id)); navigate('orders', { show: 'all', id }) }
+  const openShop = (rid) => navigate('shop/' + rid)
+  const railActive = NAV[tab] ? tab : 'today'  // money and shop pages are opened from Today
 
   return (
     <section className="desk with-rail" aria-label="Distributor order desk">
@@ -61,16 +72,18 @@ export default function Desk({ status, tick, refreshStatus, retailers, me, onOrd
         {allowed.map((k) => {
           const { label, Icon } = NAV[k]
           return (
-            <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
+            <a key={k} href={'#/' + k} className="rail-link" aria-current={railActive === k ? 'page' : undefined}>
               <Icon className="icon lg" aria-hidden="true" />{label}
               {k === 'orders' && counts.action > 0 && <span className="badge" aria-label={`${counts.action} need action`}>{counts.action}</span>}
-            </button>)
+            </a>)
         })}
       </nav>
       <div className="desk-main">
       <p className="desk-title"><b>{status?.distributor?.name}</b> order desk</p>
 
-      {tab === 'today' && <Home tick={tick} onOpenOrder={openOrder} onOrderForShop={onOrderForShop} />}
+      {tab === 'today' && <Home tick={tick} onOpenOrder={openOrder} onOrderForShop={onOrderForShop} onOpenShop={openShop} go={go} me={me} />}
+      {tab === 'money' && <Money view={route.parts[1] || 'dues'} params={route.params} tick={tick} me={me} onOpenShop={openShop} go={go} />}
+      {tab === 'shop' && <Shop rid={route.parts[1]} tick={tick} me={me} onOpenOrder={openOrder} onOrderForShop={onOrderForShop} go={go} />}
       {tab === 'agents' && <Agents tick={tick} />}
       {tab === 'insights' && <Insights metrics={data.metrics} aliases={data.aliases} products={products} retailers={retailers} />}
       {tab === 'setup' && <Setup status={status} refreshStatus={refreshStatus} products={products} reloadProducts={reloadProducts} me={me} />}
@@ -82,8 +95,10 @@ export default function Desk({ status, tick, refreshStatus, retailers, me, onOrd
                 <button className="small" onClick={async () => { await api.resolveHandoff(c.id); refresh() }}>Mark called</button></li>))}
             </ul>
           </Panel>)}
-        <OrderList orders={data.orders} selected={order?.id} onSelect={select} fresh={fresh} />
-        {order && <Review o={order} products={products} refresh={refresh} key={order.id} me={me} />}
+        <OrderList orders={data.orders} selected={order?.id} onSelect={select} fresh={fresh} products={products}
+          filter={route.params.show} when={route.params.when} q={route.params.q || ''} onOpenShop={openShop}
+          onFilter={(show, extra = {}) => navigate('orders', { ...route.params, show, ...extra }, { replace: true })} />
+        {order && <Review o={order} products={products} refresh={refresh} key={order.id} me={me} onOpenShop={openShop} />}
       </>}
       </div>
     </section>

@@ -169,3 +169,26 @@ def test_approve_without_a_body_still_works(client):
     client.post("/api/chat", json={"retailer_id": "r3", "text": "haan"})
     oid = next(o["id"] for o in client.get("/api/orders", headers=asha).json() if o["status"] == "Needs review")
     assert client.post(f"/api/orders/{oid}/approve", headers=asha).status_code == 200
+
+
+def test_shops_payments_reminders_and_today_links():
+    from app import main
+    from fastapi.testclient import TestClient
+    main.store().reset()
+    c = TestClient(main.app)
+    shops = c.get("/api/shops").json()
+    assert shops[0]["credit_used_pct"] >= shops[-1]["credit_used_pct"]  # riskiest first
+    assert c.post("/api/retailers/r2/payment", json={"amount": 5000}).status_code == 200
+    assert c.post("/api/shops/r2/reminders", json={"kind": "collections"}).status_code == 200
+    assert c.post("/api/shops/r2/reminders", json={"kind": "spam"}).status_code == 422
+    assert c.post("/api/shops/nope/reminders", json={"kind": "reorder"}).status_code == 404
+    p = c.get("/api/shops/r2").json()
+    assert p["owner_name"] and p["payments"][0]["amount"] == 5000 and p["payments"][0]["by"]
+    assert p["reminders"][0]["kind"] == "collections" and p["overdue"] > 0
+    assert c.get("/api/shops/nope").status_code == 404
+    assert c.get("/api/payments?hours=24").json()[0]["shop"] == "Gupta General Store"
+    home = c.get("/api/home").json()
+    assert [k["link"] for k in home["kpis"]] == ["orders?when=today", "orders?show=action", "money/dues",
+                                                  "money/payments?hours=24", "money/risk"]
+    assert home["more"]["collections"]["collected_24h"] == 5000 and home["more"]["agents"]["reminders_24h"] == 1
+    assert all("retailer_id" in it for s in home["sections"] for it in s["items"])

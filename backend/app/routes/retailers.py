@@ -1,9 +1,11 @@
 """Distributor side, per retailer: dues and payments, UPI, WhatsApp messages."""
-from fastapi import APIRouter
+from typing import Literal
+
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
-from .. import orders
-from ..deps import MANAGER, OPERATOR, OWNER, bad_request, store
+from .. import money, orders
+from ..deps import MANAGER, OPERATOR, OWNER, STAFF, bad_request, store
 
 router = APIRouter(prefix="/api", dependencies=OPERATOR)
 
@@ -23,10 +25,40 @@ def dues():
             for r in (store().retailer(x["id"]) for x in store().retailers())]
 
 
-@router.post("/retailers/{rid}/payment", dependencies=[MANAGER])
-def payment(rid: str, body: PaymentIn):
+@router.post("/retailers/{rid}/payment")
+def payment(rid: str, body: PaymentIn, user: dict = MANAGER):
     """Record dues received (UPI, cash or cheque); the retailer gets a receipt in their language."""
-    return {"outstanding": bad_request(orders.record_payment, store(), rid, body.amount, status=404)["outstanding"]}
+    by = f'{user["name"]} ({user["role"]})'
+    return {"outstanding": bad_request(orders.record_payment, store(), rid, body.amount, by, status=404)["outstanding"]}
+
+
+class ReminderIn(BaseModel):
+    kind: Literal["collections", "reorder", "order_update"]
+
+
+@router.get("/shops")
+def shops():
+    """Every shop with its money position, highest credit use first."""
+    return money.shops(store())
+
+
+@router.get("/shops/{rid}")
+def shop(rid: str):
+    """One shop: profile, credit, dues, orders, payments and reminders sent."""
+    return bad_request(money.shop_profile, store(), rid, status=404)
+
+
+@router.post("/shops/{rid}/reminders")
+def reminder_sent(rid: str, body: ReminderIn, user: dict = STAFF):
+    """Logged when someone opens a drafted WhatsApp reminder, so the shop's history shows it."""
+    bad_request(money.log_reminder, store(), rid, body.kind, f'{user["name"]} ({user["role"]})', status=404)
+    return {"ok": True}
+
+
+@router.get("/payments")
+def payment_history(hours: int | None = Query(default=None, ge=1, le=24 * 366)):
+    """Payments received, newest first; hours=24 for the last day."""
+    return money.payments(store(), hours=hours)
 
 
 @router.post("/retailers/{rid}/nudge")
