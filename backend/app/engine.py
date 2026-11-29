@@ -7,7 +7,7 @@ the interpretation too, so the product always works.
 """
 import re
 
-from .lang import to_hinglish
+from .lang import original_phrase, to_hinglish
 
 NUM = {"ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6,
        "saat": 7, "aath": 8, "nau": 9, "das": 10, "barah": 12, "pandrah": 15, "bees": 20, "pachas": 50}
@@ -177,7 +177,8 @@ def split_items(seg: str) -> list:
 
 def build_rules(text: str, retailer: dict, learned: list, cat: Catalogue) -> list:
     out = []
-    text = to_hinglish(re.sub(r"([,.!?])", r" \1 ", text))  # Tamil "matrum" -> "aur" before splitting
+    original = re.sub(r"([,.!?])", r" \1 ", text)
+    text = to_hinglish(original)  # Tamil "matrum" -> "aur" before splitting
     segs = [p for seg in re.split(r",|\baur\b|\band\b", text, flags=re.I) for p in split_items(seg)]
     for seg in segs:
         line = parse_segment(seg)
@@ -188,6 +189,8 @@ def build_rules(text: str, retailer: dict, learned: list, cat: Catalogue) -> lis
             line.setdefault("cp", line["conf"])
             line.setdefault("ck", line["conf"])
         line["eng"] = "rules"
+        if text != original and line.get("phrase"):  # Tamil or Tanglish: keep the retailer's own words for the read-back
+            line["said"] = original_phrase(original, line["phrase"])
         out.append(line)
     return out
 

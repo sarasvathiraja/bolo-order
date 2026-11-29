@@ -27,5 +27,10 @@ const UNITS = {
   ta: { carton: 'கார்டன்', packet: 'பாக்கெட்', peti: 'பெட்டி', dabba: 'டப்பா', darjan: 'டஜன்', pc: 'பீஸ்' },
   hi: { carton: 'कार्टन', packet: 'पैकेट', peti: 'पेटी', dabba: 'डब्बा', darjan: 'दर्जन', pc: 'पीस' },
 }
+// The language a piece of text is in, as an HTML lang tag, so screen readers pronounce it right.
+// Hinglish is Hindi written in Latin letters.
+export const langTag = (text, lang) =>
+  /[\u0B80-\u0BFF]/.test(text || '') ? 'ta' : /[\u0900-\u097F]/.test(text || '') ? 'hi' : lang === 'ta' ? 'ta-Latn' : 'hi-Latn'
+
 export const ui = (lang) => UI[lang] || UI.hinglish
 export const unit = (u, lang) => UNITS[lang]?.[u] || u

@@ -151,3 +151,10 @@ def test_translation_never_lets_a_model_change_money_or_ids(monkeypatch):
         raise ai.httpx.ConnectError("down")
     monkeypatch.setattr(ai.httpx, "post", down)
     assert "₹12,870" in ai.translate_reply("Kal dukaan band rahegi, order BO-1001 ka total ₹12,870 hai.", "ta")
+
+
+def test_tamil_read_back_shows_the_retailers_own_words():
+    from app import lang
+    assert lang.original_phrase("லைஃப்பாய் சோப் 10 பெட்டி", "lifebuoy choop") == "லைஃப்பாய் சோப்"
+    assert lang.original_phrase("sivappu soap 5 petti", "laal soap") == "sivappu soap"
+    assert lang.original_phrase("Lifebuoy 2 carton", "something else") == "something else"  # no match: unchanged

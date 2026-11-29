@@ -153,6 +153,25 @@ def to_hinglish(text: str) -> str:
     return " ".join(words)
 
 
+def original_phrase(original: str, phrase: str) -> str:
+    """The retailer's own words for a phrase the engine read in Hinglish.
+    "லைஃப்பாய் சோப்" was read as "lifebuoy choop"; the read-back should show the Tamil words.
+    Finds the shortest run of original words whose Hinglish reading contains the phrase in order."""
+    words, want = re.split(r"\s+", (original or "").strip()), (phrase or "").lower().split()
+    seq = [(h.lower(), i) for i, w in enumerate(words) for h in to_hinglish(w).split()]
+    best = None
+    for s in range(len(seq)):
+        if not want or seq[s][0] != want[0]:
+            continue
+        j, k = s, 0
+        while j < len(seq) and k < len(want):
+            k += seq[j][0] == want[k]
+            j += 1
+        if k == len(want) and (best is None or seq[j - 1][1] - seq[s][1] < best[1] - best[0]):
+            best = (seq[s][1], seq[j - 1][1])
+    return " ".join(words[best[0]:best[1] + 1]) if best else phrase
+
+
 def detect(text: str):
     """The language a message is written in, if it is clearly not Hinglish."""
     if _TAMIL.search(text or ""):

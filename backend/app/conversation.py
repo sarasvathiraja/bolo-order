@@ -181,11 +181,11 @@ def readback(t, conv, retailer, cat):
         if is_resolved(ln):
             p = cat.get(ln["sku"])
             amt = units_of(p, ln["qty"], ln["unit"]) * p["price"]
-            rows.append({"qty": ln["qty"], "unit": ln["unit"], "name": p["name"], "phrase": ln["phrase"],
+            rows.append({"qty": ln["qty"], "unit": ln["unit"], "name": p["name"], "phrase": ln.get("said") or ln["phrase"],
                          "amount": amt, "status": "ok"})
             said.append(f"{ln['qty']} {ln['unit']} {p['name']}")
         else:
-            rows.append({"qty": ln.get("qty"), "unit": ln["unit"], "name": None, "phrase": ln["phrase"], "amount": 0,
+            rows.append({"qty": ln.get("qty"), "unit": ln["unit"], "name": None, "phrase": ln.get("said") or ln["phrase"], "amount": 0,
                          "status": "not in catalogue" if ln.get("none") else "clarification needed"})
     unk = len(d) - len(said)
     note = ""

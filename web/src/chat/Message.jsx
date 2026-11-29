@@ -1,5 +1,5 @@
 import { rupee } from '../api.js'
-import { ui as labels, unit } from '../i18n.js'
+import { langTag, ui as labels, unit } from '../i18n.js'
 
 const time = (at) => (at ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
 const noteSeconds = (t) => Math.max(2, Math.min(30, Math.round((t || '').split(/\s+/).length * 0.45)))
@@ -21,7 +21,8 @@ export function OrderCard({ card, lang }) {
       <table><tbody>{card.rows.map((r, i) => (
         <tr key={i}>
           <td>{(r.qty ?? '?') + ' ' + unit(r.unit, lang)}</td>
-          <td>{r.name ? <>{r.name}<br /><small>"{r.phrase}"</small></> : <>"{r.phrase}" <span className="chip warn">{r.status}</span></>}</td>
+          <td>{r.name ? <>{r.name}<br /><small lang={langTag(r.phrase, lang)}>"{r.phrase}"</small></>
+            : <><span lang={langTag(r.phrase, lang)}>"{r.phrase}"</span> <span className="chip warn">{r.status}</span></>}</td>
           <td className="n">{r.name ? rupee(r.amount) : '–'}</td>
         </tr>))}
       </tbody></table>
@@ -50,15 +51,15 @@ export default function Message({ m, rid, showButtons, onButton, onEdit }) {
   return (
     <div className={cls}>
       {voice && <VoiceNote text={m.text} />}
-      <div className={voice ? 'transcript' : ''}>{m.text}</div>
+      <div className={voice ? 'transcript' : ''} lang={langTag(m.text, m.lang)}>{m.text}</div>
       {m.card && <OrderCard card={m.card} lang={m.lang} />}
       {m.pay && <PayCard pay={m.pay} rid={rid} lang={m.lang} />}
       {showButtons && m.buttons && (
         <div className="btns">{m.buttons.map((b, k) => <button key={b} className={k === 0 ? 'p' : ''} onClick={() => onButton(b)}>{b}</button>)}</div>
       )}
       <div className="meta">
-        {voice && <button className="lnk" title="Edit transcript" onClick={() => onEdit(m.text)}>✎ edit</button>}
-        <span>{time(m.at)}</span>{mine && !m.pending && <span className="ticks" aria-label="Delivered">✓✓</span>}
+        {voice && <button className="lnk" title="Edit transcript" aria-label="Edit transcript" onClick={() => onEdit(m.text)}>✎ edit</button>}
+        <span>{time(m.at)}</span>{mine && !m.pending && <span className="ticks" role="img" aria-label="Delivered">✓✓</span>}
       </div>
     </div>
   )

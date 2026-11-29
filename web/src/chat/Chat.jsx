@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { LANGS, ui as labels } from '../i18n.js'
+import { LANGS, langTag, ui as labels } from '../i18n.js'
 import { Segmented } from '../ui.jsx'
 import Message from './Message.jsx'
 import { SAMPLES } from './samples.js'
@@ -60,18 +60,18 @@ export default function Chat({ retailers, rid, setRid, status, onChange }) {
       <header className="ph-top">
         <span className="av">AD</span>
         <span className="ph-name"><b>{status?.distributor?.name || 'Distributor'}</b><small>WhatsApp-style chat · replies by Bolo Order</small></span>
-        <label className="tts" title="Speak replies aloud"><input type="checkbox" checked={voiceOut} onChange={(e) => setVoiceOut(e.target.checked)} /> 🔊</label>
+        <label className="tts" title="Speak replies aloud"><input type="checkbox" aria-label="Speak replies aloud" checked={voiceOut} onChange={(e) => setVoiceOut(e.target.checked)} /> <span aria-hidden="true">🔊</span></label>
       </header>
       <div className="who">
         <label>As
-          <select value={rid} onChange={(e) => setRid(e.target.value)}>
+          <select value={rid} onChange={(e) => setRid(e.target.value)} aria-label="Chatting as shop" title={retailers.find((r) => r.id === rid)?.name}>
             {retailers.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         </label>
         <Segmented className="seg" options={LANGS} value={lang} onChange={changeLang} label="Reply language" />
       </div>
       <div className="chat" ref={box} aria-live="polite">
-        {msgs.length === 0 && <div className="msg b">{t.hello}</div>}
+        {msgs.length === 0 && <div className="msg b" lang={langTag(t.hello, lang)}>{t.hello}</div>}
         {msgs.map((m, i) => <Message key={i} m={m} rid={rid} showButtons={m === last} onButton={send}
           onEdit={(s) => { setText(s); input.current?.focus() }} />)}
       </div>
