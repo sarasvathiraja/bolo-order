@@ -1,10 +1,11 @@
-"""Named staff accounts: login, the first owner, demo accounts, and adding or turning off staff."""
+"""Named staff accounts: login, the first owner, demo accounts, and adding, editing or turning off staff.
+There is always at least one active owner: the last one can't be turned off or given a lower role."""
 import re
 
 from fastapi import HTTPException
 
 from .config import settings
-from .security import ROLES, check_password, hash_password, issue
+from .security import PERMS, ROLE_NAME, ROLE_NOTE, ROLES, check_password, hash_password, issue
 
 # Sample accounts so judges can try each role. They exist and work only in DEMO_MODE.
 DEMO_PASSWORD = "demo1234"  # noqa: S105 - published sample password; demo accounts are refused outside DEMO_MODE
@@ -41,22 +42,88 @@ def login(store, username: str, password: str) -> dict:
     return issue(user)
 
 
+def password_problem(password: str, username: str) -> str | None:
+    """A plain reason the password is too weak, or None."""
+    if len(password) < 8:
+        return "Password: at least 8 characters."
+    if password.isalpha() or password.isdigit():
+        return "Password: mix letters with numbers or symbols (not only letters or only numbers)."
+    if password.lower() == (username or "").lower():
+        return "Password can't be the same as the username."
+    return None
+
+
 def create(store, username: str, name: str, role: str, password: str) -> dict:
     username = username.strip().lower()
     if not _USERNAME.match(username):
         raise ValueError("Username: 3-32 letters, numbers, dot, dash or underscore, starting with a letter.")
     if role not in ROLES:
         raise ValueError("Role must be sales, staff, manager or owner.")
-    if len(password) < 8:
-        raise ValueError("Password: at least 8 characters.")
-    if not store.add_staff(username, name.strip()[:60] or username, role, hash_password(password)):
-        raise ValueError("That username is taken.")
-    return {"username": username, "name": name.strip()[:60] or username, "role": role, "active": True}
+    if not name.strip():
+        raise ValueError("Name is required.")
+    if problem := password_problem(password, username):
+        raise ValueError(problem)
+    if store.staff_user(username):
+        raise ValueError("That username is taken. Try another.")
+    if not store.add_staff(username, name.strip()[:60], role, hash_password(password)):
+        raise ValueError("That username is taken. Try another.")
+    return {"username": username, "name": name.strip()[:60], "role": role, "active": True}
+
+
+def _target(store, username):
+    u = store.staff_user(username)
+    if not u:
+        raise LookupError("No such staff account.")
+    return u
+
+
+def _last_owner(store, u):
+    return u["role"] == "owner" and u.get("active", True) and store.active_owners() == [u["username"]]
 
 
 def set_active(store, me: dict, username: str, active: bool):
-    if username.lower() == me["username"] and not active:
+    u = _target(store, username)
+    if u["username"] == me["username"] and not active:
         raise ValueError("You can't turn off your own account.")
-    if not store.set_staff(username, active=active):
-        raise ValueError("No such staff account.")
-    return {"username": username.lower(), "active": active}
+    if not active and _last_owner(store, u):
+        raise ValueError(f"{u['name']} is the only active owner. Make someone else an owner first.")
+    store.set_staff(u["username"], active=active)
+    return {"username": u["username"], "active": active, "name": u["name"]}
+
+
+def update(store, me: dict, username: str, name: str | None = None, role: str | None = None) -> dict:
+    """Change a person's name or role. The new role applies from their very next request."""
+    u = _target(store, username)
+    fields = {}
+    if name is not None:
+        if not name.strip():
+            raise ValueError("Name is required.")
+        fields["name"] = name.strip()[:60]
+    if role is not None and role != u["role"]:
+        if role not in ROLES:
+            raise ValueError("Role must be sales, staff, manager or owner.")
+        if u["username"] == me["username"]:
+            raise ValueError("You can't change your own role. Ask another owner.")
+        if _last_owner(store, u):
+            raise ValueError(f"{u['name']} is the only active owner. Make someone else an owner first.")
+        fields["role"] = role
+    if fields:
+        store.set_staff(u["username"], **fields)
+    return {"before": {"name": u["name"], "role": u["role"]}, "after": {**{"name": u["name"], "role": u["role"]}, **fields},
+            "username": u["username"]}
+
+
+def reset_password(store, username: str, password: str):
+    u = _target(store, username)
+    if problem := password_problem(password, u["username"]):
+        raise ValueError(problem)
+    store.set_staff(u["username"], pw=hash_password(password))
+    return {"username": u["username"], "name": u["name"]}
+
+
+def public(u: dict) -> dict:
+    """A staff account as the owner sees it: never the password hash."""
+    role = u["role"]
+    return {"username": u["username"], "name": u["name"], "role": role, "role_name": ROLE_NAME[role], "can": ROLE_NOTE[role],
+            "perms": sorted(PERMS[role]), "active": u.get("active", True), "demo": bool(u.get("demo")),
+            "created_at": u["created_at"].isoformat() if hasattr(u.get("created_at"), "isoformat") else u.get("created_at")}

@@ -1,21 +1,30 @@
 """Distributor side, per retailer: dues and payments, UPI, WhatsApp messages."""
+import io
 from typing import Literal
+from urllib.parse import quote
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .. import money, orders
 from ..deps import MANAGER, OPERATOR, OWNER, STAFF, bad_request, store
 
+UPI_RE = r"^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$"
+
 router = APIRouter(prefix="/api", dependencies=OPERATOR)
 
 
 class UpiIn(BaseModel):
-    upi_id: str = Field(pattern=r"^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$")
+    upi_id: str = Field(pattern=UPI_RE)
 
 
 class PaymentIn(BaseModel):
     amount: float = Field(gt=0, le=10_000_000)
+    mode: Literal["upi", "cash", "cheque", "bank"] = "cash"
+    reference: str | None = Field(default=None, max_length=60)
+    paid_on: str | None = Field(default=None, max_length=10)  # YYYY-MM-DD, default today (IST); never in the future
+    notes: str | None = Field(default=None, max_length=200)
+    idempotency_key: str | None = Field(default=None, min_length=8, max_length=64)  # one per opened form: no double records
 
 
 @router.get("/retailers/dues")
@@ -27,9 +36,16 @@ def dues():
 
 @router.post("/retailers/{rid}/payment")
 def payment(rid: str, body: PaymentIn, user: dict = MANAGER):
-    """Record dues received (UPI, cash or cheque); the retailer gets a receipt in their language."""
-    by = f'{user["name"]} ({user["role"]})'
-    return {"outstanding": bad_request(orders.record_payment, store(), rid, body.amount, by, status=404)["outstanding"]}
+    """Record dues received (UPI, cash, cheque or bank transfer). It gets an ID (PAY-0001), is marked
+    "Recorded manually" (nothing checks it with a bank) and the retailer gets a receipt in their language.
+    The same idempotency key twice records one payment."""
+    try:
+        return money.record(store(), rid, body.amount, user, body.mode, body.reference, body.paid_on, body.notes,
+                            body.idempotency_key)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 class ReminderIn(BaseModel):
@@ -56,9 +72,21 @@ def reminder_sent(rid: str, body: ReminderIn, user: dict = STAFF):
 
 
 @router.get("/payments")
-def payment_history(hours: int | None = Query(default=None, ge=1, le=24 * 366)):
-    """Payments received, newest first; hours=24 for the last day."""
-    return money.payments(store(), hours=hours)
+def payment_history(hours: int | None = Query(default=None, ge=1, le=24 * 366), shop: str | None = Query(default=None, max_length=40),
+                    date_from: str | None = Query(default=None, alias="from", pattern=r"^\d{4}-\d{2}-\d{2}$"),
+                    date_to: str | None = Query(default=None, alias="to", pattern=r"^\d{4}-\d{2}-\d{2}$"),
+                    status: str | None = Query(default=None, max_length=40)):
+    """Payments received, newest first; hours=24 for the last day; shop, from/to (date paid) and status filter."""
+    return money.payments(store(), hours=hours, rid=shop, date_from=date_from, date_to=date_to, status=status, limit=500)
+
+
+@router.get("/payments/{pid}")
+def payment_receipt(pid: str):
+    """One payment, as a receipt (with a WhatsApp link to resend it)."""
+    try:
+        return money.payment(store(), pid)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
 
 
 @router.post("/retailers/{rid}/nudge")
@@ -73,7 +101,28 @@ def whatsapp_latest(rid: str):
     return bad_request(orders.latest_update, store(), rid, status=404)
 
 
-@router.post("/settings/upi", dependencies=[OWNER])
-def set_upi(body: UpiIn):
-    store().set_upi(body.upi_id)
-    return {"upi_id": body.upi_id}
+@router.get("/settings/upi")
+def get_upi():
+    d = store().distributor()
+    return {"upi_id": d.get("upi_id"), "name": d["name"], "demo": (d.get("upi_id") or "").endswith("@demo")}
+
+
+@router.get("/settings/upi-qr")
+def upi_qr_preview(upi_id: str = Query(pattern=UPI_RE, max_length=330)):
+    """Preview of the QR shops scan (no amount) for a UPI ID, saved or not. Making it proves nothing about the account."""
+    import segno
+    name = store().distributor()["name"]
+    link = f"upi://pay?pa={quote(upi_id)}&pn={quote(name)}&cu=INR"
+    buf = io.BytesIO()
+    segno.make(link, error="m").save(buf, kind="svg", scale=4, border=2)
+    return {"upi_id": upi_id, "link": link, "svg": buf.getvalue().decode()}
+
+
+@router.post("/settings/upi")
+def set_upi(body: UpiIn, user: dict = OWNER):
+    s = store()
+    old = s.distributor().get("upi_id")
+    s.set_upi(body.upi_id)
+    if old != body.upi_id:
+        s.log_activity("config", f"UPI ID changed from {old or 'none'} to {body.upi_id}", user)
+    return {"upi_id": body.upi_id, "demo": body.upi_id.endswith("@demo")}

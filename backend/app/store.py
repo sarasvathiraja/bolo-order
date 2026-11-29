@@ -10,6 +10,8 @@ from pymongo.errors import DuplicateKeyError
 from . import lang, seed
 from .engine import Catalogue, units_of
 
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+PAYMENT_STATUS = "Recorded manually"  # never "verified": no bank or UPI check is made
 OPEN = ("Ready for billing", "Needs review", "Waiting for retailer")  # placed, not yet billed or rejected
 
 
@@ -86,16 +88,36 @@ class Store:
         lang.set_brands([p["brand"] for p in self.products()])
         return added, updated
 
-    def record_payment(self, rid, amount, by=None):
-        """Lower dues in one atomic update; an overpayment leaves zero dues, never negative."""
-        r = self.db.retailers.find_one_and_update(
-            {"distributor_id": self.did, "id": rid},
-            [{"$set": {"outstanding": {"$max": [0, {"$subtract": ["$outstanding", amount]}]},
-                       # money received clears the oldest (overdue) dues first
-                       "overdue": {"$max": [0, {"$subtract": [{"$ifNull": ["$overdue", 0]}, amount]}]}}}],
-            projection={"_id": 0}, return_document=ReturnDocument.AFTER)
-        if r:
-            self.db.payments.insert_one({"distributor_id": self.did, "retailer_id": rid, "amount": amount, "at": now(), "by": by})
+    def record_payment(self, rid, amount, by=None, *, mode=None, reference=None, paid_on=None, notes=None, key=None,
+                       by_username=None):
+        """Lower dues in one atomic update; an overpayment leaves zero dues, never negative.
+        Each payment gets an ID (PAY-0001) and is marked "Recorded manually": nothing here checks it with a bank.
+        With an idempotency key, the same submission twice records one payment (the second returns the first)."""
+        with self._pay_lock:
+            if key:
+                prev = self.db.payments.find_one({"distributor_id": self.did, "idempotency_key": key}, {"_id": 0})
+                if prev:
+                    if prev["retailer_id"] != rid or abs(prev["amount"] - amount) > 0.001:
+                        raise ValueError("This payment form was already used for a different payment. Open it again.")
+                    r = self.db.retailers.find_one({"distributor_id": self.did, "id": rid}, {"_id": 0})
+                    return {**r, "payment": prev, "duplicate": True}
+            r = self.db.retailers.find_one_and_update(
+                {"distributor_id": self.did, "id": rid},
+                [{"$set": {"outstanding": {"$max": [0, {"$subtract": ["$outstanding", amount]}]},
+                           # money received clears the oldest (overdue) dues first
+                           "overdue": {"$max": [0, {"$subtract": [{"$ifNull": ["$overdue", 0]}, amount]}]}}}],
+                projection={"_id": 0}, return_document=ReturnDocument.AFTER)
+            if r:
+                at = now()
+                doc = {"distributor_id": self.did, "id": self.next_payment_id(), "retailer_id": rid, "amount": amount,
+                       "at": at, "by": by, "by_username": by_username, "mode": mode, "reference": reference or None,
+                       "paid_on": paid_on or at.astimezone(IST).date().isoformat(), "notes": notes or None,
+                       "status": PAYMENT_STATUS, "outstanding_after": r.get("outstanding", 0)}
+                if key:
+                    doc["idempotency_key"] = key
+                self.db.payments.insert_one(doc)
+                doc.pop("_id", None)
+                r["payment"] = doc
         return r
 
     def open_orders(self, exclude=None):
@@ -297,3 +319,53 @@ class Store:
     def retailer_orders(self, rid, limit=3):
         return list(self.db.orders.find({"distributor_id": self.did, "retailer_id": rid}, {"_id": 0})
                     .sort("created_at", -1).limit(limit))
+
+    # ---------- setup: payment IDs, activity log, product vocabulary, staff checks ----------
+    _pay_lock = threading.Lock()  # idempotency check and insert as one step (one process; see order_lock)
+
+    def next_payment_id(self):
+        c = self.db.counters.find_one_and_update({"_id": f"{self.did}:payment"},
+                                                 {"$inc": {"seq": 1}, "$setOnInsert": {"distributor_id": self.did}},
+                                                 return_document=ReturnDocument.AFTER, upsert=True)
+        return f"PAY-{c['seq']:04d}"
+
+    def payment(self, pid):
+        return self.db.payments.find_one({"distributor_id": self.did, "id": pid}, {"_id": 0})
+
+    def set_payment_receipt(self, pid, text):
+        self.db.payments.update_one({"distributor_id": self.did, "id": pid}, {"$set": {"receipt": text}})
+
+    def log_activity(self, kind, text, user=None, ref=None):
+        """Who changed what outside orders (products, settings, staff, payments). Orders keep their own audit trail.
+        Kept across a demo reset, so the reset itself stays on record."""
+        doc = {"distributor_id": self.did, "kind": kind, "text": text, "ref": ref, "at": now(),
+               "by": f"{user['name']} ({user['role']})" if user else None, "by_username": (user or {}).get("username")}
+        self.db.activity.insert_one(doc)
+
+    def activity(self, kind=None, username=None, ref=None, limit=100):
+        q = {"distributor_id": self.did}
+        if kind:
+            q["kind"] = kind
+        if username:
+            q["by_username"] = username
+        if ref:
+            q["ref"] = ref
+        return list(self.db.activity.find(q, {"_id": 0, "distributor_id": 0}).sort("at", -1).limit(limit))
+
+    def product(self, sku):
+        return self.db.products.find_one({"distributor_id": self.did, "sku": sku}, {"_id": 0})
+
+    def product_order_counts(self, sku):
+        """How many orders mention this product, and how many of those are still open."""
+        q = {"distributor_id": self.did, "lines.sku": sku}
+        return self.db.orders.count_documents(q), self.db.orders.count_documents({**q, "status": {"$in": list(OPEN)}})
+
+    def set_product_aliases(self, sku, aliases):
+        return self.db.products.update_one({"distributor_id": self.did, "sku": sku}, {"$set": {"aliases": aliases}}).matched_count
+
+    def remove_learned(self, rid, phrase):
+        return self.db.aliases.delete_one({"distributor_id": self.did, "retailer_id": rid, "phrase": phrase}).deleted_count
+
+    def active_owners(self):
+        return [u["username"] for u in self.db.staff.find({"distributor_id": self.did, "role": "owner", "active": True},
+                                                          {"username": 1})]

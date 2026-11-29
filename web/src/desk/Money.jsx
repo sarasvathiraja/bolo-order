@@ -4,7 +4,7 @@ import { api, rupee } from '../api.js'
 import { permsOf } from '../roles.js'
 import { href, navigate } from '../route.js'
 import { Panel, Segmented } from '../ui.jsx'
-import { CreditBar, RecordPayment, WhatsAppLink, when } from './money-ui.jsx'
+import { CreditBar, Receipt, RecordPayment, WhatsAppLink, day, when } from './money-ui.jsx'
 
 const VIEWS = [['dues', 'Dues'], ['payments', 'Payments'], ['risk', 'Credit risk']]
 const RANGES = [['24', 'Last 24 h'], ['168', 'Last 7 days'], ['', 'All']]
@@ -23,29 +23,49 @@ export default function Money({ view, params, tick, me }) {
   const [note, setNote] = useState('')
   const [n, setN] = useState(0)
   const hours = params.hours ?? ''
+  const { shop = '', from = '', to = '', status = '', id: receipt = '' } = params
   const perms = permsOf(me)
   useEffect(() => {
     setErr('')
-    if (view === 'payments') api.payments(hours || undefined).then(setPays).catch((e) => setErr(e.message))
-    else {
+    if (view === 'payments') {
+      api.paymentList({ hours: hours || undefined, shop, from, to, status }).then(setPays).catch((e) => setErr(e.message))
+      if (!shops) api.shops().then(setShops).catch(() => {})
+    } else {
       api.shops().then(setShops).catch((e) => setErr(e.message))
       if (view === 'dues') api.collectionsDue().then((d) => setDrafts(Object.fromEntries(d.map((x) => [x.id, x.link])))).catch(() => {})
     }
-  }, [view, hours, tick, n])
+  }, [view, hours, shop, from, to, status, tick, n])
+  const filt = (k, val) => navigate('money/payments', { ...params, id: undefined, [k]: val || undefined }, { replace: true })
   const done = (m) => { setNote(m); setN((x) => x + 1) }
   const v = VIEWS.some(([k]) => k === view) ? view : 'dues'
 
   let body = null
   if (err) body = <p className="bad" role="alert">{err}</p>
   else if (v === 'payments') {
+    const statuses = [...new Set((pays || []).map((p) => p.status))]
+    const filtered = shop || from || to || status
     body = !pays ? <p className="sub">Loading payments…</p> : <>
-      <div className="filters"><Segmented className="pills" label="Time range" value={hours} options={RANGES}
-        onChange={(k) => navigate('money/payments', { hours: k }, { replace: true })} />
-        <span className="sub">{pays.length} payments · <b className="money">{rupee(pays.reduce((a, p) => a + p.amount, 0))}</b></span></div>
-      {pays.length === 0 ? <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />No payments recorded in this period.</p>
-        : <div className="scroll"><table className="t"><thead><tr><th>Shop</th><th className="n">Amount</th><th>When</th><th>Recorded by</th></tr></thead>
-          <tbody>{pays.map((p, i) => <tr key={i}><td><ShopCell s={{ id: p.retailer_id, name: p.shop }} /></td><td className="n money">{rupee(p.amount)}</td>
-            <td><small>{when(p.at)}</small></td><td><small>{p.by || '—'}</small></td></tr>)}</tbody></table></div>}
+      <div className="filters">
+        <Segmented className="pills" label="Time range" value={hours} options={RANGES} onChange={(k) => filt('hours', k)} />
+        <select value={shop} onChange={(e) => filt('shop', e.target.value)} aria-label="Shop">
+          <option value="">All shops</option>{(shops || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <label className="date-f">Paid from <input type="date" value={from} max={to || undefined} onChange={(e) => filt('from', e.target.value)} /></label>
+        <label className="date-f">to <input type="date" value={to} min={from || undefined} onChange={(e) => filt('to', e.target.value)} /></label>
+        {(statuses.length > 1 || status) && <select value={status} onChange={(e) => filt('status', e.target.value)} aria-label="Status">
+          <option value="">Any status</option>{statuses.map((x) => <option key={x}>{x}</option>)}</select>}
+        {filtered && <button type="button" className="small ghost" onClick={() => navigate('money/payments', { hours: hours || undefined }, { replace: true })}>Clear filters</button>}
+      </div>
+      <p className="sub">{pays.length} payments · <b className="money">{rupee(pays.reduce((a, p) => a + p.amount, 0))}</b>.
+        All are <b>recorded manually</b> by staff; none is checked with a bank. Range is by recording time; the dates filter by the day paid.</p>
+      {receipt && <Receipt pid={receipt} onClose={() => filt('id', '')} />}
+      {pays.length === 0 ? <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />{filtered ? 'No payments match these filters.' : 'No payments recorded in this period.'}</p>
+        : <div className="scroll"><table className="t"><thead><tr><th>Payment</th><th>Shop</th><th className="n">Amount</th><th>Paid by</th><th>Paid on</th><th>Recorded</th><th>Recorded by</th><th>Status</th></tr></thead>
+          <tbody>{pays.map((p, i) => <tr key={p.id || i} className={p.id ? 'click' + (p.id === receipt ? ' sel' : '') : ''} tabIndex={p.id ? 0 : undefined}
+            onClick={() => p.id && filt('id', p.id)} onKeyDown={(e) => { if (e.key === 'Enter' && p.id) filt('id', p.id) }}>
+            <td>{p.id ? <a href={href('money/payments', { ...params, id: p.id })} onClick={(e) => e.stopPropagation()}><b>{p.id}</b></a> : <small>older entry</small>}</td>
+            <td><span onClick={(e) => e.stopPropagation()}><ShopCell s={{ id: p.retailer_id, name: p.shop }} /></span></td><td className="n money">{rupee(p.amount)}</td>
+            <td>{p.mode_name}{p.reference && <><br /><small>{p.reference}</small></>}</td><td><small>{day(p.paid_on)}</small></td>
+            <td><small>{when(p.at)}</small></td><td><small>{p.by || '—'}</small></td><td><span className="chip mute">{p.status}</span></td></tr>)}</tbody></table></div>}
     </>
   } else if (!shops) body = <p className="sub">Loading shops…</p>
   else if (v === 'dues') {

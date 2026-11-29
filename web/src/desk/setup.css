@@ -1,0 +1,125 @@
+/* Setup: order rules, products and words, import preview, payments, staff, activity, admin diagnostics.
+   Same calm theme as the rest of the desk (docs/DESIGN.md): white cards, green primary, sentence case. */
+
+.app .setup-bar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap }
+.app .admin-links { display: inline-flex; gap: 14px; font-size: 13px }
+.app .admin-links a { color: var(--mute); text-decoration: none; display: inline-flex; gap: 5px; align-items: center; padding: 4px 2px; border-bottom: 2px solid transparent }
+.app .admin-links a:hover { color: var(--primary) }
+.app .admin-links a[aria-current=page] { color: var(--ink); border-bottom-color: var(--primary); font-weight: 500 }
+.app .admin-links a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; border-radius: 4px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+
+/* notices and inline field errors */
+.notice { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; border-radius: 10px; padding: 8px 12px; margin: 10px 0 0; line-height: 1.45 }
+.notice .icon { flex: none; margin-top: 2px } .notice > span { flex: 1 } .notice .icon-btn { min-height: 24px; width: 24px; margin: -2px -4px 0 0 }
+.notice.n-ok { background: var(--okBg); color: var(--ok) } .notice.n-bad { background: var(--badBg); color: var(--bad) }
+.notice.n-warn { background: var(--goldBg); color: var(--goldInk) }
+.fld { display: grid; gap: 4px; align-content: start; min-width: 0 }
+.fld > label, .fld-label { font-size: 13px; font-weight: 500; display: block }
+.fld input, .fld select, .fld textarea { width: 100%; min-width: 0 }
+.fld textarea { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; resize: vertical }
+.fld textarea:focus-visible { outline: 2px solid var(--info); outline-offset: 2px }
+.fld small.hint, .pay-form small.hint { color: var(--mute); font-size: 12px; text-align: left; padding: 0 } small.err, .fld small.err { color: var(--bad); font-size: 12px; font-weight: 500 }
+.fld.has-err input, .fld.has-err select, input[aria-invalid=true] { border-color: var(--bad); background: #fffafa }
+.grow { flex: 1; min-width: 200px; border-radius: var(--pill); padding: 0 14px }
+.danger-btn { background: var(--bad); color: #fff; font-weight: 500 } .danger-btn:hover { background: #8f1c13 }
+button:active:not(:disabled), .button:active { transform: translateY(1px) }
+a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; border-radius: 4px }
+
+/* confirmation dialog */
+.dlg-back { position: fixed; inset: 0; background: rgba(18, 26, 21, .38); display: grid; place-items: center; z-index: 50; padding: 16px;
+  animation: dlg-in .12s ease-out }
+.dlg { background: #fff; border-radius: 16px; padding: 20px 22px; width: min(480px, 100%); box-shadow: var(--shadowUp); max-height: calc(100vh - 32px); overflow: auto }
+.dlg h3 { margin: 0 0 8px; font-size: 17px; font-weight: 600; display: flex; gap: 8px; align-items: center } .dlg h3 .icon { color: var(--bad) }
+.dlg-body { font-size: 14px; line-height: 1.5 } .dlg-body p { margin: 6px 0 } .dlg .btns { margin-top: 16px }
+@keyframes dlg-in { from { opacity: 0 } }
+
+/* order rules */
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 6px }
+.mode { display: grid; gap: 6px; text-align: left; justify-content: stretch; align-content: start; background: #fff; border: 1.5px solid var(--line);
+  border-radius: 14px; padding: 14px 16px; min-height: 0; font-size: 13.5px; color: var(--ink) }
+.mode:hover:not(:disabled) { background: var(--tint); border-color: #b8cdbf }
+.mode.on { border-color: var(--primary); background: var(--tint); box-shadow: inset 0 0 0 1px var(--primary) }
+.mode-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 15px }
+.mode-about { color: var(--ink) } .mode-effect { color: var(--mute); font-size: 12.5px }
+.rules-t td:first-child { white-space: nowrap } .rules-t td:nth-child(3) { min-width: 200px } .rules-t td small { display: inline-block; margin-top: 3px }
+.chip .icon.sm { width: 12px; height: 12px; vertical-align: -2px; margin-right: 3px }
+
+/* products */
+.pform2 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; background: var(--surface2); border: 1px solid var(--line);
+  border-radius: 14px; padding: 14px 16px; margin: 12px 0 }
+.pform2 h3, .staff-form h3 { margin: 0; font-size: 15px } .pform2 .full { grid-column: 1 / -1 } .pform2 .wide { grid-column: span 3 }
+.pform2 input:disabled { background: var(--surface2); color: var(--mute) } .pform2 .btns, .staff-form .btns { margin-top: 0 }
+.sortby { display: inline-flex; gap: 6px; align-items: center; color: var(--mute) } .sortby select { border-radius: var(--pill) }
+.prod-t td { vertical-align: middle } .prod-t tr.off td { color: var(--mute) } .prod-t .row-acts { white-space: nowrap; text-align: right }
+.prod-t .row-acts > * + * { margin-left: 4px }
+.setup .panel .sub a:not(.button) { color: var(--primary); font-weight: 500 }
+.words-box { border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin: 12px 0; background: var(--tint) }
+.words-box h3 { margin: 0; font-size: 15px } .words-box h3 small { font-weight: 400 }
+.words h4, .import h4 { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); margin: 14px 0 6px; font-weight: 600 }
+.wchips { display: flex; flex-wrap: wrap; gap: 6px }
+.wchip { display: inline-flex; gap: 2px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: var(--pill); padding: 2px 4px 2px 12px; font-size: 13px }
+.wchip.brand { padding-right: 4px; gap: 6px } .wchip .icon-btn { min-height: 26px; width: 26px }
+.wchip.editing { padding: 2px 4px } .wchip.editing input { min-height: 28px; border-radius: var(--pill); width: 170px }
+.word-add { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap } .word-add input { flex: 1; min-width: 200px; border-radius: var(--pill) }
+.learned { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px } .learned li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13.5px }
+.mute-note .icon { vertical-align: -2px }
+
+/* import */
+.steps { list-style: none; padding: 0; margin: 12px 0; display: flex; gap: 6px; flex-wrap: wrap }
+.steps li { font-size: 12.5px; padding: 4px 12px; border-radius: var(--pill); background: var(--surface2); color: var(--mute) }
+.steps li.on { background: var(--primary); color: #fff }
+.pv-counts { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 } .pv-counts .chip { font-size: 13px; padding: 3px 12px }
+.chg { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px } .chg s { color: var(--mute) } .chg .icon { color: var(--mute) }
+
+/* payments */
+.upi { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: start }
+.upi form { display: grid; gap: 8px; max-width: 460px } .upi .btns { margin-top: 2px }
+.upi-state { display: flex; gap: 6px; margin: 0 }
+.qr { margin: 0; display: grid; gap: 6px; justify-items: center; font-size: 12px; color: var(--mute); text-align: center; max-width: 200px }
+.qr img, .qr-empty { width: 168px; height: 168px; border-radius: 12px; border: 1px solid var(--line); background: #fff }
+.qr-empty { display: grid; place-items: center; padding: 16px; font-size: 12.5px; color: var(--mute); background: var(--surface2) }
+.pay-t td { vertical-align: middle } .pay-t a:not(.shop-link):not(.button) { color: inherit; text-decoration: none; border-bottom: 1px dashed var(--line) }
+.pay-t a:not(.shop-link):not(.button):hover { color: var(--primary); border-bottom-color: var(--primary) }
+.pay-t .row-acts { text-align: right } .limit-link { margin-right: 8px }
+.app .pay-form { text-align: left; white-space: normal; min-width: 280px; max-width: 380px; margin-left: auto }
+.app .pay-form > * { min-width: 0 }
+.app .pay-form input:not([type=number]) { min-height: 36px; width: 100% } .pay-title { margin: 0; font-size: 13.5px }
+.pay-lbl { font-size: 13px; font-weight: 500 } .pay-modes { flex-wrap: wrap; justify-self: start; background: var(--surface2) }
+.pay-modes button { min-height: 30px; font-size: 12.5px; padding: 2px 10px }
+.pay-done { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end } .pay-done a { color: inherit }
+.receipt { border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin: 10px 0 14px; background: var(--tint); max-width: 560px }
+.receipt h3 { margin: 0; font-size: 15px } .receipt-amt { font-size: 28px; font-weight: 600; margin: 4px 0 8px }
+.receipt dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; margin: 0 0 10px }
+.receipt dt, .svc dt { font-size: 12px; color: var(--mute) } .receipt dd, .svc dd { margin: 0; font-size: 13.5px }
+.receipt .draft { margin-bottom: 10px }
+.date-f { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--mute) } .date-f input { min-height: 34px }
+
+/* staff */
+.staff-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; background: var(--surface2); border: 1px solid var(--line);
+  border-radius: 14px; padding: 14px 16px; margin: 12px 0; max-width: 720px } .staff-form .full { grid-column: 1 / -1 }
+.pw { display: flex; gap: 4px; align-items: center } .pw input { flex: 1 }
+.staff-t button.link { font-weight: 500; text-decoration: none; border-bottom: 1px dashed var(--line); color: var(--ink) }
+.staff-t button.link:hover { color: var(--primary); border-bottom-color: var(--primary) }
+.staff-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 14px 0 6px }
+.staff-edit > form, .staff-edit > div { display: grid; gap: 8px; align-content: start; background: var(--surface2); border-radius: 12px; padding: 12px 14px }
+.staff-edit button { justify-self: start }
+.perm-list { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 6px }
+.timeline.wide li { grid-template-columns: 110px 1fr auto }
+
+/* diagnostics */
+.svc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px }
+.svc { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #fff }
+.svc.s-bad { border-color: #f3c7c2; background: #fffafa } .svc.s-warn { border-color: #efd9a4 }
+.svc-head { display: flex; gap: 8px; justify-content: space-between; align-items: center } .svc-text { margin: 6px 0 10px; font-size: 13px; color: var(--mute) }
+.svc dl { display: grid; gap: 6px; margin: 0 }
+
+@media (max-width: 760px) {
+  .pform2 { grid-template-columns: 1fr 1fr } .pform2 .wide { grid-column: 1 / -1 }
+  .staff-form { grid-template-columns: 1fr } .upi { grid-template-columns: 1fr } .qr { justify-self: start }
+  .app .admin-links { width: 100% } .timeline.wide li { grid-template-columns: 1fr } .app .pay-form { min-width: 0; max-width: none }
+  .prod-t .row-acts { white-space: normal }
+}
+@media (pointer: coarse) { .wchip .icon-btn { min-height: 40px; width: 40px } }
+
+.receipt a:not(.button), .t td > a:not(.shop-link):not(.button) { color: var(--primary); font-weight: 500 }

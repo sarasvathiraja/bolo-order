@@ -118,3 +118,34 @@ export const api = {
 }
 
 export const rupee = (n) => '₹' + Math.round(n || 0).toLocaleString('en-IN')
+
+// ---------- Setup: order rules, products and words, import preview, payments, staff, activity, diagnostics ----------
+const enc = encodeURIComponent
+const qs = (params) => {
+  const q = new URLSearchParams(Object.entries(params || {}).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString()
+  return q ? '?' + q : ''
+}
+Object.assign(api, {
+  rules: () => request('/api/setup/rules'),
+  setMode: (policy) => post('/api/setup/policy', { policy }),
+  resetDemo: () => post('/api/setup/reset'),
+  activity: (kind) => request('/api/activity' + qs({ kind })),
+  diagnostics: () => request('/api/diagnostics'),
+  addProduct: (sku, p) => request(`/api/products/${enc(sku)}`, { json: { ...p, create: true }, method: 'PUT' }),
+  editProduct: (sku, p) => request(`/api/products/${enc(sku)}`, { json: { ...p, create: false }, method: 'PUT' }),
+  productUsage: (sku) => request(`/api/products/${enc(sku)}/usage`),
+  vocabulary: () => request('/api/products/vocabulary'),
+  addWord: (sku, word) => post(`/api/products/${enc(sku)}/aliases`, { word }),
+  editWord: (sku, old, word) => request(`/api/products/${enc(sku)}/aliases/${enc(old)}`, { json: { word }, method: 'PUT' }),
+  removeWord: (sku, word) => request(`/api/products/${enc(sku)}/aliases/${enc(word)}`, { method: 'DELETE' }),
+  forgetLearned: (retailer_id, phrase) => post('/api/products/learned/remove', { retailer_id, phrase }),
+  previewImport: (file) => upload('/api/products/import/preview', { file }),
+  upi: () => request('/api/settings/upi'),
+  upiQr: (upi_id) => request('/api/settings/upi-qr' + qs({ upi_id })),
+  payPayment: (rid, body) => post(`/api/retailers/${enc(rid)}/payment`, body),
+  paymentList: (params) => request('/api/payments' + qs(params)),
+  payment: (pid) => request(`/api/payments/${enc(pid)}`),
+  staffMember: (username) => request(`/api/staff/${enc(username)}`),
+  editStaff: (username, body) => request(`/api/staff/${enc(username)}`, { json: body, method: 'PATCH' }),
+  resetStaffPassword: (username, password) => post(`/api/staff/${enc(username)}/password`, { password }),
+})
