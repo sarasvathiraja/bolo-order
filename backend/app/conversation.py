@@ -1,0 +1,433 @@
+"""The retailer conversation: interpret -> clarify -> check -> read back -> "haan" -> order.
+
+Nothing becomes an order without a clear "haan", and never while a
+question is still open.
+"""
+import re
+import threading
+import uuid
+
+from . import lang, orders
+from .engine import (NO_RE, NUM, YES_RE, build_rules, is_resolved, norm, units_of)
+
+
+MAX_FIRST_QTY = 50  # confirm unusually large quantities even without order history
+
+
+def title(s):
+    return " ".join(w.capitalize() for w in s.split())
+
+
+class Turn:
+    """Collects the bot's replies for one retailer message."""
+
+    def __init__(self, store, rid):
+        self.store, self.rid, self.out = store, rid, []
+
+    def say(self, text, **extra):
+        self.out.append(self.store.add_message(self.rid, "bot", text, extra))
+        self.store.log_usage(self.rid, "bot_message")
+
+
+def next_issue(conv, retailer, cat):
+    for i, l in enumerate(conv["draft"]):
+        if l.get("noise"):
+            return {"i": i, "type": "repeat"}
+        if l.get("ask") and not l.get("unknown"):
+            return {"i": i, "type": "choose"}
+        if l.get("none") or l.get("unknown"):
+            continue
+        if l.get("qty") is None:
+            return {"i": i, "type": "qty"}
+        usual = next((x[1] for x in retailer["last"] if x[0] == l["sku"] and x[2] == l["unit"]), None)
+        if not l.get("qty_ok") and ((usual and l["qty"] >= usual * 5) or (not usual and l["qty"] >= MAX_FIRST_QTY)):
+            return {"i": i, "type": "unusual"}
+        p = cat.get(l["sku"])
+        if units_of(p, l["qty"], l["unit"]) > p["stock"] and not l.get("stock_ok"):
+            can = int(p["stock"] // units_of(p, 1, l["unit"]))
+            if can > 0:
+                return {"i": i, "type": "partial", "can": can}
+            alts = [x for x in cat.all() if x["cat"] == p["cat"] and x["sku"] != p["sku"]
+                    and x["stock"] >= units_of(x, l["qty"], l["unit"])]
+            alts.sort(key=lambda x: abs(x["rank"] - p["rank"]))
+            return {"i": i, "type": "stock", "alt": alts[0]["sku"] if alts else None}
+    return None
+
+
+def ask_next(t, conv, retailer, cat):
+    q = next_issue(conv, retailer, cat)
+    conv["q"] = q
+    if not q:
+        return readback(t, conv, retailer, cat)
+    conv["mode"] = "ask"
+    l = conv["draft"][q["i"]]
+    if q["type"] == "repeat":
+        prev = conv["draft"][q["i"] - 1] if q["i"] > 0 else None
+        name = title(cat.get(prev["sku"])["brand"]) if prev and prev.get("sku") else "Pehle"
+        t.say(f"{name} ke baad wala item phir se boliye?")
+    elif q["type"] == "choose":
+        opts = [cat.get(s) for s in l["ask"]]
+        if l.get("kind") == "confirm":
+            t.say(f'"{l["phrase"]}" matlab {opts[0]["name"]}? Haan ya nahi?', buttons=["Haan", "Nahi"])
+        elif l.get("kind") == "pack":
+            packs = [p["name"].replace(p["name"].rsplit(" ", 2)[0], "").strip() for p in opts]
+            t.say(f"{title(opts[0]['brand'])} kaunsa pack, {' ya '.join(packs)}?", buttons=packs)
+        else:
+            names = [title(p["brand"]) for p in opts]
+            t.say(f"{l['phrase'].capitalize()} kaunsa chahiye, {' ya '.join(names)}?", buttons=names)
+    elif q["type"] == "qty":
+        t.say(f"{cat.get(l['sku'])['name']} kitna chahiye?")
+    elif q["type"] == "unusual":
+        t.say(f"{l['qty']} {l['unit']}, sahi hai?", buttons=["Haan", "Nahi"])
+    elif q["type"] == "partial":
+        t.say(f"{cat.get(l['sku'])['name']} sirf {q['can']} {l['unit']} hai. {q['can']} {l['unit']} bhej dein? Haan ya nahi?",
+              buttons=["Haan", "Nahi"])
+    elif q["type"] == "stock":
+        name = cat.get(l["sku"])["name"]
+        if q["alt"]:
+            t.say(f"{name} ka stock nahi hai. {cat.get(q['alt'])['name']} bhej dein? Haan ya nahi?", buttons=["Haan", "Nahi"])
+        else:
+            t.say(f"{name} ka stock nahi hai. Yeh item hata diya.")
+            conv["draft"].pop(q["i"])
+            return ask_next(t, conv, retailer, cat)
+
+
+def answer(t, conv, retailer, cat, learned, text):
+    q, n = conv["q"], norm(text)
+    l = conv["draft"][q["i"]]
+    if q["type"] == "repeat":
+        new = build_rules(text, retailer, learned, cat)
+        if not new or new[0].get("noise"):
+            return t.say("Maaf kijiye, phir se boliye?")
+        if new[0].get("qty") is None:
+            new[0]["qty"] = l.get("qty")
+        if new[0].get("unit") == "pc" and l.get("unit"):
+            new[0]["unit"] = l["unit"]
+        conv["draft"][q["i"]:q["i"] + 1] = new
+    elif q["type"] == "choose" and l.get("kind") == "confirm":
+        if YES_RE.search(n):
+            l.update(sku=l["ask"][0], ask=None, conf=.95, cp=.95, ck=.95, src="confirmed by retailer",
+                     cat_chk=f"Retailer confirmed {cat.get(l['ask'][0])['name']}")
+        elif NO_RE.search(n):
+            l.update(unknown=True, src="unresolved")
+            t.say("Theek hai, distributor isko confirm karega.")
+        else:
+            return t.say("Haan ya nahi boliye.")
+    elif q["type"] == "choose":
+        opts = [cat.get(s) for s in l["ask"]]
+        ranks = [p["rank"] for p in opts]
+        words = n.split()
+
+        def fits(p):
+            size = p["name"].split()[-2] if p["name"].split()[-1] in ("g", "kg", "ml", "L") else None
+            return (p["brand"] in n or any(len(a) > 3 and a in n for a in p["al"]) or (size and size in words)
+                    or (any(w in n for w in ("bada", "bade", "badi")) and p["rank"] == max(ranks))
+                    or (any(w in n for w in ("chhota", "chota", "chhote")) and p["rank"] == min(ranks)))
+        pick = next((p for p in opts if fits(p)), None)
+        if pick:
+            l.update(sku=pick["sku"], ask=None, conf=.95, cp=.95, ck=.95, src="clarified by retailer",
+                     cat_chk=f"Retailer chose {pick['name']}")
+        else:
+            l["tries"] = l.get("tries", 0) + 1
+            if l["tries"] >= 2:
+                l.update(unknown=True, src="unresolved")
+                t.say("Theek hai, distributor isko confirm karega.")
+            else:
+                return t.say("Samajh nahi aaya. " + " ya ".join(p["name"] for p in opts) + "?")
+    elif q["type"] == "qty":
+        num = next((int(w) for w in n.split() if w.isdigit() and int(w) > 0), None) or next((NUM[w] for w in n.split() if w in NUM), None)
+        if not num:
+            return t.say("Kitna? Number boliye.")
+        l.update(qty=num, qty_ok=True)
+    elif q["type"] == "unusual":
+        num = next((int(w) for w in n.split() if w.isdigit()), None)
+        if num:
+            l.update(qty=num, qty_ok=True)
+        elif YES_RE.search(n):
+            l["qty_ok"] = True
+        else:
+            l["qty"] = None
+    elif q["type"] == "partial":
+        if YES_RE.search(n):
+            l.update(qty=q["can"], stock_ok=True, src=l.get("src", "") + " · partial stock accepted")
+        else:
+            conv["draft"].pop(q["i"])
+            t.say("Theek hai, woh item hata diya.")
+    elif q["type"] == "stock":
+        if YES_RE.search(n) and q.get("alt"):
+            l.update(sku=q["alt"], stock_ok=True, conf=.95, cp=.95, ck=.95, src="alternative accepted by retailer")
+        else:
+            conv["draft"].pop(q["i"])
+            t.say("Theek hai, woh item hata diya.")
+    ask_next(t, conv, retailer, cat)
+
+
+def totals(conv, retailer, cat):
+    lines = [l for l in conv["draft"] if is_resolved(l)]
+    total = sum(units_of(cat.get(l["sku"]), l["qty"], l["unit"]) * cat.get(l["sku"])["price"] for l in lines)
+    used = retailer["outstanding"] + retailer.get("open", 0)  # unbilled orders count against credit too
+    return total, max(retailer["limit"] - used, 0), used + total > retailer["limit"]
+
+
+def readback(t, conv, retailer, cat):
+    d = conv["draft"]
+    if not d:
+        conv["mode"] = "idle"
+        return t.say("Order khaali hai. Kya bhejna hai?")
+    conv["mode"] = "confirm"
+    total, avail, over = totals(conv, retailer, cat)
+    rows, said = [], []
+    for l in d:
+        if is_resolved(l):
+            p = cat.get(l["sku"])
+            amt = units_of(p, l["qty"], l["unit"]) * p["price"]
+            rows.append({"qty": l["qty"], "unit": l["unit"], "name": p["name"], "phrase": l["phrase"],
+                         "amount": amt, "status": "ok"})
+            said.append(f"{l['qty']} {l['unit']} {p['name']}")
+        else:
+            rows.append({"qty": l.get("qty"), "unit": l["unit"], "name": None, "phrase": l["phrase"], "amount": 0,
+                         "status": "not in catalogue" if l.get("none") else "clarification needed"})
+    unk = len(d) - len(said)
+    note = ""
+    if unk:
+        note += f" {unk} item pehchana nahi gaya, distributor check karega."
+    for l in d:  # trade scheme: show the free goods, or how close the retailer is to them
+        sc = is_resolved(l) and orders.scheme_for(l["sku"], l["unit"])
+        if sc and l["qty"] >= sc["buy"]:
+            note += f" Scheme: {orders.free_qty(l)} {l['unit']} {cat.get(l['sku'])['name']} free."
+        elif sc and l["qty"] >= sc["buy"] - 2:
+            note += (f" Offer: {sc['buy']} {l['unit']} par {sc['free']} {l['unit']} free. "
+                     f"{sc['buy'] - l['qty']} {l['unit']} aur lene par {sc['free']} free milega.")
+    if over:
+        note += f" Aapki credit limit se ₹{retailer['outstanding'] + retailer.get('open', 0) + total - retailer['limit']:,.0f} zyada hai, isliye order distributor approval ke liye jayega."
+    short = f"{len(said)} item · Total ₹{total:,.0f}." + note + " Order bhej doon?"
+    speech = (", ".join(said) + ". " if said else "") + f"Total ₹{total:,.0f}." + note + " Order bhej doon? Haan ya badlo?"
+    conv["card"] += 1
+    t.say(short, speech=speech, card={"rows": rows, "total": total, "outstanding": retailer["outstanding"] + retailer.get("open", 0),
+                                      "available": avail, "over": over, "id": conv["card"]}, buttons=["Haan", "Badlo"])
+
+
+def start_draft(t, conv, retailer, cat, lines, engine):
+    if not lines or all((l.get("none") or l.get("noise")) and l.get("qty") is None for l in lines):
+        conv["mode"] = "idle"
+        top = [cat.get(x[0]) for x in retailer["last"][:5]]
+        return t.say("Maaf kijiye, phir se boliye?", buttons=[f"{p['al'][0]} {x[1]} {x[2]}" for p, x in zip(top, retailer["last"])])
+    conv.update(draft=lines, key=uuid.uuid4().hex[:12], submitted=None, engine=engine)
+    ask_next(t, conv, retailer, cat)
+
+
+# ---------- questions a retailer asks besides placing an order ----------
+BALANCE_RE = re.compile(r"\b(balance|udhaar|udhar|bakaya|baaki|baki|outstanding|credit|limit|hisaab|hisab)\b")
+STATUS_RE = re.compile(r"\b(kahan|kaha|status|kab|aaya|aayega|pahuncha|pahunchega|delivery|dispatch)\b")
+HUMAN_RE = re.compile(r"(baat karni|baat karna|baat karao|baat kara|call karo|call kijiye|phone karo|insaan|manager|seth|"
+                      r"distributor se baat|talk to)")
+STATUS_HI = {"Ready for billing": "billing ke liye taiyaar hai", "Exported to billing": "billing ho gayi hai, dispatch hoga",
+             "Needs review": "distributor ki approval ka intezaar hai", "Rejected": "reject hua hai",
+             "Cancelled by retailer": "cancel ho gaya hai", "Waiting for retailer": "aapke jawab ka intezaar hai"}
+HISTORY_RE = re.compile(r"\b(mere orders|my orders|orders dikhao|order history|history|en orders|ella orders|orders)\b")
+CANCEL_RE = re.compile(r"\b(order cancel|cancel karo|cancel kar do|cancel kardo|cancel)\b")
+EDIT_RE = re.compile(r"\b(order badalna|order badal|order change|change order|badalna|order edit)\b")
+LANG_RE = {"ta": re.compile(r"\btamil\b|தமிழ்"), "hinglish": re.compile(r"\bhindi\b|\bhinglish\b")}
+
+
+def intent(n):
+    """Recognise balance, order-status and talk-to-a-person requests (not orders)."""
+    if HUMAN_RE.search(n):
+        return "human"
+    if len(n.split()) <= 5 and EDIT_RE.search(n):
+        return "edit"
+    if len(n.split()) <= 5 and CANCEL_RE.search(n) and "order" in n:
+        return "cancel"
+    if HISTORY_RE.search(n) and not any(ch.isdigit() for ch in n):
+        return "status"
+    if any(ch.isdigit() for ch in n):
+        return None
+    if BALANCE_RE.search(n):
+        return "balance"
+    if STATUS_RE.search(n) and "order" in n:
+        return "status"
+    return None
+
+
+def reply_intent(store, t, kind, retailer, text):
+    if kind == "balance":
+        avail = retailer["limit"] - retailer["outstanding"] - retailer.get("open", 0)
+        pending = f" Billing ke liye pending orders: ₹{retailer['open']:,.0f}." if retailer.get("open") else ""
+        text = (f"Aapka bakaya ₹{retailer['outstanding']:,.0f} hai.{pending} Credit limit ₹{retailer['limit']:,.0f} hai, "
+                f"toh abhi ₹{max(avail, 0):,.0f} tak ka order bhej sakte hain.")
+        pay = orders.upi_pay(store, retailer)
+        if pay:
+            text += f" UPI se abhi bhar sakte hain: ₹{retailer['outstanding']:,.0f}."
+        t.say(text, pay=pay)
+    elif kind == "status":
+        recent = store.retailer_orders(retailer["id"])
+        if not recent:
+            return t.say("Abhi aapka koi order nahi mila. Naya order boliye.")
+        o = recent[0]
+        msg = f"Aapka order {o['id']} (₹{o['total']:,.0f}) {STATUS_HI.get(o['status'], o['status'])}."
+        if len(recent) > 1:
+            msg += " Pichle orders: " + ", ".join(f"{x['id']} {STATUS_HI.get(x['status'], x['status'])}" for x in recent[1:]) + "."
+        t.say(msg)
+    elif kind in ("cancel", "edit"):
+        o = orders.latest_open(store, retailer["id"])
+        if not o:
+            return t.say("Cancel ya badalne ke liye koi khula order nahi hai. "
+                         "Billing ho chuke order ke liye distributor se baat kijiye.")
+        if kind == "cancel":
+            orders.cancel_by_retailer(store, o, "cancelled the order")
+            return t.say(f"Order {o['id']} (₹{o['total']:,.0f}) cancel kar diya. Stock aur credit wapas ho gaye.")
+        return o
+    elif kind == "human":
+        hid = store.add_handoff(retailer["id"], retailer["name"], text)
+        t.say(f"Theek hai, distributor ki team ko bata diya (request {hid}). Woh jaldi aapko call karenge.")
+
+
+class Ctx:
+    """Everything one message needs, so each state handler has the same small signature."""
+
+    def __init__(self, store, rid, text, retailer, interpret):
+        text = lang.button_back(text)
+        self.store, self.rid, self.text, self.retailer, self.interpret = store, rid, text, retailer, interpret
+        self.n = norm(text)
+        self.t = Turn(store, rid)
+        self.conv = store.conversation(rid)
+        self.cat = store.catalogue()
+        self.learned = store.learned(rid)
+
+
+def on_ask(c):
+    answer(c.t, c.conv, c.retailer, c.cat, c.learned, c.text)
+
+
+def on_confirm(c):
+    if YES_RE.search(c.n) and "badl" not in c.n:
+        orders.submit(c.store, c.t, c.conv, c.retailer, c.cat)
+    elif "badl" in c.n or "change" in c.n:
+        c.conv["mode"] = "badlo"
+        c.t.say("Kaunsa item badlein? Naya item boliye, jaise 'Surf 3 packet'.")
+    elif NO_RE.search(c.n):
+        c.conv["mode"] = "nahi"
+        c.t.say("Order badlein ya cancel karein?", buttons=["Badlo", "Cancel"])
+    else:
+        c.t.say("Haan ya badlo boliye.", buttons=["Haan", "Badlo"])
+
+
+def on_nahi(c):
+    if any(w in c.n for w in ("cancel", "rehne", "band", "mat")):
+        c.conv.update(mode="idle", draft=None)
+        c.t.say("Order cancel kar diya.")
+    else:
+        c.conv["mode"] = "badlo"
+        c.t.say("Kaunsa item badlein?")
+
+
+def on_badlo(c):
+    new = [x for x in build_rules(c.text, c.retailer, c.learned, c.cat) if not x.get("none")]
+    if not new and YES_RE.search(c.n) and c.conv.get("draft"):  # nothing to change: read the order back
+        return ask_next(c.t, c.conv, c.retailer, c.cat)
+    if not new:
+        return c.t.say("Item ka naam aur quantity boliye, jaise 'Surf 3 packet'.")
+    draft, cat = c.conv["draft"], c.cat
+    for x in new:
+        same = [k for k, l in enumerate(draft) if l.get("sku") and (
+            l["sku"] == x.get("sku") or (x.get("sku") and cat.get(l["sku"])["cat"] == cat.get(x["sku"])["cat"])
+            or (x.get("ask") and l["sku"] in x["ask"]))]
+        if same:
+            draft[same[0]] = x
+        else:
+            draft.append(x)
+    ask_next(c.t, c.conv, c.retailer, cat)
+
+
+def on_idle(c):
+    conv, cat, retailer = c.conv, c.cat, c.retailer
+    if conv.get("submitted") and YES_RE.search(c.n) and len(c.n.split()) <= 3:
+        return c.t.say(f"Yeh order pehle hi ban chuka hai: {conv['submitted']}. Wahi order ID wapas diya, duplicate nahi bana.")
+    if any(w in c.n for w in ("pichli", "pichhli", "pichle", "last time", "same as last", "pona thadava", "same order")):
+        lines = [{"phrase": "(repeat) " + cat.get(s)["name"].lower(), "sku": s, "qty": q, "unit": u, "conf": .96,
+                  "cp": .96, "ck": .96, "src": "repeat order", "cat_chk": "Last order, current prices", "eng": "rules"}
+                 for s, q, u in retailer["last"] if cat.get(s)]
+        c.t.say("Pichla order current prices ke saath load kiya.")
+        return start_draft(c.t, conv, retailer, cat, lines, "repeat order")
+    if c.interpret:
+        lines, engine, raw = c.interpret(c.text, retailer, c.learned, cat)
+    else:
+        lines, engine, raw = build_rules(c.text, retailer, c.learned, cat), "rules", None
+    conv["raw"] = raw
+    start_draft(c.t, conv, retailer, cat, lines, engine)
+
+
+HANDLERS = {"ask": on_ask, "confirm": on_confirm, "nahi": on_nahi, "badlo": on_badlo, "idle": on_idle}
+
+# One message at a time per retailer: a second message waits instead of overwriting the first one's state.
+# (Single process. With several app instances, route each retailer to one worker via a queue partition.)
+_locks, _locks_guard = {}, threading.Lock()
+
+
+def _retailer_lock(store, rid):
+    with _locks_guard:
+        return _locks.setdefault((store.did, rid), threading.Lock())
+
+
+def _set_language(c, raw):
+    """Explicit "Tamil mein" / "Hindi" switches the language; otherwise Tamil or Devanagari text is detected."""
+    conv, c.lang_switched = c.conv, False
+    conv.setdefault("lang", c.retailer.get("lang", "hinglish"))
+    asked = next((k for k, rx in LANG_RE.items() if rx.search(raw.lower())), None)
+    if asked and len(c.n.split()) <= 4:
+        conv.update(lang=asked, lang_set=True)
+        c.lang_switched = True
+    elif not conv.get("lang_set") and (seen := lang.detect(raw)) and seen != conv["lang"]:
+        conv["lang"] = seen
+    c.store.save_conversation(conv)  # replies in this turn use the new language
+
+
+def set_language(store, rid, lg):
+    conv = store.conversation(rid)
+    conv.update(lang=lg, lang_set=True)
+    store.save_conversation(conv)
+
+
+def _open_for_edit(c, o):
+    """Load a placed (unbilled) order as a draft; it is replaced when the new version is sent."""
+    lines = [{k: l[k] for k in ("phrase", "sku", "qty", "unit") if k in l} | {"cp": 1, "ck": 1, "conf": 1, "eng": "rules",
+              "src": f"from order {o['id']}", "cat_chk": "Placed order, current prices"}
+             for l in o["lines"] if l.get("sku") and not l.get("removed") and not l.get("free")]
+    c.conv.update(draft=lines, key=uuid.uuid4().hex[:12], submitted=None, engine="edit", replaces=o["id"], mode="badlo")
+    c.t.say(f"Order {o['id']} khol diya. Naya order bhejte hi {o['id']} cancel ho jayega. "
+            f"Kaunsa item badlein? Naya item boliye, jaise 'Surf 3 packet'.", buttons=["Haan"])
+
+
+def handle(store, rid, text, voice=False, interpret=None):
+    """Process one retailer message and return the bot's replies."""
+    text = (text or "").strip()
+    retailer = store.retailer(rid)
+    if not text or not retailer:
+        return []
+    with _retailer_lock(store, rid):
+        store.add_message(rid, "retailer", text, {"voice": voice})
+        c = Ctx(store, rid, text, store.retailer(rid), interpret)
+        _set_language(c, text)
+        mode, sub = c.conv["mode"], c.conv.get("sub")
+        sub_answer = sub and (mode == "idle" or "badal do" in c.n or "hata do" in c.n)
+        kind = "lang" if c.lang_switched else intent(c.n)
+        if sub_answer and ("hata" in c.n or NO_RE.search(c.n)):
+            orders.resolve_substitution(store, c.t, c.conv, yes=False)
+        elif sub_answer and YES_RE.search(c.n):
+            orders.resolve_substitution(store, c.t, c.conv, yes=True)
+        elif kind == "lang":
+            c.t.say(f"Theek hai, ab se {lang.LANGS[c.conv['lang']]} mein baat karenge.")
+        elif kind in ("cancel", "edit") and mode != "idle":
+            HANDLERS.get(mode, on_idle)(c)
+        elif kind == "edit":
+            o = reply_intent(store, c.t, kind, c.retailer, text)
+            if o:
+                _open_for_edit(c, o)
+        elif kind:
+            reply_intent(store, c.t, kind, c.retailer, text)
+            if mode != "idle":
+                c.t.say("Aapka order abhi poora nahi hua hai. Pichle sawaal ka jawab dijiye, ya naya order boliye.")
+        else:
+            HANDLERS.get(mode, on_idle)(c)
+        store.save_conversation(c.conv)
+        return c.t.out

@@ -1,0 +1,31 @@
+// Retailer-facing labels in each language. Bot replies themselves are translated on the server.
+export const LANGS = [['hinglish', 'Hinglish'], ['hi', 'हिंदी'], ['ta', 'தமிழ்']]
+export const SPEECH = { hinglish: 'hi-IN', hi: 'hi-IN', ta: 'ta-IN' }
+
+export const UI = {
+  hinglish: {
+    total: 'Total', credit: 'Credit used', avail: 'Available', pay: 'Pay',
+    payHint: 'Opens GPay, PhonePe or Paytm on the phone. On a laptop, scan the code.', demoUpi: ' Sample UPI ID: no money can move.',
+    hello: 'Namaste! Apna order boliye. Mic dabakar rakhiye, ya sample voice note chuniye.',
+    hold: 'Hold to speak', listening: 'Bol rahe hain… chhodkar bhejein, bahar khiskakar cancel', type: 'Ya yahan likhiye', thinking: 'Samajh raha hoon…',
+  },
+  hi: {
+    total: 'कुल', credit: 'क्रेडिट इस्तेमाल', avail: 'उपलब्ध', pay: 'भुगतान करें',
+    payHint: 'फ़ोन पर GPay, PhonePe या Paytm खुलेगा। लैपटॉप पर कोड स्कैन करें।', demoUpi: ' सैंपल UPI ID: इससे पैसे नहीं जा सकते।',
+    hello: 'नमस्ते! अपना ऑर्डर बोलिए। माइक दबाकर रखिए, या सैंपल वॉइस नोट चुनिए।',
+    hold: 'दबाकर बोलिए', listening: 'सुन रहे हैं… छोड़कर भेजें, बाहर खिसकाकर कैंसल', type: 'या यहाँ लिखिए', thinking: 'समझ रहा हूँ…',
+  },
+  ta: {
+    total: 'மொத்தம்', credit: 'பயன்படுத்திய கிரெடிட்', avail: 'கிடைப்பது', pay: 'செலுத்துங்கள்',
+    payHint: 'போனில் GPay, PhonePe அல்லது Paytm திறக்கும். லேப்டாப்பில் குறியீட்டை ஸ்கேன் செய்யுங்கள்.', demoUpi: ' மாதிரி UPI ID: பணம் செல்லாது.',
+    hello: 'வணக்கம்! உங்கள் ஆர்டரைச் சொல்லுங்கள். மைக்கை அழுத்திப் பிடியுங்கள், அல்லது மாதிரி குரல் செய்தியைத் தேர்ந்தெடுங்கள்.',
+    hold: 'அழுத்திப் பேசுங்கள்', listening: 'கேட்கிறோம்… விட்டால் அனுப்பும், வெளியே இழுத்தால் ரத்து', type: 'அல்லது இங்கே எழுதுங்கள்', thinking: 'புரிந்துகொள்கிறோம்…',
+  },
+}
+
+const UNITS = {
+  ta: { carton: 'கார்டன்', packet: 'பாக்கெட்', peti: 'பெட்டி', dabba: 'டப்பா', darjan: 'டஜன்', pc: 'பீஸ்' },
+  hi: { carton: 'कार्टन', packet: 'पैकेट', peti: 'पेटी', dabba: 'डब्बा', darjan: 'दर्जन', pc: 'पीस' },
+}
+export const ui = (lang) => UI[lang] || UI.hinglish
+export const unit = (u, lang) => UNITS[lang]?.[u] || u

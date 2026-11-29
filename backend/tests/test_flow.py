@@ -1,0 +1,339 @@
+"""End-to-end tests of the core flow, using an in-memory MongoDB and no AI key."""
+import mongomock
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main
+from app.store import Store
+
+
+@pytest.fixture()
+def client():
+    from app.ai import breaker
+    from app.security import limiter
+    limiter.reset()
+    breaker.fails, breaker.open_until = 0, 0.0
+    s = Store(mongomock.MongoClient().db)
+    s.reset()
+    main.use_store(s)
+    return TestClient(main.app)
+
+
+def say(c, text, rid="r1"):
+    r = c.post("/api/chat", json={"retailer_id": rid, "text": text})
+    assert r.status_code == 200
+    last = r.json()["replies"][-1]
+    return last.get("speech") or last["text"], r.json()["mode"]
+
+
+def test_starts_without_keys(client):
+    st = client.get("/api/status").json()
+    assert st["ai"] is False and "key not set" in st["message"]
+    assert len(client.get("/api/products").json()) == 40
+
+
+def test_main_order_clarify_confirm(client):
+    text, mode = say(client, "Bhai, laal wala sabun 5 carton, Surf ke 2 bade packet, aur tel ke 10 dabbe bhej dena")
+    assert mode == "ask" and "Fortune ya Saffola" in text
+    text, mode = say(client, "Fortune")
+    assert mode == "confirm" and "Lifebuoy 125 g" in text and "Surf Excel 1 kg" in text and "Order bhej doon" in text
+    text, mode = say(client, "haan")
+    assert "confirm" in text and "Delivery" in text
+    o = client.get("/api/orders").json()[0]
+    assert o["status"] == "Ready for billing" and o["total"] == 12870
+
+
+def test_no_duplicate_order_on_repeat_haan(client):
+    say(client, "Lifebuoy 2 carton")
+    say(client, "haan")
+    text, _ = say(client, "haan")
+    assert "duplicate nahi bana" in text
+    assert len(client.get("/api/orders").json()) == 1
+
+
+def test_credit_limit_goes_to_review(client):
+    say(client, "Lifebuoy 5 carton", rid="r2")
+    text, _ = say(client, "haan", rid="r2")
+    assert "approval" in text
+    o = client.get("/api/orders").json()[0]
+    assert o["status"] == "Needs review" and o["reason"] == "Credit limit exceeded"
+
+
+def test_correction_is_learned_for_next_order(client):
+    say(client, "Gulabi tikki 3 packet")
+    say(client, "haan")
+    oid = client.get("/api/orders").json()[0]["id"]
+    assert client.post(f"/api/orders/{oid}/lines/0/approve", json={"sku": "LX100"}).status_code == 200
+    assert client.post(f"/api/orders/{oid}/approve").json()["status"] == "Ready for billing"
+    assert client.get("/api/aliases").json()[0]["sku"] == "LX100"
+    text, mode = say(client, "Gulabi tikki 3 packet")
+    assert mode == "confirm" and "Lux 100 g" in text
+
+
+def test_partial_stock_and_out_of_stock(client):
+    text, _ = say(client, "Saffola 30 carton")
+    assert "sirf 25 carton" in text
+    say(client, "haan")
+    text, _ = say(client, "Tide 10 packet", rid="r3")
+    assert "stock nahi hai" in text
+
+
+def test_unusual_quantity_and_repeat_order(client):
+    text, _ = say(client, "Lifebuoy 50 carton")
+    assert "50 carton, sahi hai" in text
+    client.post("/api/chat/r1/reset")
+    text, mode = say(client, "Pichli baar jaisa bhej do")
+    assert mode == "confirm" and "Order bhej doon" in text
+
+
+def test_nothing_understood_offers_frequent_items(client):
+    r = client.post("/api/chat", json={"retailer_id": "r1", "text": "hmm"}).json()["replies"][-1]
+    assert r["text"].startswith("Maaf kijiye") and len(r["buttons"]) == 5
+
+
+def test_metrics(client):
+    say(client, "Lifebuoy 2 carton")
+    say(client, "haan")
+    m = client.get("/api/metrics").json()
+    assert m["north_star"]["value"] == 1 and m["cost_per_order"] > 0
+
+
+class FakeResp:
+    status_code = 200
+
+    def __init__(self, content):
+        self.content = content
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return {"choices": [{"message": {"content": self.content}}]}
+
+
+def test_ai_candidates_validated_against_catalogue(client, monkeypatch):
+    from app import ai
+    monkeypatch.setattr(ai.settings, "groq_api_key", "test")
+    items = ('{"items":[{"phrase":"laal wala sabun","sku_candidates":["LB125"],"quantity":5,"unit":"carton",'
+             '"product_confidence":0.94,"pack_confidence":0.91},{"phrase":"tel","sku_candidates":["FS1L","SG1L","ZZ999"],'
+             '"quantity":10,"unit":"dabba","product_confidence":0.4,"pack_confidence":0.4}]}')
+    monkeypatch.setattr(ai.httpx, "post", lambda *a, **k: FakeResp(items))
+    text, mode = say(client, "laal wala sabun 5 carton aur tel ke 10 dabbe")
+    assert mode == "ask" and "Fortune ya Saffola" in text
+    say(client, "Fortune")
+    say(client, "haan")
+    o = client.get("/api/orders").json()[0]
+    assert o["engine"] == "AI model" and "ZZ999" in o["lines"][1]["ai"]["invented"] and o["lines"][1]["sku"] == "FS1L"
+
+
+def test_ai_failure_falls_back_to_rules(client, monkeypatch):
+    from app import ai
+    monkeypatch.setattr(ai.settings, "groq_api_key", "test")
+
+    def boom(*a, **k):
+        raise TimeoutError()
+    monkeypatch.setattr(ai.httpx, "post", boom)
+    text, mode = say(client, "Lifebuoy 2 carton")
+    assert mode == "confirm"
+    client.post("/api/chat", json={"retailer_id": "r1", "text": "haan"})
+    assert client.get("/api/orders").json()[0]["engine"].startswith("rules fallback")
+
+
+def test_balance_by_voice(client):
+    text, mode = say(client, "Mera balance kitna hai?")
+    assert "bakaya ₹18,000" in text and "₹42,000" in text and mode == "idle"
+
+
+def test_order_status_by_voice(client):
+    text, _ = say(client, "Mera order kahan hai?")
+    assert "koi order nahi" in text
+    say(client, "Lifebuoy 2 carton")
+    say(client, "haan")
+    text, _ = say(client, "Mera order kahan pahuncha?")
+    assert "BO-1001" in text and "billing ke liye taiyaar" in text
+
+
+def test_talk_to_a_person_is_flagged(client):
+    text, _ = say(client, "Mujhe distributor se baat karni hai")
+    assert "call karenge" in text
+    h = client.get("/api/handoffs").json()
+    assert h[0]["status"] == "open" and h[0]["retailer_name"] == "Ramesh Kirana Store"
+    assert client.get("/api/metrics").json()["open_callbacks"] == 1
+    assert client.post(f"/api/handoffs/{h[0]['id']}/resolve").status_code == 200
+
+
+def test_question_mid_order_keeps_the_draft(client):
+    say(client, "tel 10 dabbe")
+    text, mode = say(client, "Mera balance kitna hai?")
+    assert "poora nahi hua" in text and mode == "ask"
+
+
+def test_order_with_numbers_is_not_a_question(client):
+    text, mode = say(client, "Lifebuoy 2 carton, status jaldi")
+    assert mode == "confirm"
+
+
+class JsonResp:
+    status_code = 200
+
+    def __init__(self, data):
+        self.data = data
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.data
+
+
+def test_no_speech_keys_falls_back_to_browser(client):
+    st = client.get("/api/status").json()
+    assert st["providers"] == {"interpretation": "Rules engine", "translation": "Built-in templates", "speech_to_text": "Browser", "voice": "Browser"}
+    r = client.post("/api/chat/audio", data={"retailer_id": "r1"}, files={"audio": ("n.webm", b"x")})
+    assert r.status_code == 400 and "Speech key not set" in r.json()["detail"]
+    assert client.post("/api/tts", json={"retailer_id": "r1", "text": "Namaste"}).status_code == 400
+
+
+def test_sarvam_speech_in_and_voice_out(client, monkeypatch):
+    from app import ai
+    monkeypatch.setattr(ai.settings, "sarvam_api_key", "test")
+    calls = []
+
+    def fake(url, **k):
+        calls.append((url, k.get("data") or k.get("json")))
+        if url.endswith("/speech-to-text"):
+            return JsonResp({"transcript": "Lifebuoy 2 carton bhej do"})
+        return JsonResp({"audios": ["UklGRg=="]})
+    monkeypatch.setattr(ai.httpx, "post", fake)
+    st = client.get("/api/status").json()
+    assert st["providers"]["speech_to_text"] == "Sarvam" and st["voice_server"] is True
+    r = client.post("/api/chat/audio", data={"retailer_id": "r1", "seconds": "6"}, files={"audio": ("n.webm", b"x")})
+    assert r.json()["transcript"] == "Lifebuoy 2 carton bhej do"
+    assert calls[0][1]["mode"] == "translit" and calls[0][1]["model"] == "saaras:v3"
+    v = client.post("/api/tts", json={"retailer_id": "r1", "text": "Total ₹4,320."}).json()
+    assert v["audio"] == "UklGRg==" and "rupaye" in calls[1][1]["text"] and calls[1][1]["target_language_code"] == "hi-IN"
+    u = client.get("/api/metrics").json()["usage"]
+    assert u["audio_seconds"] == 6 and u["tts_chars"] > 0
+
+
+def place(client, text, rid="r1"):
+    say(client, text, rid)
+    say(client, "haan", rid)
+    return client.get("/api/orders").json()[0]
+
+
+def test_operator_marks_out_of_stock_and_retailer_accepts_substitute(client):
+    o = place(client, "Lifebuoy 5 carton aur chhota Colgate 2 carton")
+    subs = client.get(f"/api/orders/{o['id']}/lines/0/substitutes").json()
+    assert subs and subs[0]["cat"] == "soap"
+    o = client.post(f"/api/orders/{o['id']}/lines/0/substitute", json={"sku": "LX100"}).json()
+    assert o["status"] == "Waiting for retailer"
+    msgs = client.get("/api/chat/r1").json()["messages"]
+    assert "5 carton Lux 100 g (₹12,240) bhej dein" in msgs[-1]["text"] and msgs[-1]["buttons"][0] == "Haan, badal do"
+    text, _ = say(client, "Haan, badal do")
+    assert "Lux 100 g bhejenge" in text
+    o = client.get(f"/api/orders/{o['id']}").json()
+    assert o["status"] == "Ready for billing" and o["lines"][0]["sku"] == "LX100" and o["lines"][0]["substituted_from"] == "LB125"
+
+
+def test_retailer_declines_substitute_item_removed(client):
+    o = place(client, "Lifebuoy 5 carton aur chhota Colgate 2 carton")
+    client.post(f"/api/orders/{o['id']}/lines/0/substitute", json={})
+    text, _ = say(client, "Nahi, hata do")
+    assert "hata diya" in text
+    o = client.get(f"/api/orders/{o['id']}").json()
+    assert o["lines"][0]["removed"] and o["total"] == 5280 and o["status"] == "Ready for billing"
+    csv = client.get(f"/api/orders/{o['id']}/export.csv").text
+    assert "LB125" not in csv and "CG100" in csv
+
+
+def test_recheck_short_stock_asks_retailer_automatically(client):
+    o = place(client, "Lifebuoy 5 carton", rid="r2")  # over credit -> Needs review
+    s = main.store()
+    s.set_stock("LB125", 10)  # stock ran out after the order was placed
+    o = client.post(f"/api/orders/{o['id']}/approve").json()
+    assert o["status"] == "Waiting for retailer"
+    assert "stock khatam" in client.get("/api/chat/r2").json()["messages"][-1]["text"]
+    assert client.post(f"/api/orders/{o['id']}/call").json()["handoff"].startswith("H-")
+
+
+def test_first_requests_together_seed_once(monkeypatch):
+    import threading
+    s = Store(mongomock.MongoClient().db)
+    from app import deps
+    monkeypatch.setattr(deps, "_store", None)
+    monkeypatch.setattr(deps.Store, "connect", classmethod(lambda cls, url: s))
+    ts = [threading.Thread(target=deps.store) for _ in range(8)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert len(s.retailers()) == 6 and len(s.products()) == 40
+
+
+def test_adding_a_product_never_wipes_data(client):
+    say(client, "Lifebuoy 2 carton")
+    say(client, "haan")
+    s = main.store()
+    s.db.products.insert_one({"distributor_id": "d1", "sku": "NEW1", "name": "New 1", "cat": "x", "brand": "new",
+                              "rank": 1, "per_carton": 1, "price": 1, "stock": 1, "aliases": ["new"]})
+    s.seed_if_empty()
+    assert len(s.orders()) == 1 and len(s.products()) == 41
+
+
+def test_credit_counts_unbilled_orders(client):
+    # Gupta has Rs 3,500 left; each order is Rs 2,112, so the second must go to review
+    for _ in range(2):
+        say(client, "Rin 2 carton", rid="r2")
+        say(client, "haan", rid="r2")
+    statuses = [o["status"] for o in client.get("/api/orders").json()]
+    assert statuses == ["Needs review", "Ready for billing"]
+    text, _ = say(client, "Mera balance kitna hai?", rid="r2")
+    assert "pending orders: ₹4,224" in text and "₹0 tak" in text
+
+
+def test_stock_is_not_oversold(client):
+    say(client, "Bourbon 15 carton", rid="r3")
+    say(client, "haan", rid="r3")
+    text, _ = say(client, "Bourbon 15 carton", rid="r4")
+    assert "stock nahi hai" in text or "sirf" in text
+
+
+def test_billing_moves_value_to_outstanding_and_stock(client):
+    say(client, "Lifebuoy 2 carton")
+    say(client, "haan")
+    oid = client.get("/api/orders").json()[0]["id"]
+    client.get(f"/api/orders/{oid}/export.csv")
+    s = main.store()
+    assert s.retailer("r1")["outstanding"] == 18000 + 4320 and s.retailer("r1")["open"] == 0
+    assert next(p for p in s.products() if p["sku"] == "LB125")["stock"] == 4000 - 144
+
+
+def test_zero_and_huge_quantities_are_questioned(client):
+    text, _ = say(client, "Lifebuoy 0 carton")
+    assert "kitna chahiye" in text
+    client.post("/api/chat/r1/reset")
+    text, _ = say(client, "Colgate chhota 9999 carton", rid="r4")
+    assert "9999 carton, sahi hai" in text
+
+
+def test_csv_formula_injection_is_neutralised(client):
+    main.store().db.products.update_one({"sku": "LB125"}, {"$set": {"name": '=HYPERLINK("http://x","y")'}})
+    say(client, "Lifebuoy 2 carton")
+    say(client, "haan")
+    oid = client.get("/api/orders").json()[0]["id"]
+    assert ",\"'=HYPERLINK" in client.get(f"/api/orders/{oid}/export.csv").text
+
+
+def test_input_limits(client):
+    assert client.post("/api/chat", json={"retailer_id": "r1", "text": "x" * 501}).status_code == 422
+    big = client.post("/api/chat/audio", data={"retailer_id": "r1"}, files={"audio": ("a.webm", b"x" * 2_000_001)})
+    assert big.status_code == 413
+
+
+def test_stale_order_update_is_refused(client):
+    say(client, "Gulabi tikki 3 packet")
+    say(client, "haan")
+    oid = client.get("/api/orders").json()[0]["id"]
+    client.post(f"/api/orders/{oid}/lines/0/approve", json={"sku": "LX100"})
+    assert client.post(f"/api/orders/{oid}/reject").status_code == 200
+    r = client.post(f"/api/orders/{oid}/approve")
+    assert r.status_code == 400

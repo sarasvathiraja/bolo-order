@@ -1,0 +1,17 @@
+{"text": "Bhai, laal wala sabun 5 carton, Surf ke 2 bade packet, aur tel ke 10 dabbe bhej dena", "expect": [{"sku": "LB125", "qty": 5, "unit": "carton"}, {"sku": "SE1K", "qty": 2, "unit": "packet"}, {"ask": ["FS1L", "SG1L"], "qty": 10, "unit": "dabba"}]}
+{"text": "Lifebuoy 2 carton", "expect": [{"sku": "LB125", "qty": 2, "unit": "carton"}]}
+{"text": "Surf ke do bade packet", "expect": [{"sku": "SE1K", "qty": 2, "unit": "packet"}]}
+{"text": "chhota Colgate 3 carton", "expect": [{"sku": "CG100", "qty": 3, "unit": "carton"}]}
+{"text": "Maagi 2 carton", "expect": [{"ask": ["MG70", "MG280"], "qty": 2, "unit": "carton"}]}
+{"text": "Sarf 3 packet", "expect": [{"ask": ["SE500", "SE1K"], "qty": 3, "unit": "packet"}]}
+{"text": "Parle G 2 carton aur Good Day 1 carton", "expect": [{"ask": ["PG80", "PG250"], "qty": 2, "unit": "carton"}, {"sku": "GD100", "qty": 1, "unit": "carton"}]}
+{"text": "cheeni 10 packet aur tata namak 5 packet", "expect": [{"sku": "SU1K", "qty": 10, "unit": "packet"}, {"sku": "TS1K", "qty": 5, "unit": "packet"}]}
+{"text": "Fortune 10 dabba", "expect": [{"sku": "FS1L", "qty": 10, "unit": "dabba"}]}
+{"text": "sarson ka tel 6 dabba", "expect": [{"sku": "FM1L", "qty": 6, "unit": "dabba"}]}
+{"text": "Aashirvaad atta bada 4 packet", "expect": [{"sku": "AA10K", "qty": 4, "unit": "packet"}]}
+{"text": "Red Label 10 packet aur Tata Tea 1 carton", "expect": [{"sku": "RL250", "qty": 10, "unit": "packet"}, {"sku": "TT250", "qty": 1, "unit": "carton"}]}
+{"text": "Kurkure 2 carton, Lays 2 carton, Bhujia 1 carton", "expect": [{"sku": "KK90", "qty": 2, "unit": "carton"}, {"sku": "LY52", "qty": 2, "unit": "carton"}, {"sku": "HB200", "qty": 1, "unit": "carton"}]}
+{"text": "Vim bar 1 carton aur Harpic 6 bottle", "expect": [{"sku": "VM200", "qty": 1, "unit": "carton"}, {"sku": "HP500", "qty": 6, "unit": "pc"}]}
+{"text": "machhar wala 2 carton", "expect": [{"sku": "GK45", "qty": 2, "unit": "carton"}]}
+{"text": "Lifebuoy 5 carton, [shor] 3 packet", "expect": [{"sku": "LB125", "qty": 5, "unit": "carton"}, {"unclear": true, "qty": 3, "unit": "packet"}]}
+{"text": "namaste bhaiya", "expect": []}

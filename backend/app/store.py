@@ -1,0 +1,251 @@
+"""MongoDB access. Every document carries distributor_id, so one deployment
+can serve many distributors, each with its own catalogue, retailers and
+learned vocabulary."""
+import datetime as dt
+
+from pymongo import ASCENDING, DESCENDING, MongoClient, ReturnDocument
+from pymongo.errors import DuplicateKeyError
+
+from . import lang, seed
+from .engine import Catalogue, units_of
+
+OPEN = ("Ready for billing", "Needs review", "Waiting for retailer")  # placed, not yet billed or rejected
+
+
+def now():
+    return dt.datetime.now(dt.timezone.utc)
+
+
+class Store:
+    def __init__(self, db, distributor_id: str = seed.DISTRIBUTOR["id"]):
+        self.db = db
+        self.did = distributor_id
+
+    @classmethod
+    def connect(cls, url: str, name: str = "bolo_order"):
+        if url.startswith("mongomock"):  # in-memory database for quick local runs without MongoDB
+            import mongomock
+            return cls(mongomock.MongoClient(tz_aware=True)[name])
+        return cls(MongoClient(url, serverSelectionTimeoutMS=5000, tz_aware=True)[name])
+
+    # ---------- setup ----------
+    def seed_if_empty(self):
+        """Seed sample data only on a brand-new database. Never wipes existing data."""
+        self.ensure_indexes()
+        if not self.db.distributors.count_documents({"id": self.did}):
+            self.reset()
+        self.db.distributors.update_one({"id": self.did, "upi_id": {"$exists": False}},  # databases from before UPI
+                                        {"$set": {"upi_id": seed.DISTRIBUTOR["upi_id"]}})
+        lang.set_brands([p["brand"] for p in self.products()])
+
+    def ensure_indexes(self):
+        """Unique keys stop duplicates (double seeding, double 'haan'); others keep reads fast."""
+        d = self.db
+        d.products.create_index([("distributor_id", ASCENDING), ("sku", ASCENDING)], unique=True)
+        d.retailers.create_index([("distributor_id", ASCENDING), ("id", ASCENDING)], unique=True)
+        d.orders.create_index([("distributor_id", ASCENDING), ("id", ASCENDING)], unique=True)
+        d.orders.create_index([("distributor_id", ASCENDING), ("idempotency_key", ASCENDING)], unique=True)
+        d.orders.create_index([("distributor_id", ASCENDING), ("status", ASCENDING), ("created_at", DESCENDING)])
+        d.messages.create_index([("distributor_id", ASCENDING), ("retailer_id", ASCENDING), ("at", ASCENDING)])
+        d.conversations.create_index([("distributor_id", ASCENDING), ("retailer_id", ASCENDING)], unique=True)
+
+    def reset(self):
+        for c in ("distributors", "products", "retailers", "aliases", "orders", "conversations",
+                  "messages", "counters", "usage", "handoffs", "payments"):
+            self.db[c].delete_many({"distributor_id": self.did} if c != "distributors" else {"id": self.did})
+        self.ensure_indexes()
+        self.db.distributors.insert_one({**seed.DISTRIBUTOR, "policy": "auto"})
+        self.db.products.insert_many([{**p, "distributor_id": self.did} for p in seed.product_docs()])
+        self.db.retailers.insert_many([{**r, "seed_last": r["last"], "distributor_id": self.did} for r in seed.RETAILERS])
+        self.db.counters.insert_one({"distributor_id": self.did, "_id": f"{self.did}:order", "seq": 1000})
+        lang.set_brands([p[3] for p in seed.PRODUCTS])
+
+    # ---------- reads ----------
+    def distributor(self):
+        return self.db.distributors.find_one({"id": self.did}, {"_id": 0})
+
+    def set_policy(self, policy: str):
+        self.db.distributors.update_one({"id": self.did}, {"$set": {"policy": policy}})
+
+    def set_upi(self, upi_id: str):
+        self.db.distributors.update_one({"id": self.did}, {"$set": {"upi_id": upi_id}})
+
+    def upsert_products(self, products):
+        """Add new SKUs, update existing ones (price, stock, names, aliases). Nothing is deleted."""
+        added = updated = 0
+        for p in products:
+            r = self.db.products.update_one({"distributor_id": self.did, "sku": p["sku"]},
+                                            {"$set": {**p, "distributor_id": self.did}}, upsert=True)
+            added += bool(r.upserted_id)
+            updated += not r.upserted_id
+        lang.set_brands([p["brand"] for p in self.products()])
+        return added, updated
+
+    def record_payment(self, rid, amount):
+        r = self.db.retailers.find_one_and_update(
+            {"distributor_id": self.did, "id": rid}, {"$inc": {"outstanding": -amount}},
+            projection={"_id": 0}, return_document=ReturnDocument.AFTER)
+        if r and r["outstanding"] < 0:  # an overpayment is kept as zero dues, not negative
+            self.db.retailers.update_one({"distributor_id": self.did, "id": rid}, {"$set": {"outstanding": 0}})
+            r["outstanding"] = 0
+        if r:
+            self.db.payments.insert_one({"distributor_id": self.did, "retailer_id": rid, "amount": amount, "at": now()})
+        return r
+
+    def open_orders(self, exclude=None):
+        q = {"distributor_id": self.did, "status": {"$in": list(OPEN)}}
+        if exclude:
+            q["id"] = {"$ne": exclude}
+        return list(self.db.orders.find(q, {"_id": 0, "id": 1, "retailer_id": 1, "lines": 1, "total": 1}))
+
+    def catalogue(self, exclude_order=None) -> Catalogue:
+        """Products with stock = on hand minus what open orders have already committed."""
+        products = list(self.db.products.find({"distributor_id": self.did}, {"_id": 0}))
+        by_sku = {p["sku"]: p for p in products}
+        for o in self.open_orders(exclude_order):
+            for l in o["lines"]:
+                p = by_sku.get(l.get("sku"))
+                if p and not l.get("removed") and l.get("qty"):
+                    p["stock"] -= units_of(p, l["qty"], l["unit"])
+        return Catalogue(products)
+
+    def products(self):
+        return list(self.db.products.find({"distributor_id": self.did}, {"_id": 0}).sort("name"))
+
+    def retailers(self):
+        return list(self.db.retailers.find({"distributor_id": self.did}, {"_id": 0}))
+
+    def retailer(self, rid, exclude_order=None):
+        """Retailer with 'open' = value of orders placed but not yet billed (counts against credit)."""
+        r = self.db.retailers.find_one({"distributor_id": self.did, "id": rid}, {"_id": 0})
+        if r:
+            r["open"] = sum(o["total"] for o in self.open_orders(exclude_order) if o["retailer_id"] == rid)
+        return r
+
+    def retailer_by_phone(self, phone):
+        return self.db.retailers.find_one({"distributor_id": self.did, "phone": phone}, {"_id": 0})
+
+    def bill(self, order, cat):
+        """On billing, the order value moves to the retailer's outstanding and stock leaves the shelf."""
+        self.db.retailers.update_one({"distributor_id": self.did, "id": order["retailer_id"]},
+                                     {"$inc": {"outstanding": order["total"]}})
+        for l in order["lines"]:
+            if l.get("sku") and not l.get("removed"):
+                self.db.products.update_one({"distributor_id": self.did, "sku": l["sku"]},
+                                            {"$inc": {"stock": -units_of(cat.get(l["sku"]), l["qty"], l["unit"])}})
+
+    def set_stock(self, sku, stock):
+        self.db.products.update_one({"distributor_id": self.did, "sku": sku}, {"$set": {"stock": stock}})
+
+    def set_last_order(self, rid, last):
+        self.db.retailers.update_one({"distributor_id": self.did, "id": rid}, {"$set": {"last": last}})
+
+    def learned(self, rid=None):
+        q = {"distributor_id": self.did}
+        if rid:
+            q["retailer_id"] = rid
+        return list(self.db.aliases.find(q, {"_id": 0}))
+
+    def add_alias(self, rid, phrase, sku, by="operator"):
+        self.db.aliases.update_one({"distributor_id": self.did, "retailer_id": rid, "phrase": phrase},
+                                   {"$set": {"sku": sku, "approved_by": by, "at": now()}}, upsert=True)
+
+    # ---------- conversation state ----------
+    def conversation(self, rid):
+        c = self.db.conversations.find_one({"distributor_id": self.did, "retailer_id": rid}, {"_id": 0})
+        return c or {"retailer_id": rid, "mode": "idle", "draft": None, "q": None, "key": None,
+                     "submitted": None, "card": 0, "engine": None, "raw": None}
+
+    def save_conversation(self, conv):
+        self.db.conversations.replace_one({"distributor_id": self.did, "retailer_id": conv["retailer_id"]},
+                                          {**conv, "distributor_id": self.did}, upsert=True)
+
+    # Replies are translated by Sarvam when a key is set (main.py plugs it in), else by built-in templates.
+    translate = staticmethod(lang.tr)
+
+    def language(self, rid):
+        c = self.db.conversations.find_one({"distributor_id": self.did, "retailer_id": rid}, {"lang": 1})
+        if c and c.get("lang"):
+            return c["lang"]
+        r = self.db.retailers.find_one({"distributor_id": self.did, "id": rid}, {"lang": 1})
+        return (r or {}).get("lang", "hinglish")
+
+    def add_message(self, rid, who, text, extra=None):
+        extra = dict(extra or {})
+        if who == "bot":  # replies are written in Hinglish once and translated here (Tamil, Hindi)
+            lg = self.language(rid)
+            if lg != "hinglish":
+                extra["source_text"], text = text, self.translate(text, lg)
+                if extra.get("speech"):
+                    extra["speech"] = self.translate(extra["speech"], lg)
+                if extra.get("buttons"):
+                    extra["buttons"] = lang.tr_buttons(extra["buttons"], lg)
+            extra["lang"] = lg
+        doc = {"distributor_id": self.did, "retailer_id": rid, "who": who, "text": text, "at": now(), **extra}
+        self.db.messages.insert_one(doc)
+        doc.pop("_id", None)
+        return doc
+
+    def messages(self, rid, limit=200):
+        return list(self.db.messages.find({"distributor_id": self.did, "retailer_id": rid}, {"_id": 0})
+                    .sort("at", 1).limit(limit))
+
+    # ---------- orders ----------
+    def next_order_id(self):
+        c = self.db.counters.find_one_and_update({"_id": f"{self.did}:order"}, {"$inc": {"seq": 1}},
+                                                 return_document=ReturnDocument.AFTER, upsert=True)
+        return f"BO-{c['seq']}"
+
+    def order_by_key(self, key):
+        return self.db.orders.find_one({"distributor_id": self.did, "idempotency_key": key}, {"_id": 0})
+
+    def insert_order(self, order):
+        """Returns False if an order with the same idempotency key already exists."""
+        try:
+            self.db.orders.insert_one({**order, "distributor_id": self.did})
+            return True
+        except DuplicateKeyError:
+            return False
+
+    def order(self, oid):
+        return self.db.orders.find_one({"distributor_id": self.did, "id": oid}, {"_id": 0})
+
+    def orders(self):
+        return list(self.db.orders.find({"distributor_id": self.did}, {"_id": 0}).sort("created_at", -1))
+
+    def save_order(self, order, expect_status=None):
+        """Compare-and-set: if expect_status is given, save only if nobody changed the status meanwhile."""
+        q = {"distributor_id": self.did, "id": order["id"]}
+        if expect_status:
+            q["status"] = expect_status
+        if not self.db.orders.replace_one(q, {**order, "distributor_id": self.did}).matched_count:
+            raise ValueError("This order was changed by someone else. Refresh and try again.")
+
+    # ---------- usage (for cost per order) ----------
+    def log_usage(self, rid, kind, amount=1.0, order_key=None):
+        self.db.usage.insert_one({"distributor_id": self.did, "retailer_id": rid, "kind": kind,
+                                  "amount": amount, "key": order_key, "at": now()})
+
+    def usage_totals(self):
+        out = {}
+        for u in self.db.usage.find({"distributor_id": self.did}):
+            out[u["kind"]] = out.get(u["kind"], 0) + u["amount"]
+        return out
+
+    # ---------- handoff requests (retailer asked to talk to a person) ----------
+    def add_handoff(self, rid, name, text):
+        hid = f"H-{self.db.handoffs.count_documents({'distributor_id': self.did}) + 1}"
+        self.db.handoffs.insert_one({"distributor_id": self.did, "id": hid, "retailer_id": rid, "retailer_name": name,
+                                     "text": text, "status": "open", "at": now()})
+        return hid
+
+    def handoffs(self):
+        return list(self.db.handoffs.find({"distributor_id": self.did}, {"_id": 0}).sort("at", -1))
+
+    def resolve_handoff(self, hid):
+        return self.db.handoffs.update_one({"distributor_id": self.did, "id": hid},
+                                           {"$set": {"status": "resolved", "resolved_at": now()}}).matched_count
+
+    def retailer_orders(self, rid, limit=3):
+        return list(self.db.orders.find({"distributor_id": self.did, "retailer_id": rid}, {"_id": 0})
+                    .sort("created_at", -1).limit(limit))

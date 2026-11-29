@@ -1,0 +1,184 @@
+/* Bolo Order: one calm theme. White page, soft grey surfaces, black pill buttons, pastel chips. */
+:root {
+  --bg: #ffffff; --surface: #f6f6f4; --surface2: #efefec; --card: #ffffff;
+  --ink: #141414; --mute: #6b6b6b; --line: #e7e7e3;
+  --primary: #141414; --onPrimary: #ffffff;
+  --ok: #1e7a4c; --okBg: #e6f4ec; --warn: #9a6200; --warnBg: #fdf1d8; --bad: #b3261e; --badBg: #fbe5e3;
+  --info: #2f4fd1; --infoBg: #e9edfd; --muteBg: #eeeeec;
+  --wa: #075e54; --chatBg: #f1ede6; --me: #dcf3c8;
+  --r: 14px; --pill: 999px;
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--ink); background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+button, select, input { font: inherit; color: inherit }
+small { color: var(--mute) }
+.bad { color: var(--bad) }
+.n { text-align: right; white-space: nowrap }
+
+/* ---------- buttons ---------- */
+button, .button { font-size: 14px; min-height: 40px; border-radius: var(--pill); border: 0; background: var(--surface2);
+  padding: 6px 16px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: background .15s, opacity .15s }
+button:hover, .button:hover { background: #e4e4e0 }
+button.p, .button.p { background: var(--primary); color: var(--onPrimary); font-weight: 500 }
+button.p:hover, .button.p:hover { background: #333 }
+button.wa { background: #25d366; color: #05301a; font-weight: 600 } button.wa:hover { background: #1fbd5b }
+button.small { min-height: 30px; font-size: 12.5px; padding: 2px 12px }
+button:disabled { opacity: .4; cursor: default }
+button:focus-visible, select:focus-visible, input:focus-visible, .button:focus-visible { outline: 2px solid var(--info); outline-offset: 2px }
+.ghost { background: transparent; border: 1px solid var(--line) }
+input, select { border: 1px solid var(--line); border-radius: 10px; background: #fff; min-height: 38px; padding: 0 10px }
+
+/* ---------- segmented controls: views (pill), tabs (underline), pills (filters), seg (language) ---------- */
+.views, .pills, .seg, .inline { display: inline-flex; gap: 4px; background: var(--surface); border-radius: var(--pill); padding: 4px }
+.views button, .pills button, .seg button, .inline button { background: transparent; min-height: 32px; font-size: 13.5px; padding: 2px 14px }
+.views button[aria-pressed=true], .pills button[aria-pressed=true], .seg button[aria-pressed=true], .inline button[aria-pressed=true] {
+  background: var(--primary); color: var(--onPrimary) }
+.tabs { display: inline-flex; gap: 22px; border-bottom: 1px solid var(--line) }
+.tabs button { background: transparent; border-radius: 0; padding: 6px 2px; min-height: 40px; color: var(--mute); font-size: 15px;
+  border-bottom: 2px solid transparent; margin-bottom: -1px }
+.tabs button:hover { background: transparent; color: var(--ink) }
+.tabs button[aria-pressed=true] { color: var(--ink); border-bottom-color: var(--ink) }
+.badge { background: var(--bad); color: #fff; border-radius: var(--pill); padding: 0 7px; font-size: 11.5px; margin-left: 4px }
+.cnt { font-size: 11.5px; opacity: .6 }
+
+/* ---------- chips ---------- */
+.chip { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: var(--pill); white-space: nowrap; font-weight: 500 }
+.chip.ok { color: var(--ok); background: var(--okBg) } .chip.warn { color: var(--warn); background: var(--warnBg) }
+.chip.bad { color: var(--bad); background: var(--badBg) } .chip.info { color: var(--info); background: var(--infoBg) }
+.chip.mute { color: var(--mute); background: var(--muteBg) }
+
+/* ---------- page ---------- */
+.app { max-width: 1440px; margin: 0 auto; padding: 20px 24px }
+.top { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 18px }
+.top h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em }
+.top p { margin: 4px 0 0; color: var(--mute); font-size: 14px }
+.wrap { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 24px; align-items: start }
+.wrap.view-chat, .wrap.view-desk { grid-template-columns: minmax(0, 1fr) }
+.wrap.view-chat .phone { max-width: 420px; margin: 0 auto; width: 100%; border: 10px solid #141414; border-radius: 42px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.16) }  /* looks like a phone for the demo video */
+@media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr) } }
+.foot { color: var(--mute); font-size: 12.5px; text-align: center; margin: 24px 0 4px }
+
+/* ---------- panels ---------- */
+.desk { display: grid; gap: 16px }
+.deskhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 4px 2px 0 }
+.deskhead h2 { margin: 0; font-size: 20px; font-weight: 600 } .deskhead .sub { margin: 2px 0 0 }
+.panel { background: var(--surface); border-radius: var(--r); padding: 18px 20px }
+.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px }
+.panel h2 { font-size: 17px; font-weight: 600; margin: 0 }
+.panel h3 { font-size: 15px; font-weight: 600; margin: 18px 0 4px }
+.sub { color: var(--mute); font-size: 13.5px; margin: 0 0 10px; line-height: 1.45 }
+.keynote { background: var(--warnBg); border-radius: 10px; padding: 10px 14px; font-size: 13.5px; margin: 8px 0 }
+.keynote button { margin-left: 6px }
+.callbacks { background: var(--warnBg) }
+.empty { color: var(--mute); font-size: 14px }
+
+/* ---------- tables ---------- */
+.scroll { overflow-x: auto; background: var(--card); border-radius: 12px }
+.t { width: 100%; border-collapse: collapse; font-size: 13.5px }
+.t th { text-align: left; color: var(--mute); font-weight: 500; font-size: 12px; border-bottom: 1px solid var(--line); padding: 10px 12px }
+.t td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top }
+.t tr:last-child td { border-bottom: 0 }
+tr.click { cursor: pointer } tr.click:hover { background: #fafaf8 } tr.sel { background: var(--surface) }
+tr.needs { background: #fffaf0 }
+tr.removed td { color: var(--mute); text-decoration: line-through } tr.removed td small { text-decoration: none }
+tr.fresh { animation: fresh 2s ease-out 3 } @keyframes fresh { 0% { background: var(--okBg) } }
+.t select { max-width: 200px; min-height: 34px; font-size: 13px }
+
+/* ---------- order desk pieces ---------- */
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; align-items: center }
+.filters > input { margin-left: auto; min-height: 38px; border-radius: var(--pill); padding: 0 14px; min-width: 220px }
+.nudge { display: flex; gap: 6px; align-items: center; flex-wrap: wrap } .nudge select { min-height: 32px; border-radius: var(--pill); font-size: 13px }
+.picker { display: grid; gap: 4px; margin-bottom: 6px } .picker input { min-height: 32px; max-width: 200px; font-size: 13px }
+.more { margin-top: 6px } .more summary { list-style: none; display: inline-block; padding: 0 10px; border-radius: var(--pill); background: var(--surface2); font-weight: 700; cursor: pointer }
+.more summary::-webkit-details-marker { display: none }
+.oos { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px } .oos select { min-height: 30px; max-width: 180px; font-size: 12.5px }
+.why { margin-top: 8px }
+.btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap }
+.al { padding-left: 18px; margin: 4px 0; font-size: 13.5px } .al li { margin: 4px 0 }
+details { margin-top: 12px; font-size: 13.5px } summary { cursor: pointer; font-weight: 500 }
+pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10px; overflow: auto; max-height: 260px }
+.upload { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 }
+.upload input:not([type=file]) { min-width: 240px }
+.search { width: 100%; margin: 12px 0 8px; border-radius: var(--pill); padding: 0 14px }
+.paid { display: flex; gap: 6px } .paid input { width: 100px; min-height: 30px; font-size: 13px }
+
+/* ---------- insights ---------- */
+.northstar { background: var(--primary); color: #fff; border-radius: var(--r); padding: 16px 20px; display: grid; grid-template-columns: auto auto 1fr; gap: 16px; align-items: center; margin: 12px 0 }
+.northstar span { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: #f5c451; font-weight: 600 }
+.northstar b { font-size: 32px; font-weight: 600 } .northstar p { margin: 0; font-size: 14px } .northstar em { color: #bbb; font-style: normal }
+.kpis, .roi { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 10px }
+.roi { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.kpis div, .roi div { background: var(--card); border-radius: 12px; padding: 12px 14px }
+.roi div { background: var(--okBg) }
+.kpis b, .roi b { display: block; font-size: 22px; font-weight: 600 } .kpis span, .roi span { font-size: 12px; color: var(--mute) }
+.toggle { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; font-size: 13.5px }
+.toggle .ghost { margin-left: auto }
+
+/* ---------- login ---------- */
+.login-wrap { position: fixed; inset: 0; background: rgba(20,20,20,.35); display: grid; place-items: center; z-index: 10; padding: 16px }
+.login { width: min(380px, 100%); background: #fff; display: grid; gap: 12px; box-shadow: 0 24px 60px rgba(0,0,0,.2) }
+.login label { display: grid; gap: 6px; font-size: 13.5px; font-weight: 500 }
+
+/* ---------- retailer chat (WhatsApp look on purpose) ---------- */
+.phone { background: var(--card); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column;
+  height: min(860px, calc(100dvh - 120px)) }
+@media (min-width: 901px) { .wrap.view-both .phone { position: sticky; top: 16px } }
+.ph-top { display: flex; gap: 10px; align-items: center; padding: 12px 14px; background: var(--wa); color: #fff }
+.ph-top small { display: block; color: #d8efe9; font-size: 12px }
+.ph-name { flex: 1; min-width: 0 }
+.av { width: 36px; height: 36px; border-radius: 50%; background: #fff3; display: grid; place-items: center; font-weight: 600 }
+.tts { display: flex; gap: 4px; align-items: center; font-size: 18px }
+.who { display: flex; gap: 6px; align-items: center; justify-content: space-between; padding: 8px 10px; font-size: 13px; border-bottom: 1px solid var(--line) }
+.who label { display: flex; gap: 6px; align-items: center; min-width: 0 } .who select { max-width: 170px; min-height: 32px; border-radius: var(--pill) }
+.seg { flex: none; padding: 3px } .seg button { min-height: 28px; font-size: 12.5px; padding: 2px 10px }
+.chat { flex: 1; overflow-y: auto; padding: 12px; background: var(--chatBg); display: flex; flex-direction: column; gap: 8px }
+.msg { max-width: 88%; padding: 8px 10px; border-radius: 12px; font-size: 14.5px; line-height: 1.45; background: var(--card); align-self: flex-start;
+  box-shadow: 0 1px 0 #0000000d; white-space: pre-wrap }
+.msg.r { align-self: flex-end; background: var(--me) }
+.msg.pending { opacity: .6; font-style: italic }
+.msg.receipt { border-left: 3px solid var(--ok) } .msg.notice { border-left: 3px solid #f5c451 }
+.meta { display: flex; gap: 6px; justify-content: flex-end; align-items: center; font-size: 11px; color: var(--mute); margin-top: 2px }
+.ticks { color: #34b7f1; letter-spacing: -3px }
+.lnk { min-height: 22px; font-size: 11px; padding: 0 6px; background: transparent; color: var(--info); margin-right: auto }
+.vnote { display: flex; align-items: center; gap: 8px; min-width: 210px; margin-bottom: 4px }
+.play { width: 30px; height: 30px; border-radius: 50%; background: var(--wa); color: #fff; display: grid; place-items: center; font-size: 12px }
+.wave { display: flex; gap: 2px; align-items: center; height: 20px; flex: 1 } .wave i { width: 3px; background: #7aa88f; border-radius: 2px }
+.dur { font-size: 12px; color: var(--mute) }
+.transcript { font-size: 13.5px; color: #33402f; border-top: 1px dashed #b9d7a6; padding-top: 4px }
+.card { border-radius: 10px; padding: 8px 10px; margin-top: 6px; background: var(--surface); white-space: normal }
+.card table { width: 100%; border-collapse: collapse; font-size: 13px }
+.card td { padding: 4px 2px; border-bottom: 1px solid var(--line); vertical-align: top } .card tr:last-child td { border-bottom: 0 }
+.sum { font-size: 12.5px; margin-top: 6px; color: var(--mute) } .sum b { color: var(--ink) }
+.msg .btns button { flex: 1 }
+.pay { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; margin-top: 8px; white-space: normal }
+.pay .button { min-height: 42px } .pay img { grid-row: span 2; border-radius: 8px; background: #fff } .pay small { font-size: 11.5px }
+.note { font-size: 12px; color: var(--mute); padding: 6px 14px }
+.samples { padding: 8px 12px; border-top: 1px solid var(--line) }
+.samples-toggle { min-height: 34px; font-size: 13px; width: 100% }
+.sample-menu { max-height: 230px; overflow-y: auto; padding-top: 6px }
+.sample-menu small { display: block; margin: 6px 0 4px; font-weight: 600 }
+.sample-row { display: flex; gap: 6px; flex-wrap: wrap } .sample-row button { font-size: 12.5px; min-height: 30px; padding: 2px 12px }
+.bar { display: flex; gap: 8px; padding: 10px 12px 6px; border-top: 1px solid var(--line); align-items: center }
+.bar input { flex: 1; min-width: 0; border-radius: var(--pill); padding: 8px 16px; font-size: 16px; min-height: 46px }
+.mic, .send { width: 58px; height: 58px; flex: none; border-radius: 50%; background: var(--primary); color: #fff; font-size: 22px; user-select: none; -webkit-user-select: none }
+.mic:hover, .send:hover { background: #333 }
+.mic.on { background: var(--bad); transform: scale(1.1); animation: pulse 1s infinite }
+@keyframes pulse { 50% { box-shadow: 0 0 0 9px rgb(179 38 30 / .2) } }
+.rec-t { font-size: 14px; font-weight: 600 }
+.hint { text-align: center; font-size: 12px; color: var(--mute); padding: 0 0 8px }
+
+@media (prefers-reduced-motion: reduce) { .mic.on, tr.fresh { animation: none } }
+@media (max-width: 760px) {
+  .app { padding: 10px }
+  .top { margin-bottom: 10px }
+  .top h1 { font-size: 20px }
+  .tag { display: none }
+  .phone, .wrap.view-chat .phone { height: calc(100dvh - 80px); border: 1px solid var(--line); border-radius: 14px; box-shadow: none }
+  .who select { max-width: 120px } .seg button { padding: 2px 7px }
+  .filters > input { margin-left: 0; min-width: 0; width: 100% }
+  .kpis, .roi { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}

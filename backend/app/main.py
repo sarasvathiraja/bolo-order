@@ -1,0 +1,40 @@
+"""Bolo Order API: retailer voice chat + distributor order desk.
+
+Routes live in app/routes/ by area; this file wires them up and serves the built web app.
+"""
+import os
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from .config import settings  # noqa: F401  (re-exported for tests)
+from .deps import store, use_store  # noqa: F401  (re-exported for tests)
+from .observability import observe_requests, setup_logging
+from .routes import catalogue, chat, orders, public, retailers
+from .security import SECURITY_HEADERS
+
+setup_logging()
+app = FastAPI(title="Bolo Order", version="1.2")
+
+# Order matters: /api/retailers/dues (staff) before /api/retailers/{rid}/... (chat).
+for r in (public, retailers, orders, catalogue, chat):
+    app.include_router(r.router)
+
+
+@app.middleware("http")
+async def _observe(request: Request, call_next):
+    return await observe_requests(request, call_next, SECURITY_HEADERS)
+
+
+# The built web app (copied in by the Dockerfile) is served from /
+WEB = Path(os.getenv("WEB_DIR", Path(__file__).resolve().parents[1] / "static"))
+if WEB.exists():
+    app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
+
+    @app.get("/{path:path}")
+    def spa(path: str):
+        f = (WEB / path).resolve()
+        inside = f.is_relative_to(WEB.resolve())  # never serve files outside the web folder
+        return FileResponse(f if path and inside and f.is_file() else WEB / "index.html")

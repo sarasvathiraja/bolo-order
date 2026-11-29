@@ -1,0 +1,146 @@
+# Bolo Order
+
+Voice ordering for kirana stores and their distributors. A shop owner speaks a restocking order in Hindi or Hinglish; the distributor receives a checked, confirmed order instead of a voice note to decode and retype.
+
+Built for **India Runs on Voice** (Scaler × Wispr Flow), theme: *Livelihoods and small business*.
+
+## Code layout
+
+| Part | Where | What it holds |
+|---|---|---|
+| API routes | `backend/app/routes/` | `public` (health, status, login), `chat` (retailer side), `orders` (desk), `retailers` (dues, UPI, WhatsApp), `catalogue` (products, import) |
+| Business logic | `backend/app/` | `engine` (rules), `conversation` (chat flow), `orders` (order lifecycle), `ai` (Groq, Sarvam), `lang` (Hindi, Tamil), `store` (MongoDB) |
+| Access rules | `backend/app/security.py`, `deps.py` | Login, session passes, who may call what, rate limits, security headers |
+| Web app | `web/src/` | `chat/` (retailer chat), `desk/` (order desk), `ui.jsx` (shared parts), `i18n.js` (labels), `api.js` (all server calls) |
+| Deploy | `Dockerfile`, `docker-compose.yml` | One image serves API + web; MongoDB alongside. Keys only in `.env` |
+
+## Languages: Hinglish, हिंदी and தமிழ்
+
+Each retailer chats in their own language; switch it in the chat header, or just say "Tamil mein" / "Hindi mein".
+Tamil text (script or Tanglish) is detected automatically. Murugan Stores is a Tamil sample retailer.
+
+| Step | With free keys (the real path) | With no keys (backup, so the app always starts) |
+|---|---|---|
+| Speech to text | Sarvam Saaras, `ta-IN` / `hi-IN` | Browser speech recognition in the same language |
+| Understanding the order | LLM (Groq, free tier) reads Tamil, Tanglish, Hindi; the catalogue and rules still decide | Rules engine with a Tamil word map and sound-alike brand matching |
+| Replies in the retailer's language | Sarvam Mayura translation (code-mixed, brand names stay in English), cached | Built-in sentence templates (`backend/app/lang.py`) |
+| Voice reply | Sarvam Bulbul, `ta-IN` / `hi-IN` | Browser voice |
+
+If a Sarvam call fails, the reply falls back to the templates, so the retailer always gets an answer in their language.
+
+## Distributor setup
+
+- **Your own products:** Setup → Upload CSV or Excel (template provided). New SKUs are added, existing ones updated; bad rows are
+  listed with the reason. The names retailers really say go in `aliases` ("laal sabun|lal sabun"); Tamil-script names of new brands match by sound.
+- **Collect dues by UPI (free):** the balance reply carries a UPI pay button and QR code (`upi://pay` link, opens GPay, PhonePe, Paytm).
+  Set your UPI ID in Setup; the sample `@demo` ID cannot receive money. Record payments received and the retailer gets a receipt in their language.
+
+## Retailer side, beyond placing an order
+
+- Receipt with order ID, items, total and the delivery day (next working day; after 6 pm, the day after; no Sunday).
+- "Order badalna hai" reopens the latest unbilled order; sending it again replaces the old one. "Order cancel karo" cancels it.
+- "Mere orders" lists recent orders. A sample 10+1 carton scheme on Lifebuoy shows an offer near 10 cartons and adds the free line.
+- WhatsApp at no cost: "Reorder reminder on WhatsApp" and "Send update on WhatsApp" open the distributor's own WhatsApp with the
+  message already typed in the retailer's language (click-to-chat link, no API or template). The distributor presses send.
+  At scale, the same messages move to the WhatsApp Business API.
+
+## Run it
+
+```bash
+docker compose up --build
+```
+
+Open **http://localhost:8010**. No keys are needed: without an AI key, the rules engine runs the whole flow and the dashboard says "AI key not set".
+
+Optional: copy `.env.example` to `.env` and add free keys, then run `docker compose up --build` again:
+
+| Key | Turns on |
+|---|---|
+| `SARVAM_API_KEY` | Indian-language speech-to-text (Saaras) and a natural Hindi voice for replies (Bulbul) |
+| `GROQ_API_KEY` | AI interpretation of the order (LLM returns JSON per line); backup speech-to-text |
+
+The dashboard shows which provider is active for interpretation, speech-to-text and voice.
+
+## Try the core flow (2 minutes)
+
+| Step | Do this | What happens |
+|---|---|---|
+| 1 | Tap the **Main order** sample (or hold the mic and say it) | "Bhai, laal wala sabun 5 carton, Surf ke 2 bade packet, aur tel ke 10 dabbe bhej dena" |
+| 2 | Answer **Fortune** | It asked "Tel kaunsa chahiye, Fortune ya Saffola?" instead of guessing |
+| 3 | Tap **Haan** | Read-back with total and credit; the order appears on the dashboard as *Ready for billing* |
+| 4 | Tap **Unknown name**, choose **80 g**, then **Haan** | "Gulabi tikki" isn't in the catalogue, so the order goes to *Needs review* |
+| 5 | In the review panel, choose **Lux 100 g**, **Approve**, then **Approve order** | The retailer is told it's accepted; the phrase is learned for this retailer |
+| 6 | Tap **Unknown name** again | "Gulabi tikki" is now recognised as Lux 100 g, with no question |
+
+Retailers can also ask by voice, without placing an order:
+
+| Say | Reply |
+|---|---|
+| "Mera balance kitna hai?" | Outstanding, credit limit and how much they can still order |
+| "Mera order kahan hai?" | Latest order ID, value and status |
+| "Mujhe distributor se baat karni hai" | Flagged to the order desk as a call-back request |
+
+**Out of stock after the order:** on any order line in the dashboard, tap **Out of stock?**, pick a substitute and **Ask retailer**. The retailer gets a spoken message ("Lifebuoy 125 g ka stock khatam ho gaya. Uski jagah Lux 100 g bhej dein? Haan ya nahi?"). "Haan, badal do" swaps the item; "Nahi, hata do" removes it. Stock, price and credit are rechecked and logged. If approval finds an item short, Bolo Order asks the retailer automatically. **Call retailer** adds a call-back request if there's no answer. (In a pilot, a telephony service can place this as an automated phone call.)
+
+Other samples cover a noisy note, an unusual quantity, partial stock, out of stock, a repeat order ("pichli baar jaisa") and a note with nothing understood. Pick **Gupta General Store** and send the main order to see the credit-limit check.
+
+## How it works
+
+| Layer | What it does |
+|---|---|
+| Voice in | Hold-to-talk mic. Sarvam speech-to-text when a key is set (Hinglish returned in Latin script), else Groq Whisper, else the browser's Hindi recognition. Typing and sample voice notes run the same flow. |
+| Voice out | Every reply is spoken: Sarvam's Hindi voice when a key is set, else the browser's voice. |
+| Interpretation | With a key, an LLM returns JSON per line (phrase, SKU candidates, quantity, unit, product and pack confidence). Without one, a rule-based parser does it. |
+| Rules (always) | The catalogue is the source of truth. Unknown SKUs are dropped. A line is accepted only when product and pack confidence are both 0.8 or more; otherwise it asks. Units are converted per SKU before stock, price and credit checks. |
+| Conversation | Clarify → stock and credit → read-back → "haan" / "badlo" / "nahi". Nothing is placed while a question is open or without a clear "haan". |
+| Orders | One idempotency key per confirmed draft (no duplicates). *Ready for billing* only when every check passes and the policy allows; otherwise *Needs review*. |
+| Review | Per line: phrase, AI interpretation, catalogue check, match. The operator corrects and approves; approval rechecks stock, price and credit. |
+| Learning | A retailer's phrase is saved only after an operator corrects and approves it. Never from unapproved guesses. |
+| Metrics | North star (orders billed without retyping), match rate, first-time-right, credit flags, time saved and cost per order. |
+
+Stack: FastAPI, MongoDB, React (Vite), Docker Compose. Optional: Sarvam (speech in and out), Groq (LLM and backup speech). Every record carries a `distributor_id`, so one deployment can serve many distributors, each with its own catalogue and vocabulary.
+
+## What it depends on
+
+| Dependency | If it gets costly or stops |
+|---|---|
+| AI model (Groq) | The rules engine takes over automatically on any timeout, error or bad output |
+| Speech-to-text (Sarvam, then Groq) | Falls back to the next provider, then browser speech recognition, typing or sample notes |
+| Hindi voice (Sarvam) | Browser voice |
+| MongoDB | Open source, runs in the same Docker setup |
+| WhatsApp Business API (pilot) | Not used in this prototype: the chat screen simulates the distributor's WhatsApp number |
+
+## Production readiness
+
+| Area | What's in place |
+|---|---|
+| Access | Staff log in with `OPERATOR_PASSWORD` (constant-time check, 5 tries a minute) and get a signed session pass valid 12 hours; the password is never stored in the browser. With no password the desk is open only in `DEMO_MODE`; with `DEMO_MODE=false` it refuses to run open, and the web chat becomes staff-only (real retailers come through WhatsApp). Products, stock and balances are staff-only. |
+| Abuse limits | Per-client rate limits on chat (30/min) and voice (20/min); 500-character messages; 2 MB voice notes |
+| Data integrity | Unique indexes (no duplicate products, retailers or orders), idempotent order creation, compare-and-set status changes, one message at a time per retailer, stock and credit committed by open orders |
+| AI reliability | System prompt with few-shot examples; transcript treated as untrusted data; only a shortlist of relevant products sent; one retry, then circuit breaker; every model output validated against the catalogue; rules fallback; prompt version stored |
+| Observability | JSON logs with request IDs, latency and error counts per route at `/api/ops`, AI success/fallback counters, `/api/health` container health check |
+| Security headers | CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy; CSV export protected from formula injection; container runs as a non-root user |
+| Quality gates | 48 tests (87% backend coverage), interpretation accuracy script (`backend/eval`), GitHub Actions CI for tests, eval, web build and Docker build |
+
+Still needed for a real launch (see the review): retailer identity from the WhatsApp sender number, a queue between WhatsApp and the AI workers, managed MongoDB with auth and backups, and a larger evaluation set of real voice notes.
+
+## Tests
+
+```bash
+cd backend && pip install -r requirements-dev.txt && pytest
+python eval/run_eval.py          # interpretation accuracy on the golden set
+```
+
+Covers the main order, out-of-stock substitutions (accept, decline, automatic on recheck), balance, order status and call-back requests, clarification, duplicate protection, credit review, learning on the next order, stock cases, repeat order, AI output validation, the AI-failure fallback, and Sarvam speech in and out (mocked).
+
+## Project structure
+
+```
+backend/app/   engine.py (rules) · conversation.py · orders.py · ai.py · store.py · main.py · seed.py
+backend/tests/ end-to-end tests (in-memory MongoDB, no key)
+web/src/       Chat.jsx (retailer) · Desk.jsx (distributor) · App.jsx
+```
+
+See [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md) for the architecture and code review, the issues found and fixed, and what changes before production.
+
+All retailers, products, prices and balances are sample data.

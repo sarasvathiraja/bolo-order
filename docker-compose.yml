@@ -1,0 +1,28 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8010:8000"
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+      # Optional keys (see .env.example). Leave empty to run fully on the rules engine.
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      OPERATOR_PASSWORD: ${OPERATOR_PASSWORD:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+volumes:
+  mongo-data:
