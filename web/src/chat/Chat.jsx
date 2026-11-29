@@ -72,7 +72,7 @@ export default function Chat({ retailers, rid, setRid, status, onChange }) {
       </div>
       <div className="chat" ref={box} aria-live="polite">
         {msgs.length === 0 && <div className="msg b" lang={langTag(t.hello, lang)}>{t.hello}</div>}
-        {msgs.map((m, i) => <Message key={i} m={m} rid={rid} showButtons={m === last} onButton={send}
+        {msgs.map((m, i) => <Message key={i} m={m} rid={rid} chatLang={lang} showButtons={m === last} onButton={send}
           onEdit={(s) => { setText(s); input.current?.focus() }} />)}
       </div>
       {note && <div className="note">{note}</div>}

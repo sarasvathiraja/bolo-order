@@ -229,8 +229,11 @@ def export_csv(store, oid):
 def metrics(store, settings):
     """North star, input metrics and an ROI estimate for the distributor."""
     os_ = store.orders()
-    routine = [o for o in os_ if o["status"] != REJECTED]
-    hands_free = [o for o in routine if all(ln["ok"] for ln in o["lines"])]
+    routine = [o for o in os_ if o["status"] not in (REJECTED, CANCELLED)]
+    # Straight through: every line matched, no review, no credit override, no line fixed by staff
+    hands_free = [o for o in routine if o["status"] in (READY, EXPORTED) and all(ln["ok"] for ln in o["lines"])
+                  and not o.get("over_credit") and not o.get("approved_by_operator")
+                  and not any(ln.get("approved") for ln in o["lines"])]
     lines = [ln for o in routine for ln in o["lines"]]
     matched = [ln for ln in lines if ln["ok"] or ln.get("approved")]
     first_time = [ln for ln in lines if ln["ok"] and "clarified" not in ln["src"] and "confirmed" not in ln["src"]]
@@ -238,8 +241,10 @@ def metrics(store, settings):
     cost = (u.get("ai_call", 0) * settings.cost_ai_call + u.get("audio_seconds", 0) / 60 * settings.cost_stt_minute
             + u.get("bot_message", 0) * settings.cost_message + u.get("tts_chars", 0) / 10000 * settings.cost_tts_10k_chars)
     return {
-        "north_star": {"label": "Orders confirmed by voice and billed without retyping", "value": len(hands_free),
-                       "share": round(100 * len(hands_free) / len(routine)) if routine else 0},
+        "north_star": {"label": "Orders placed without manual help", "value": len(hands_free), "total": len(routine),
+                       "share": round(100 * len(hands_free) / len(routine)) if routine else 0,
+                       "definition": "Every line matched, no review, no credit override and no correction by staff. "
+                                     "Out of all orders except rejected or cancelled ones."},
         "orders": len(os_),
         "needs_review": sum(o["status"] == REVIEW for o in os_),
         "line_accuracy": round(100 * len(matched) / len(lines)) if lines else 0,
@@ -258,6 +263,17 @@ def metrics(store, settings):
 
 
 # ---------- substitutions: item found short after the order was placed ----------
+def price_diff(old, new, line):
+    """How much more (positive) or less the substitute costs for the same quantity and unit."""
+    q, u = line.get("qty") or 0, line.get("unit")
+    return units_of(new, q, u) * new["price"] - units_of(old, q, u) * old["price"]
+
+
+def price_change(old, new, line):
+    d = price_diff(old, new, line)
+    return "same price" if abs(d) < 0.5 else f"₹{abs(d):,.0f} {'zyada' if d > 0 else 'kam'}"
+
+
 def substitutes(cat, line):
     """In-stock items in the same category, closest pack size and price first."""
     p = cat.get(line["sku"])
@@ -291,9 +307,10 @@ def request_substitution(store, oid, i, sub_sku=None, reason="operator"):
     conv = store.conversation(o["retailer_id"])
     conv["sub"] = {"oid": oid, "line": i, "to": sub_sku}
     store.save_conversation(conv)
+    new_amt = units_of(new, ln["qty"], ln["unit"]) * new["price"]
     store.add_message(o["retailer_id"], "bot",
                       f'Order {oid}: {old["name"]} ka stock khatam ho gaya. Uski jagah {ln["qty"]} {ln["unit"]} {new["name"]} '
-                      f'(₹{units_of(new, ln["qty"], ln["unit"]) * new["price"]:,.0f}) bhej dein? Haan ya nahi?',
+                      f'(₹{new_amt:,.0f}, {price_change(old, new, ln)}) bhej dein? Haan ya nahi?',
                       {"notice": True, "buttons": ["Haan, badal do", "Nahi, hata do"]})
     store.log_usage(o["retailer_id"], "bot_message")
     return o

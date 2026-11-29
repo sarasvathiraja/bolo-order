@@ -95,7 +95,17 @@ def test_metrics(client):
     say(client, "Lifebuoy 2 carton")
     say(client, "haan")
     m = client.get("/api/metrics").json()
-    assert m["north_star"]["value"] == 1 and m["cost_per_order"] > 0
+    assert m["north_star"]["value"] == 1 and m["north_star"]["total"] == 1 and m["cost_per_order"] > 0
+    assert m["north_star"]["label"] == "Orders placed without manual help"
+
+
+def test_north_star_excludes_orders_that_needed_review(client):
+    say(client, "Lifebuoy 2 carton")
+    say(client, "haan")
+    say(client, "Lifebuoy 5 carton", rid="r2")  # over the credit limit: goes to review
+    say(client, "haan", rid="r2")
+    ns = client.get("/api/metrics").json()["north_star"]
+    assert (ns["value"], ns["total"], ns["share"]) == (1, 2, 50)
 
 
 class FakeResp:
@@ -226,10 +236,11 @@ def test_operator_marks_out_of_stock_and_retailer_accepts_substitute(client):
     o = place(client, "Lifebuoy 5 carton aur chhota Colgate 2 carton")
     subs = client.get(f"/api/orders/{o['id']}/lines/0/substitutes").json()
     assert subs and subs[0]["cat"] == "soap"
+    assert next(s for s in subs if s["sku"] == "LX100")["price_diff"] == 1440  # 5 cartons of Lux cost ₹1,440 more
     o = client.post(f"/api/orders/{o['id']}/lines/0/substitute", json={"sku": "LX100"}).json()
     assert o["status"] == "Waiting for retailer"
     msgs = client.get("/api/chat/r1").json()["messages"]
-    assert "5 carton Lux 100 g (₹12,240) bhej dein" in msgs[-1]["text"] and msgs[-1]["buttons"][0] == "Haan, badal do"
+    assert "5 carton Lux 100 g (₹12,240, ₹1,440 zyada) bhej dein" in msgs[-1]["text"] and msgs[-1]["buttons"][0] == "Haan, badal do"
     text, _ = say(client, "Haan, badal do")
     assert "Lux 100 g bhejenge" in text
     o = client.get(f"/api/orders/{o['id']}").json()
