@@ -1,4 +1,4 @@
-import { Info, LogIn, LogOut, Mic } from 'lucide-react'
+import { Info, LogOut, Mic, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
 import Chat from './chat/Chat.jsx'
@@ -6,18 +6,18 @@ import Desk from './desk/Desk.jsx'
 import Login from './Login.jsx'
 import { ROLE_LABEL } from './roles.js'
 import './desk/shell.css'
-import { Segmented } from './ui.jsx'
 
-const VIEWS = [['both', 'Both'], ['chat', 'Retailer'], ['desk', 'Distributor']]
+const MODE_KEY = 'bolo:mode'
+const saved = () => { try { return sessionStorage.getItem(MODE_KEY) } catch { return null } }
 
 export default function App() {
   const [status, setStatus] = useState(null)
   const [retailers, setRetailers] = useState([])
   const [rid, setRid] = useState('r1')
   const [tick, setTick] = useState(0)
-  const [needLogin, setNeedLogin] = useState(false)
-  // Phones open on the retailer chat; wide screens show both sides.
-  const [view, setView] = useState(() => (window.innerWidth < 760 ? 'chat' : 'both'))
+  // mode: how this person came in (null = the sign-in screen). view: what is on screen right now.
+  const [mode, setMode] = useState(saved)
+  const [view, setView] = useState(() => saved() || 'chat')
   const [error, setError] = useState('')
   const [me, setMe] = useState(null)  // who is signed in at the order desk
 
@@ -26,7 +26,7 @@ export default function App() {
   const load = () => Promise.all([refreshStatus(), api.retailers().then(setRetailers)])
 
   useEffect(() => {
-    const ask = () => setNeedLogin(true)
+    const ask = () => enter(null)
     window.addEventListener('bolo:login', ask)
     // The database can take a few seconds on first start; keep trying instead of stopping.
     let tries = 0, stop = false
@@ -39,14 +39,20 @@ export default function App() {
     return () => { stop = true; window.removeEventListener('bolo:login', ask) }
   }, [])
 
-  const loggedIn = () => { setNeedLogin(false); setError(''); load(); refreshMe(); setTick((t) => t + 1) }
-  const signOut = () => { api.logout(); refreshMe(); setTick((t) => t + 1) }
+  function enter(m) {
+    try { m ? sessionStorage.setItem(MODE_KEY, m) : sessionStorage.removeItem(MODE_KEY) } catch { /* private mode */ }
+    setMode(m); if (m) setView(m)
+  }
+  const loggedIn = (m) => { enter(m); setError(''); load(); refreshMe(); setTick((t) => t + 1) }
+  const signOut = () => { api.logout(); enter(null); refreshMe(); setTick((t) => t + 1) }
+  const who = mode === 'chat' ? 'Retailer app' : mode === 'both' ? 'Demo view'
+    : me && !me.demo ? `${me.name} · ${ROLE_LABEL[me.role] || me.role}` : me?.name
   // Staff or sales taking an order for a shop (e.g. on the phone): open that shop's chat next to the desk.
   const orderForShop = (id) => { setRid(id); setView(window.innerWidth < 760 ? 'chat' : 'both') }
 
   return (
     <div className="app">
-      <header className="top">
+      {mode && <header className="top">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true"><Mic className="icon lg" /></span>
           <h1>Bolo Order</h1>
@@ -54,22 +60,21 @@ export default function App() {
             <Info className="icon sm" aria-label="About Bolo Order" /></span>
         </div>
         <div className="top-right">
-          {me && view !== 'chat' && (
+          {mode && (
             <span className="whoami" aria-label="Signed in">
-              <span className={'chip ' + (me.demo ? 'mute' : 'role-' + me.role)}>{me.demo ? me.name : `${me.name} · ${ROLE_LABEL[me.role] || me.role}`}</span>
-              {me.demo ? <button className="small" onClick={() => setNeedLogin(true)}><LogIn className="icon sm" aria-hidden="true" />Sign in as staff</button>
-                : <button className="small" onClick={signOut}><LogOut className="icon sm" aria-hidden="true" />Sign out</button>}
+              {mode === 'desk' && view === 'both' &&
+                <button className="small" onClick={() => setView('desk')}><X className="icon sm" aria-hidden="true" />Close shop chat</button>}
+              {who && <span className={'chip ' + (mode === 'desk' && me && !me.demo ? 'role-' + me.role : 'mute')}>{who}</span>}
+              <button className="small" onClick={signOut}><LogOut className="icon sm" aria-hidden="true" />Sign out</button>
             </span>)}
-          <Segmented options={VIEWS} value={view} onChange={setView} label="View" />
         </div>
-      </header>
-      {error && !needLogin && <p className="keynote">{error}</p>}
-      {needLogin && <Login onDone={loggedIn} demo={me} onCancel={me ? () => setNeedLogin(false) : null} />}
-      <main className={'wrap view-' + view}>
+      </header>}
+      {error && <p className="keynote">{error}</p>}
+      {!mode ? <Login onDone={loggedIn} demo={me} /> : <main className={'wrap view-' + view}>
         {retailers.length > 0 && view !== 'desk' &&
           <Chat retailers={retailers} rid={rid} setRid={setRid} status={status} onChange={() => setTick((t) => t + 1)} />}
         {view !== 'chat' && status && <Desk status={status} tick={tick} refreshStatus={refreshStatus} retailers={retailers} me={me} onOrderForShop={orderForShop} />}
-      </main>
+      </main>}
     </div>
   )
 }

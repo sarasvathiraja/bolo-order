@@ -285,3 +285,24 @@ button .icon, .button .icon, .chip .icon { vertical-align: -3px }
 /* Swing Studio patterns: uppercase tile labels, featured mint card, sage segmented track */
 .tile-label { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--mute) }
 .card.featured, .panel.featured { background: var(--tint); border-color: #cfe5d6 }
+
+/* ---------- landing: sign in + try as ---------- */
+.landing { position: fixed; inset: 0; overflow: auto; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; background: var(--bg) }
+.landing-brand { background: var(--rail); color: #fff; padding: 64px 56px; display: flex; flex-direction: column; justify-content: center; gap: 16px }
+.landing-brand h1 { margin: 0; font-size: 44px; font-weight: 600; letter-spacing: -.02em }
+.landing-brand p { margin: 0; max-width: 380px; font-size: 17px; line-height: 1.5; color: #cfe3d6 }
+.brand-mark.big { width: 56px; height: 56px; border-radius: 16px; background: var(--gold); color: var(--rail); display: grid; place-items: center }
+.landing-card { display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 48px; max-width: 520px; width: 100%; justify-self: center }
+.login-form { display: grid; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px }
+.login-form label { display: grid; gap: 6px; font-size: 13.5px; font-weight: 500 }
+.try-as { display: grid; gap: 10px }
+.try-title { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--mute) }
+.try-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px }
+button.try { display: grid; justify-items: start; justify-content: start; align-content: start; gap: 2px; text-align: left; border-radius: 14px; padding: 12px 14px; min-height: 0;
+  background: var(--card); border: 1px solid var(--line) }
+button.try:hover { border-color: var(--primary); background: var(--primarySoft) }
+button.try .icon { color: var(--primary); margin-bottom: 4px } button.try b { font-size: 14px } button.try span { font-size: 12px; color: var(--mute) }
+button.link.demo-view { background: none; justify-self: start; display: inline-flex; gap: 6px; align-items: center; color: var(--primary); font-size: 13px; padding: 0; min-height: 32px }
+button.link.demo-view:hover { text-decoration: underline }
+@media (max-width: 860px) { .landing { grid-template-columns: 1fr } .landing-brand { padding: 32px 24px } .landing-brand h1 { font-size: 32px }
+  .landing-card { padding: 24px 16px } }

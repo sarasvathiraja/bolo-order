@@ -26,11 +26,14 @@ afterEach(() => { act(() => root.unmount()); el.remove(); vi.restoreAllMocks() }
 
 const settle = () => act(() => new Promise((r) => setTimeout(r, 50)))
 
-test('app starts and shows the retailer chat', async () => {
+test('app opens on sign-in, and Try as Retailer shows the chat', async () => {
   vi.stubGlobal('fetch', vi.fn((url) => json(ROUTES[url] ?? [])))
   act(() => root.render(<App />))
   await settle()
   expect(el.querySelector('h1').textContent).toBe('Bolo Order')
+  expect(el.textContent).toContain('Sign in')  // opens on the sign-in screen
+  act(() => el.querySelector('.try').click())  // Try as: Retailer
+  await settle()
   expect(el.textContent).toContain('Sharma Kirana')
   expect(fetch).toHaveBeenCalledWith('/api/status', expect.anything())
 })
