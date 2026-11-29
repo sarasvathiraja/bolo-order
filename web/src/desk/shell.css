@@ -181,3 +181,4 @@
 .app .desk-main { grid-template-columns: minmax(0, 1fr) }  /* wide tables scroll inside their box instead of widening the page */
 .app .desk-main > *, .app .setup > *, .app .orders-split > * { min-width: 0 }
 @media (min-width: 761px) { .app .view-both .kpis-row { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px } }  /* all five fit beside the chat */
+.app .os-list .pills { max-width: 100%; flex-wrap: wrap }  /* never spill out of the list panel */
