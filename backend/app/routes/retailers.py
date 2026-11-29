@@ -50,6 +50,7 @@ def payment(rid: str, body: PaymentIn, user: dict = MANAGER):
 
 class ReminderIn(BaseModel):
     kind: Literal["collections", "reorder", "order_update"]
+    text: str | None = Field(default=None, max_length=1000)
 
 
 @router.get("/shops")
@@ -68,7 +69,19 @@ def shop(rid: str):
 def reminder_sent(rid: str, body: ReminderIn, user: dict = STAFF):
     """Logged when someone opens a drafted WhatsApp reminder, so the shop's history shows it."""
     bad_request(money.log_reminder, store(), rid, body.kind, f'{user["name"]} ({user["role"]})', status=404)
-    return {"ok": True}
+    # The web chat stands in for the shop's WhatsApp, so the shop sees the reminder there too.
+    text = (body.text or "").strip() or _drafted(rid, body.kind)
+    if text:
+        orders.notify(store(), rid, text)
+    return {"ok": True, "shown_in_chat": bool(text)}
+
+
+def _drafted(rid, kind):
+    """The reminder the agents drafted for this shop, in its language."""
+    from .. import agents
+    rows = agents.collections_due(store()) if kind == "collections" else \
+        agents.reorder_due(store()) + agents.reorder_soon(store()) if kind == "reorder" else []
+    return next((r.get("text") for r in rows if r.get("id") == rid), None)
 
 
 @router.get("/payments")

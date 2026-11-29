@@ -206,3 +206,15 @@ def test_turned_off_account_pass_does_not_become_demo_owner():
     main.store().set_staff("ravi", active=False)
     assert c.get("/api/me", headers={"X-Operator-Token": tok}).status_code == 401
     assert c.get("/api/me").json()["username"] == "demo"  # no pass: still the open demo desk
+
+
+def test_sent_reminder_appears_in_the_shops_chat():
+    from app import main
+    from fastapi.testclient import TestClient
+    main.store().reset()
+    c = TestClient(main.app)
+    assert c.post("/api/shops/r2/reminders", json={"kind": "collections"}).json()["shown_in_chat"] is True
+    msgs = c.get("/api/chat/r2").json()["messages"]
+    assert "36,500" in msgs[-1]["text"]  # the drafted payment reminder, now in Gupta's chat
+    c.post("/api/shops/r6/reminders", json={"kind": "collections", "text": "Test reminder"})
+    assert c.get("/api/chat/r6").json()["messages"][-1]["text"] == "Test reminder"
