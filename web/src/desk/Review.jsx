@@ -8,37 +8,49 @@ import OutOfStock from './OutOfStock.jsx'
 import ProductPicker from './ProductPicker.jsx'
 import './ops.css'
 
-const conf = (x) => (x == null ? '–' : x.toFixed(2))
-
 function download(name, text) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; a.click()
 }
 
-function LineRow({ o, l, i, products, showAi, review, pick, setPick, act, canSub, canMatch }) {
+// One plain word on how each line was matched, instead of engine codes.
+function how(l) {
+  const s = (l.src || '').toLowerCase()
+  if (l.removed) return ['Removed by retailer', 'mute']
+  if (l.free) return ['Free (scheme)', 'ok']
+  if (s.includes('substitute')) return ['Substitute accepted', 'info']
+  if (s.includes('operator')) return ['Fixed by desk', 'info']
+  if (s.includes('clarified') || s.includes('confirmed')) return ['Retailer chose', 'info']
+  if (s.includes('learned')) return ['Learned name', 'ok']
+  if (s.includes('size')) return ['Size rule', 'ok']
+  if (!l.ok && !l.approved) return ['Needs a match', 'gold']
+  return ['Matched', 'ok']
+}
+
+function LineRow({ o, l, i, products, review, pick, setPick, act, canSub, canMatch }) {
   const needs = review && !l.ok && !l.approved && !l.removed
   const chosen = pick || l.sku || (l.candidates || [])[0] || (l.suggest || [])[0]
+  const [tag, tone] = how(l)
   return (
     <tr className={(l.removed ? 'removed' : '') + (needs ? ' needs' : '')}>
-      <td>"{l.phrase}"<br /><small>{(l.qty ?? '?') + ' ' + l.unit}</small></td>
-      {showAi && <td>{l.ai ? <>{(l.ai.cands || []).join(', ') || 'none'}<br /><small>product {conf(l.ai.cp)} · pack {conf(l.ai.ck)}</small></> : <small>{l.eng}</small>}</td>}
-      <td><small>{l.cat_chk}</small></td>
-      <td>{l.sku ? products[l.sku]?.name : '—'} {l.free && <span className="chip ok">free</span>}<br />
-        <small>{l.src}{l.learned ? ' · learned' : ''}</small>
-        {l.substituted_from && <><br /><small>replaced {products[l.substituted_from]?.name}</small></>}
-        {l.removed && <><br /><small className="bad">removed by retailer</small></>}</td>
-      <td>
-        {needs && !canMatch ? <span className="chip gold">needs a match</span> : needs ? <>
+      <td><b>{l.sku ? products[l.sku]?.name : `"${l.phrase}"`}</b>
+        {l.substituted_from && <><br /><small>instead of {products[l.substituted_from]?.name}</small></>}</td>
+      <td>{(l.qty ?? '?') + ' ' + l.unit}</td>
+      <td><span className={'chip ' + tone}>{tag}</span></td>
+      <td className="act-cell">
+        {needs && !canMatch ? null : needs ? <>
           <ProductPicker line={l} products={products} value={pick || l.sku} onChange={setPick} />
           <button className="small p" disabled={!chosen} onClick={() => act(() => api.approveLine(o.id, i, chosen))}>
             {chosen ? `Use ${products[chosen]?.name}` : 'Choose a product'}</button>
-        </> : l.ok || l.approved ? <CheckCircle2 className="icon sm okc" aria-label="Matched" /> : ''}
+        </> : null}
         {canSub && l.sku && !l.removed && !l.free &&
           <details className="more"><summary aria-label="More actions">⋯</summary><OutOfStock order={o} line={i} act={act} /></details>}
       </td>
     </tr>
   )
 }
+
+const pct = (x) => (x == null ? null : Math.round(x * 100) + '% sure')
 
 // The answer first: what's wrong, the numbers behind it, and who can act.
 function decide({ o, open, credit, products }) {
@@ -101,7 +113,6 @@ export default function Review({ o, products, refresh, me }) {
   // Show only what this person may do; the server checks the same rules.
   const canApprove = o.over_credit ? perms.override : perms.approve
   const canMatchAll = perms.match && canApprove && !o.over_credit
-  const showAi = o.lines.some((x) => x.ai)
   return (
     <Panel title={`${o.id} · ${o.retailer_name}`} actions={<span className="ohead"><OrderState o={o} /><b className="money">{rupee(o.total)}</b>
       {o.delivery_date && <small>Delivery {day(o.delivery_date)}</small>}</span>}>
@@ -127,15 +138,23 @@ export default function Review({ o, products, refresh, me }) {
           </div>)}
         {err && <p className="bad" role="alert">{err}</p>}
       </div>
-      <h3 className="evidence">Details</h3>
+      <h3 className="evidence">Items</h3>
       <div className="scroll"><table className="t lines">
-        <thead><tr><th>Said</th>{showAi && <th>AI read</th>}<th>Check</th><th>Product</th><th /></tr></thead>
-        <tbody>{o.lines.map((l, i) => <LineRow key={i} {...{ o, l, i, products, review, act, showAi }}
+        <thead><tr><th>Product</th><th>Qty</th><th>How it was matched</th><th /></tr></thead>
+        <tbody>{o.lines.map((l, i) => <LineRow key={i} {...{ o, l, i, products, review, act }}
           canSub={perms.match && (review || o.status === 'Ready for billing')} canMatch={perms.match} pick={pick[i]} setPick={(v) => setPick({ ...pick, [i]: v })} />)}</tbody>
       </table></div>
-      <details className="audit"><summary>Audit trail ({o.audit.length}) · {o.engine}</summary>
-        <ul className="al">{o.audit.map((a, i) => <li key={i}><small>{new Date(a.at).toLocaleTimeString()}</small> {a.event}{a.by && <b className="by"> · {a.by}</b>}</li>)}</ul>
-        {o.raw_model_output && <pre>{JSON.stringify(o.raw_model_output, null, 1)}</pre>}</details>
+      <details className="fold"><summary>How the AI read this order</summary>
+        <ul className="ai-read">{o.lines.map((l, i) => (
+          <li key={i}><span className="said">"{l.phrase}"</span> → <b>{l.sku ? products[l.sku]?.name : 'no match'}</b>
+            {l.ai && pct(l.ai.cp) && <small> · {pct(l.ai.cp)}</small>}<br /><small>{l.cat_chk}</small></li>))}</ul>
+        <p className="mute-note">{o.engine === 'AI model' ? 'The AI only reads the words. Prices, stock and credit come from your catalogue and rules.' : `Read by the ${o.engine || 'rules engine'}.`}</p>
+        {o.raw_model_output && <details className="raw"><summary>Show raw</summary><pre>{JSON.stringify(o.raw_model_output, null, 1)}</pre></details>}
+      </details>
+      <details className="fold"><summary>History ({o.audit.length})</summary>
+        <ol className="timeline">{o.audit.map((a, i) => <li key={i}><time>{new Date(a.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+          <span>{a.event.replace(/ Idempotency key \w+\./, '')}</span>{a.by && <b className="by">{a.by}</b>}</li>)}</ol>
+      </details>
     </Panel>
   )
 }

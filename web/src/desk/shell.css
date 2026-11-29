@@ -90,3 +90,13 @@
   .app .brand h1 { font-size: 18px }
 }
 @media (pointer: coarse) { .app .pay-inline input { min-height: 44px } .app .draft-toggle { min-height: 44px } }
+/* agents: compact rows, message on demand */
+.app .agent-sub { margin: -4px 2px 2px; color: var(--mute); font-size: 13px }
+.app .agent-list { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden }
+.app .agent-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line) }
+.app .agent-row:last-child { border-bottom: 0 }
+.app .agent-row .who { display: grid; gap: 2px } .app .agent-row .who b { font-size: 15px }
+.app .agent-row .why { font-size: 13px; color: var(--mute) } .app .agent-row .why.t-bad { color: var(--bad) }
+.app .agent-row .msg { grid-column: 1 / -1 }
+.app .agent-row .draft-box.closed .draft { display: none }
+.app .agent-row .draft-toggle { padding: 0; min-height: 24px }

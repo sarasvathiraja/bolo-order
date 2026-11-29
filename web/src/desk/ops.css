@@ -67,3 +67,16 @@ button.wa { background: #25d366; color: #05301a }
   .stats { grid-template-columns: 1fr 1fr } .ns { grid-template-columns: auto 1fr } .ns-label { grid-column: 1 / -1 }
   .searchbox { margin-left: 0; min-width: 0; width: 100% } .hero .approver { margin-left: 0; width: 100% }
 }
+/* order detail: plain items, folded AI reading and history */
+.t.lines td b { font-weight: 600 } .t.lines .act-cell { text-align: right; white-space: nowrap }
+.fold { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 0 16px; background: var(--card) }
+.fold > summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 12px 0; list-style-position: inside }
+.fold[open] { padding-bottom: 12px }
+.ai-read { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 14px }
+.ai-read .said { color: var(--mute) } .ai-read small { color: var(--mute) }
+.mute-note { color: var(--mute); font-size: 12.5px; margin: 10px 0 0 }
+.raw summary { cursor: pointer; color: var(--mute); font-size: 12px; margin-top: 8px } .raw pre { font-size: 11.5px; max-height: 260px; overflow: auto; background: var(--surface2); padding: 10px; border-radius: 10px }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 4px; display: grid; gap: 10px; border-left: 2px solid var(--primarySoft) }
+.timeline li { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; padding-left: 12px; font-size: 13.5px; position: relative }
+.timeline li::before { content: ''; position: absolute; left: -6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary) }
+.timeline time { color: var(--mute); font-variant-numeric: tabular-nums } .timeline .by { font-size: 12.5px; color: var(--ink) }

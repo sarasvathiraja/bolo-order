@@ -30,13 +30,14 @@ function Result({ res }) {
   )
 }
 
-function DraftCard({ title, chip, tone, draft }) {
+// One row per shop: who, why, and the send button. The message itself opens on demand.
+function DraftCard({ title, why, tone, draft }) {
   return (
-    <li className="card home-card">
-      <div className="row"><b>{title}</b><span className={'chip ' + tone}>{chip}</span></div>
-      <Draft draft={draft} />
-      <div className="acts"><a className="button small btn-wa wa-link" href={draft.link} target="_blank" rel="noreferrer"
-        title="Opens WhatsApp with the message typed; edit it there before sending"><MessageCircle className="icon sm" aria-hidden="true" />WhatsApp</a></div>
+    <li className="agent-row">
+      <div className="who"><b>{title}</b><span className={'why t-' + tone}>{why}</span></div>
+      <a className="button small btn-wa wa-link" href={draft.link} target="_blank" rel="noreferrer"
+        title="Opens WhatsApp with the message typed; edit it there before sending"><MessageCircle className="icon sm" aria-hidden="true" />Send</a>
+      <div className="msg"><Draft draft={draft} /></div>
     </li>
   )
 }
@@ -79,16 +80,18 @@ export default function Agents({ tick }) {
       <div className="agent-cols">
         <section className="agent-col" aria-label="Reorder agent">
           <div className="sec-head"><RotateCcw className="icon" aria-hidden="true" /><h4>Reorder agent</h4><span className="count">{reorder.length}</span></div>
+          <p className="agent-sub">Shops later than their usual order. A reminder is ready in their language.</p>
           {reorder.length === 0 ? <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />Every shop ordered on time.</p> : (
-            <ul className="drafts">{reorder.map((r) => (
-              <DraftCard key={r.id} title={r.shop} chip={`${r.days_since} days · usually ${r.usual_every_days}`} tone="gold" draft={r} />))}
+            <ul className="agent-list">{reorder.map((r) => (
+              <DraftCard key={r.id} title={r.shop} why={`Last order ${r.days_since} days ago · usually every ${r.usual_every_days}`} tone="gold" draft={r} />))}
             </ul>)}
         </section>
         <section className="agent-col" aria-label="Collections helper">
           <div className="sec-head"><IndianRupee className="icon" aria-hidden="true" /><h4>Collections helper</h4><span className="count">{dues.length}</span></div>
+          <p className="agent-sub">Shops with money due. A polite payment reminder with your UPI is ready.</p>
           {dues.length === 0 ? <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />No dues right now.</p> : (
-            <ul className="drafts">{dues.map((r) => (
-              <DraftCard key={r.id} title={r.shop} chip={`${rupee(r.dues)} · ${r.credit_used_pct}%`} tone={r.near_limit ? 'bad' : 'gold'} draft={r} />))}
+            <ul className="agent-list">{dues.map((r) => (
+              <DraftCard key={r.id} title={r.shop} why={`${rupee(r.dues)} due · ${r.credit_used_pct}% of credit used`} tone={r.near_limit ? 'bad' : 'gold'} draft={r} />))}
             </ul>)}
         </section>
       </div>
