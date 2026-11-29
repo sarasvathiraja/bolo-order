@@ -166,3 +166,5 @@ a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; border-ra
 @media (pointer: coarse) { .wchip .icon-btn { min-height: 40px; width: 40px } }
 
 .receipt a:not(.button), .t td > a:not(.shop-link):not(.button) { color: var(--primary); font-weight: 500 }
+.app .rx-foot { padding-right: 200px }  /* keep Save clear of the Ask Bolo button */
+@media (max-width: 640px) { .app .rx-foot { padding-right: 84px } }

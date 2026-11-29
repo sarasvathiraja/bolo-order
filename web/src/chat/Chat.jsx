@@ -9,7 +9,7 @@ import { speak } from './speak.js'
 import { useHoldToTalk } from './useHoldToTalk.js'
 import './chat.css'
 
-export default function Chat({ retailers, rid, setRid, status, onChange }) {
+export default function Chat({ retailers, rid, setRid, status, onChange, fixed = false }) {
   const [msgs, setMsgs] = useState([])
   const [lang, setLang] = useState('hinglish')
   const [text, setText] = useState('')
@@ -66,11 +66,11 @@ export default function Chat({ retailers, rid, setRid, status, onChange }) {
           onClick={() => setVoiceOut(!voiceOut)}>{voiceOut ? <Volume2 className="icon" aria-hidden="true" /> : <VolumeX className="icon" aria-hidden="true" />}</button>
       </header>
       <div className="who">
-        <label>As
+        {fixed ? <span className="as-shop">As <b>{retailers.find((r) => r.id === rid)?.name}</b></span> : <label>As
           <select value={rid} onChange={(e) => setRid(e.target.value)} aria-label="Chatting as shop" title={retailers.find((r) => r.id === rid)?.name}>
             {retailers.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
-        </label>
+        </label>}
         <Segmented className="seg" options={LANGS} value={lang} onChange={changeLang} label="Reply language" />
       </div>
       <div className="chat" ref={box} aria-live="polite">

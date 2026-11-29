@@ -8,7 +8,7 @@ import { CreditBar, Receipt, RecordPayment, WhatsAppLink, day, when } from './mo
 
 const VIEWS = [['dues', 'Dues'], ['payments', 'Payments'], ['risk', 'Credit risk']]
 const RANGES = [['24', 'Last 24 h'], ['168', 'Last 7 days'], ['', 'All']]
-const band = (p) => ((p ?? 0) >= 80 ? ['bad', '80%+ used'] : (p ?? 0) >= 50 ? ['warn', 'Watch'] : ['ok', 'Healthy'])
+const band = (p) => ((p ?? 0) >= 100 ? ['bad', 'Over limit'] : (p ?? 0) >= 80 ? ['bad', 'Near limit'] : (p ?? 0) >= 50 ? ['warn', 'Watch'] : ['ok', 'Healthy'])
 
 function ShopCell({ s }) {
   return <a className="shop-link" href={href('shop/' + s.id)}><b>{s.name}</b></a>

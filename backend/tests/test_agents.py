@@ -25,6 +25,8 @@ def test_copilot_without_key_routes_to_the_right_tool(client):
     assert ask(client, "what's running out")["steps"][0]["tool"] == "low_stock"
     assert ask(client, "which shops haven't ordered in 10 days")["steps"][0] == {"tool": "shops_not_ordered", "args": {"days": 10}, "rows": 2}
     assert "I can answer" in ask(client, "tell me a joke")["answer"]
+    today = ask(client, "how many orders today")
+    assert today["steps"][0]["args"] == {"days": 1} and "in the last 24 hours" in today["answer"]
 
 
 def test_copilot_ai_picks_tools_and_answers_from_results(client, monkeypatch):

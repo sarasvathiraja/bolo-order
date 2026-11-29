@@ -64,13 +64,13 @@ export default function Overview({ more, onOpenShop, perms }) {
                 <span className="money">{rupee(p.amount)}</span><small>{when(p.at)}</small></li>))}</ul>}
         </Block>
 
-        <Block Icon={Bot} title="Agent activity" to={href('agents')} toLabel="Open agents">
+        <Block Icon={Bot} title="AI Team activity" to={href('agents')} toLabel="Open AI Team">
           <dl className="ov-stats">
             <div><dt>Shops due to reorder</dt><dd>{ag.reorder_due}</dd></div>
             <div><dt>Shops with dues</dt><dd>{ag.collections_due}</dd></div>
             <div><dt>Reminders sent (24 h)</dt><dd>{ag.reminders_24h}</dd></div>
           </dl>
-          <p className="sub">Agents draft; a person sends.</p>
+          <p className="sub">The AI Team drafts; a person sends.</p>
         </Block>
 
         <Block Icon={Zap} title="Quick actions">

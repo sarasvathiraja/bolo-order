@@ -428,7 +428,8 @@ def summary(name, res, fallback):
     if name == "shops_not_ordered" and res:
         return f"{len(res)} shop{'s have' if len(res) != 1 else ' has'} not ordered recently."
     if name == "orders_summary":
-        return f"{res['orders']} orders worth {_inr(res['value'])} in the last {res['days']} days."
+        span = "in the last 24 hours" if res["days"] == 1 else f"in the last {res['days']} days"
+        return f"{res['orders']} order{'' if res['orders'] == 1 else 's'} worth {_inr(res['value'])} {span}."
     if name == "recent_orders" and res:
         return f"Latest order: {res[0]['order_id']} from {res[0]['shop']}, {_inr(res[0]['value'])}."
     return (fallback or "").split("\n")[0]
@@ -521,6 +522,8 @@ def _copilot_rules(store, question):
         return {"answer": hint, "summary": hint, "rows": [], "links": [], "entities": entities([]), "steps": [], "engine": "rules"}
     days = re.search(r"(\d+)\s*(?:days?|din)", q)
     args = {"days": int(days.group(1))} if days and name in ("shops_not_ordered", "orders_summary") else {}
+    if name == "orders_summary" and not days and re.search(r"\btoday\b|\baaj\b", q):
+        args = {"days": 1}  # "today" means the last 24 hours, not the default week
     args, res = _run_tool(store, name, args)
     lines = {
         "top_dues": lambda: [f"{x['shop']}: {_rupee(x['dues'])} due ({x['credit_used_pct']}% of credit used)" for x in res]
@@ -530,7 +533,8 @@ def _copilot_rules(store, question):
                                 for x in res] or ["No shop is past its usual reorder day."],
         "shops_not_ordered": lambda: [f"{x['shop']}: {x['days_since_last_order']} days since the last order" for x in res]
         or [f"Every shop has ordered in the last {args.get('days', 7)} days."],
-        "orders_summary": lambda: [f"{res['orders']} orders worth {_rupee(res['value'])} in the last {res['days']} days"]
+        "orders_summary": lambda: [f"{res['orders']} order{'' if res['orders'] == 1 else 's'} worth {_rupee(res['value'])} "
+                                     f"{'in the last 24 hours' if res['days'] == 1 else 'in the last ' + str(res['days']) + ' days'}"]
         + [f"{k}: {v}" for k, v in res["by_status"].items()],
         "recent_orders": lambda: [f"{x['order_id']}: {x['shop']}, {_rupee(x['value'])} ({x['status']})" for x in res]
         or ["No orders yet."],

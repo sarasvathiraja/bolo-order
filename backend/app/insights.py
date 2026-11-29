@@ -170,7 +170,7 @@ def order_breakdown(store):
     os_ = store.orders()
     rows = []
     for o in os_:
-        lines = o["lines"]
+        lines = [ln for ln in o["lines"] if not ln.get("free")]  # what the shop said, not free scheme lines
         rows.append({
             "id": o["id"], "retailer_id": o["retailer_id"], "retailer_name": o["retailer_name"], "created_at": o["created_at"],
             "items_understood": sum(line_matched(ln) for ln in lines), "items_total": len(lines),
@@ -202,8 +202,9 @@ def line_rows(store):
                          "matched": line_matched(ln), "first_time": line_first_time(ln), "asked": asked(ln),
                          "staff_fixed": bool(ln.get("approved")), "learned": bool(ln.get("learned")), "at": o["created_at"]})
     return {"period": period(store), "lines": len(rows),
-            "understood": _rate(sum(r["matched"] for r in rows), len(rows)),
-            "first_time": _rate(sum(r["first_time"] for r in rows), len(rows)), "rows": rows}
+            # free scheme lines are added by us, not said by the shop, so they don't count toward the line figures
+            "understood": _rate(sum(r["matched"] for r in rows if not r["free"]), sum(not r["free"] for r in rows)),
+            "first_time": _rate(sum(r["first_time"] for r in rows if not r["free"]), sum(not r["free"] for r in rows)), "rows": rows}
 
 
 # ---------- 3. waiting for staff ----------

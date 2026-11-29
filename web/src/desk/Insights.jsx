@@ -101,7 +101,7 @@ export default function Insights({ metrics }) {
   const series = useInsight(view ? null : '/series?days=7', version)       // last 7 days, for the banner bars
   const [me, setMe] = useState(null)
   useEffect(() => { api.me().then(setMe).catch(() => setMe(null)) }, [])
-  const canRemove = !!permsOf(me).override  // owner and manager: the server checks the same
+  const canRemove = me?.role === 'owner'  // owner only: the server checks the same
 
   // Focus: into the drill-down title on open; back onto the figure that was opened on return.
   const last = useRef(null)

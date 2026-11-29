@@ -87,7 +87,7 @@ export default function App() {
       {error && <p className="keynote">{error}</p>}
       {!mode ? <Login onDone={loggedIn} demo={me} /> : <main className={'wrap view-' + view}>
         {retailers.length > 0 && view !== 'desk' &&
-          <Chat retailers={retailers} rid={rid} setRid={setRid} status={status} onChange={() => setTick((t) => t + 1)} />}
+          <Chat retailers={retailers} rid={rid} setRid={setRid} status={status} fixed={mode === 'chat'} onChange={() => setTick((t) => t + 1)} />}
         {view !== 'chat' && status && <Desk status={status} tick={tick} refreshStatus={refreshStatus} retailers={retailers} me={me} onOrderForShop={orderForShop} />}
       </main>}
     </div>

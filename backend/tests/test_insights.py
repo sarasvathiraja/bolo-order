@@ -83,6 +83,8 @@ def test_line_rows_back_both_understanding_figures(client):
     oil = next(r for r in ln["rows"] if r["phrase"] == "tel")
     assert oil["asked"] and oil["matched"] and not oil["first_time"] and oil["product"]
     assert any(r["how"] == "learned alias" for r in ln["rows"])
+    said = [r for r in ln["rows"] if not r["free"]]  # free scheme lines are not counted in the share
+    assert ln["understood"]["total"] == len(said)
 
 
 def test_review_queue_credit_and_callbacks(client):

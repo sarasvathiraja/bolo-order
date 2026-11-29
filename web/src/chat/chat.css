@@ -12,6 +12,8 @@
 .phone .who { background: var(--surface); padding: 10px 12px; gap: 8px }
 .phone .who select { border-radius: 12px; border-color: var(--line); background: var(--surface2); font-weight: 500 }
 .phone .who .seg { background: var(--surface2); border-radius: 12px }
+.phone .who .as-shop { font-size: 14px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+.phone .who .as-shop b { color: var(--ink) }
 .phone .who .seg button[aria-pressed=true] { background: var(--primary); color: #fff }
 
 .phone .chat { background: var(--chatBg); gap: 10px; padding: 14px 12px }
