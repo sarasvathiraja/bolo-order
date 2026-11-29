@@ -16,7 +16,14 @@ REVIEW, READY, WAITING = "Needs review", "Ready for billing", "Waiting for retai
 
 
 def _rupee(x):
-    return f"₹{x:,.0f}"
+    """Indian digit grouping: ₹1,06,000."""
+    n = f"{round(x):d}"
+    head, tail = n[:-3], n[-3:]
+    groups = []
+    while len(head) > 2:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    return "₹" + ",".join(([head] if head else []) + groups + [tail]) if head or groups else f"₹{tail}"
 
 
 def _greeting(name):
@@ -55,7 +62,8 @@ def _decision_item(store, o, can_override):
     to_match = sum(1 for ln in o["lines"] if not ln.get("ok") and not ln.get("approved") and not ln.get("removed"))
     if to_match:
         lines.append(f"{to_match} line{'s' if to_match > 1 else ''} need a product match")
-    return {"title": f"{o['id']} · {o['retailer_name']}", "subtitle": f"{_rupee(o['total'])} · {len(o['lines'])} lines",
+    n = len(o["lines"])
+    return {"title": f"{o['id']} · {o['retailer_name']}", "subtitle": f"{_rupee(o['total'])} · {n} line{'s' if n != 1 else ''}",
             "chips": chips, "lines": lines, "draft": None,
             "actions": [{"kind": "open_order", "order_id": o["id"], "label": "Open order"}]}
 
