@@ -84,7 +84,7 @@ export default function Desk({ status, tick, refreshStatus, retailers, me, onOrd
       {tab === 'today' && <Home tick={tick} onOpenOrder={openOrder} onOrderForShop={onOrderForShop} onOpenShop={openShop} go={go} me={me} />}
       {tab === 'money' && <Money view={route.parts[1] || 'dues'} params={route.params} tick={tick} me={me} onOpenShop={openShop} go={go} />}
       {tab === 'shop' && <Shop rid={route.parts[1]} tick={tick} me={me} onOpenOrder={openOrder} onOrderForShop={onOrderForShop} go={go} />}
-      {tab === 'agents' && <Agents tick={tick} />}
+      {tab === 'agents' && <Agents tick={tick} onOrderForShop={onOrderForShop} />}
       {tab === 'insights' && <Insights metrics={data.metrics} aliases={data.aliases} products={products} retailers={retailers} />}
       {tab === 'setup' && <Setup tab={route.params.tab} status={status} refreshStatus={refreshStatus} products={products} reloadProducts={reloadProducts} me={me} />}
       {tab === 'orders' && <>

@@ -119,7 +119,8 @@ RULES = {
     "collections": ("Overdue payment: part of the dues is past the due date. Approaching credit limit: 80% or more of the "
                     "credit limit used (dues plus open orders). High outstanding: ₹20,000 or more due. Otherwise: payment "
                     "reminder due. Order: overdue first, then credit used, then amount due."),
-    "reorder": ("Shops later than their usual gap between orders, most days late first. The gap comes from orders placed in "
+    "reorder": ("Overdue: shops later than their usual gap between orders, most days late first. Due soon: the next usual "
+                "order day is 1 or 2 days away. The gap comes from orders placed in "
                 "Bolo Order once a shop has three, otherwise from your records."),
     "next_actions": ("Ranked by money at stake: the overdue amount, or all dues for a shop at 80% or more of its credit "
                      "limit, or the value of a late shop's usual order. Collecting comes before a reorder push for the "
@@ -154,8 +155,22 @@ def shop_context(store):
         overdue = min(r.get("overdue", 0) or 0, r["outstanding"])  # never more than what is still owed
         usual = sum(units_of(p, q, u) * p["price"] for s, q, u in r["last"] if (p := cat.get(s)))
         out[r["id"]] = {"r": r, "pct": pct, "overdue": overdue, "outstanding": r["outstanding"], "open": r.get("open", 0),
-                        "usual_order_value": round(usual), "history": history(store, r), "sent": sent.get(r["id"], {})}
+                        "usual_order_value": round(usual), "estimated_order_value": estimated_order_value(cat, r.get("last") or []),
+                        "history": history(store, r), "sent": sent.get(r["id"], {})}
     return out
+
+
+def estimated_order_value(cat, last):
+    """The shop's usual order (its last order lines) priced from today's catalogue: qty * units * price per line.
+    None when there is nothing to price or any line's product is no longer in the catalogue (never a partial guess)."""
+    if not last or any(cat.get(s) is None for s, _, _ in last):
+        return None
+    return round(sum(units_of(cat.get(s), q, u) * cat.get(s)["price"] for s, q, u in last))
+
+
+def usual_item_names(cat, last):
+    """Product names of the shop's usual items, in order, skipping any no longer in the catalogue."""
+    return [p["name"] for s, _, _ in last if (p := cat.get(s))]
 
 
 def _collect_first(c):
@@ -166,33 +181,50 @@ def _collect_first(c):
     return None
 
 
+SOON_DAYS = 2  # "Due soon": the next usual order day is 1 or 2 days away
+
+
 def reorder_due(store, ctx=None):
     """Shops past their usual reorder day, most overdue first, each with a drafted reminder in their language."""
     ctx = ctx or shop_context(store)
     cat = store.catalogue()
-    out = []
-    for rid, c in ctx.items():
-        r, h = c["r"], c["history"]
-        since, every = h["since"], h["every"]
-        if since < every:
-            continue
-        late = since - every
-        items = ", ".join(f"{q} {u} {cat.get(s)['name']}" for s, q, u in r["last"][:3] if cat.get(s))
-        text = f"Namaste {r['name']}! Aapka pichla order {since} din pehle aaya tha. Aapke usual items: {items}. " \
-               f"Wahi phir bhej dein? Bas 'haan' boliye."
-        when = "in Bolo Order" if h["last_order_source"] == "app" else "before using Bolo Order"
-        reason = (f"Usually orders every {every} days. Last order was {since} days ago ({when}), "
-                  + (f"{late} day{'s' if late != 1 else ''} later than usual." if late else "so it's due today."))
-        first = _collect_first(c)
-        action = (f"Collect {_inr(c['overdue'] or c['outstanding'])} first, then take the order" if first
-                  else "Send the reminder; take the order when they reply")
-        out.append({"id": rid, "shop": r["name"], "days_since": since, "usual_every_days": every, "overdue_days": late,
-                    "every_basis": h["every_basis"], "last_order_id": h["last_order_id"], "last_order_at": h["last_order_at"],
-                    "last_order_source": h["last_order_source"], "items": items, "usual_order_value": c["usual_order_value"],
-                    "reason": reason, "outstanding": c["outstanding"], "overdue": c["overdue"], "credit_used_pct": c["pct"],
-                    "collect_first": bool(first), "context": first, "suggested_action": action,
-                    "last_reminder_at": c["sent"].get("reorder"), **_draft(store, r, text)})
+    out = [_reorder_row(store, cat, rid, c) for rid, c in ctx.items() if c["history"]["since"] >= c["history"]["every"]]
     return sorted(out, key=lambda x: -x["overdue_days"])
+
+
+def reorder_soon(store, ctx=None):
+    """Shops whose next usual order day is within SOON_DAYS days (not yet late), soonest first. Never in next actions."""
+    ctx = ctx or shop_context(store)
+    cat = store.catalogue()
+    out = [_reorder_row(store, cat, rid, c) for rid, c in ctx.items()
+           if 0 < c["history"]["every"] - c["history"]["since"] <= SOON_DAYS]
+    return sorted(out, key=lambda x: (x["due_in_days"], x["shop"]))
+
+
+def _reorder_row(store, cat, rid, c):
+    r, h = c["r"], c["history"]
+    since, every = h["since"], h["every"]
+    late = max(0, since - every)
+    soon = since < every
+    items = ", ".join(f"{q} {u} {cat.get(s)['name']}" for s, q, u in r["last"][:3] if cat.get(s))
+    text = f"Namaste {r['name']}! Aapka pichla order {since} din pehle aaya tha. Aapke usual items: {items}. " \
+           f"Wahi phir bhej dein? Bas 'haan' boliye."
+    when = "in Bolo Order" if h["last_order_source"] == "app" else "before using Bolo Order"
+    due = (f"due in {_days(every - since)}." if soon else f"{late} day{'s' if late != 1 else ''} later than usual." if late
+           else "so it's due today.")
+    reason = f"Usually orders every {every} days. Last order was {since} days ago ({when}), " + due
+    first = _collect_first(c)
+    action = (f"Collect {_inr(c['overdue'] or c['outstanding'])} first, then take the order" if first
+              else "Send the reminder; take the order when they reply")
+    names = usual_item_names(cat, r.get("last") or [])
+    return {"id": rid, "shop": r["name"], "area": r.get("area"), "status": "due_soon" if soon else "overdue",
+            "due_in_days": every - since if soon else None, "days_since": since, "usual_every_days": every, "overdue_days": late,
+            "every_basis": h["every_basis"], "last_order_id": h["last_order_id"], "last_order_at": h["last_order_at"],
+            "last_order_source": h["last_order_source"], "items": items, "usual_order_value": c["usual_order_value"],
+            "reason": reason, "outstanding": c["outstanding"], "overdue": c["overdue"], "credit_used_pct": c["pct"],
+            "collect_first": bool(first), "context": first, "suggested_action": action,
+            "estimated_order_value": c["estimated_order_value"], "item_names": names,
+            "last_reminder_at": c["sent"].get("reorder"), **_draft(store, r, text)}
 
 
 def category(c):
@@ -234,7 +266,8 @@ def collections_due(store, ctx=None):
         text = f"Namaste {r['name']}! Aapka {_rupee(r['outstanding'])} bakaya hai. Suvidha ho to UPI se bhej dein: {upi}. Dhanyavaad!"
         key = category(c)
         reo = late.get(rid)
-        out.append({"id": rid, "shop": r["name"], "dues": c["outstanding"], "overdue": c["overdue"], "limit": r.get("limit", 0),
+        out.append({"id": rid, "shop": r["name"], "area": r.get("area"), "dues": c["outstanding"], "overdue": c["overdue"],
+                    "limit": r.get("limit", 0),
                     "open": c["open"], "credit_used_pct": c["pct"], "near_limit": (c["pct"] or 0) >= NEAR_LIMIT_PCT,
                     "category_key": key, "category": CATEGORIES[key], "suggested_action": _ACTIONS[key](c),
                     "reorder_late_days": reo["overdue_days"] if reo else None,
@@ -290,7 +323,7 @@ def board(store):
     ctx = shop_context(store)
     reo, col = reorder_due(store, ctx), collections_due(store, ctx)
     col_sorted = sorted(col, key=priority)
-    return {"reorder": reo, "collections": col_sorted, "next_actions": next_actions(store, ctx, (reo, col)),
+    return {"reorder": reo, "reorder_soon": reorder_soon(store, ctx), "collections": col_sorted, "next_actions": next_actions(store, ctx, (reo, col)),
             "rules": RULES, "high_outstanding": HIGH_OUTSTANDING, "near_limit_pct": NEAR_LIMIT_PCT}
 
 

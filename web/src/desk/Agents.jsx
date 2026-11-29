@@ -1,16 +1,18 @@
 import {
-  ArrowLeft, Bot, CheckCircle2, ChevronRight, Info, IndianRupee, Lock, MessageCircle, RotateCcw, Sparkles, Store, Target, Trash2,
+  ArrowLeft, ArrowRight, Bot, CheckCircle2, Clock, Copy, EllipsisVertical, Eye, EyeOff, FileText, Gauge, IndianRupee, Info, Lock,
+  MessageCircle, Mic, Package, RotateCcw, Search, SendHorizontal, ShoppingCart, Sparkles, Store, Target, Trash2, TriangleAlert, Wallet,
 } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, rupee } from '../api.js'
 import { useRoute } from '../route.js'
-import { Panel } from '../ui.jsx'
-import { agentsApi, sentNote, shortDate, to } from './agents/data.js'
-import { Draft } from './Home.jsx'
+import { agentsApi, sentNote, to } from './agents/data.js'
+import { CreditBar } from './money-ui.jsx'
+import { langTag } from '../i18n.js'
 import './shell.css'
 import './agents.css'
 
-const QUESTIONS = ['Who owes the most?', "What's running out?", "Which shops haven't ordered this week?", 'Who is due to reorder?', 'Show the latest orders']
+const QUESTIONS = [['Who owes the most?', IndianRupee], ["What's running out?", Package], ['Who is due to reorder?', RotateCcw],
+  ['Show latest orders', FileText]]
 const TOOL = {
   top_dues: 'Dues', low_stock: 'Stock', shops_not_ordered: 'Shops', orders_summary: 'Orders', recent_orders: 'Latest orders',
   reorder_due: 'Reorder rhythm', collections_due: 'Dues + UPI',
@@ -89,32 +91,38 @@ function Copilot() {
   }
 
   return (
-    <Panel>
-      <div className="copilot-head"><span className="mark" aria-hidden="true"><Sparkles className="icon" /></span><h2>Co-pilot</h2>
+    <section className="ag-card copilot-hero" aria-label="Bolo Co-pilot">
+      <div className="copilot-head"><span className="mark" aria-hidden="true"><Sparkles className="icon" /></span><h3>Bolo Co-pilot</h3>
+        <span className="ai-chip">AI</span>
         {history.length > 0 && <button type="button" className="small ghost clear-btn" onClick={() => setHistory([])}>
           <Trash2 className="icon sm" aria-hidden="true" />Clear</button>}</div>
-      <p className="readonly"><Lock className="icon sm" aria-hidden="true" />Looks things up; never changes orders, prices or payments.</p>
+      <p className="hero-q">What would you like to do today?</p>
       <form className="ask" onSubmit={(e) => { e.preventDefault(); ask() }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about dues, stock, orders or reorders" aria-label="Question for the co-pilot" maxLength={300} />
-        <button className="p" disabled={!q.trim() || !!busy}>{busy ? 'Looking…' : 'Ask'}</button>
+        <Mic className="icon ask-mic" aria-hidden="true" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about shops, orders, stock, reorders or collections…"
+          aria-label="Question for the co-pilot" maxLength={300} />
+        <button className="p send-round" disabled={!q.trim() || !!busy} aria-label={busy ? 'Looking it up' : 'Ask'} title="Ask">
+          <SendHorizontal className="icon sm" aria-hidden="true" /></button>
       </form>
-      <div className="qs">{QUESTIONS.map((x) => <button key={x} type="button" className="small" disabled={!!busy} onClick={() => ask(x)}>{x}</button>)}</div>
-      <div className="conv" aria-live="polite">
+      <div className="qs">{QUESTIONS.map(([x, Icon]) => <button key={x} type="button" disabled={!!busy} onClick={() => ask(x)}>
+        <Icon className="icon sm" aria-hidden="true" />{x}</button>)}</div>
+      <p className="readonly"><Lock className="icon sm" aria-hidden="true" />Looks things up; never changes orders, prices or payments.</p>
+      {(busy || history.length > 0) && <div className="conv" aria-live="polite">
         {busy && <div className="turn pending"><p className="you">{busy}</p><p className="sub">Looking it up…</p></div>}
-        {!busy && history.length === 0 && <p className="conv-empty">Ask a question, or pick one above. Answers stay here while you work.</p>}
         {history.map((h) => (
           <div className="turn" key={h.id}>
             <p className="you">{h.q}</p>
             {h.err ? <p className="bad" role="alert">{h.err}</p> : <Result res={h.res} />}
           </div>))}
-      </div>
-    </Panel>
+      </div>}
+    </section>
   )
 }
 
 // A small "how is this decided" note that opens with a click or keyboard.
 function InfoTip({ label, text }) {
   const [open, setOpen] = useState(false)
+  if (!text) return null
   return (
     <>
       <button type="button" className="info-btn" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
@@ -125,7 +133,7 @@ function InfoTip({ label, text }) {
 }
 
 // Opens WhatsApp with the message typed and logs the reminder. Asks first if one already went out in the last 24 hours.
-function SendButton({ kind, rid, shop, draft, lastAt, label = 'Send', onSent, big }) {
+function SendButton({ kind, rid, shop, draft, lastAt, label = 'Send reminder', onSent }) {
   const note = sentNote(lastAt)
   const onClick = (e) => {
     if (note && !window.confirm(`A reminder already went to ${shop} ${note.replace('Sent ', '')}. Send again?`)) { e.preventDefault(); return }
@@ -133,106 +141,261 @@ function SendButton({ kind, rid, shop, draft, lastAt, label = 'Send', onSent, bi
   }
   return (
     <span className="send-wrap">
-      {note && <span className="sent-note"><CheckCircle2 className="icon sm" aria-hidden="true" />{note}</span>}
-      <a className={'button small btn-wa wa-link' + (big ? ' big' : '')} href={draft.link} target="_blank" rel="noreferrer" onClick={onClick}
-        title="Opens WhatsApp with the message typed; edit it there before sending" aria-label={`${note ? 'Send again' : label} to ${shop} on WhatsApp`}>
+      <a className="button small btn-wa wa-link" href={draft.link} target="_blank" rel="noreferrer" onClick={onClick}
+        title={note ? `${note}. Opens WhatsApp again with the message typed` : 'Opens WhatsApp with the message typed; edit it there before sending'}
+        aria-label={`${note ? 'Send again' : label} to ${shop} on WhatsApp`}>
         <MessageCircle className="icon sm" aria-hidden="true" />{note ? 'Send again' : label}</a>
+      {note && <span className="sent-note"><CheckCircle2 className="icon sm" aria-hidden="true" />{note}</span>}
     </span>
   )
 }
 
-const lastOrder = (r) => (r.last_order_id
-  ? <a className="ln" href={to.order(r.last_order_id)}>{shortDate(r.last_order_at)}</a>
-  : <span>{r.days_since} days ago, before using Bolo Order</span>)
-
-function ReorderRow({ r, onSent, full }) {
-  return (
-    <li className="agent-row">
-      <div className="who">
-        <a className="shop-ln" href={to.shop(r.id)}>{r.shop}</a>
-        <span className="why t-gold">{r.reason}</span>
-        <span className="ag-meta">Last order: {lastOrder(r)} · Usually every {r.usual_every_days} days
-          {full && r.items && <> · Usual items: {r.items}</>}</span>
-        {r.context && <span className="chip bad ctx">{r.context}</span>}
-        <span className="next-step">{r.suggested_action}</span>
-      </div>
-      <SendButton kind="reorder" rid={r.id} shop={r.shop} draft={r} lastAt={r.last_reminder_at} onSent={onSent} />
-      <div className="msg"><Draft draft={r} /></div>
-    </li>
-  )
+function PreviewBtn({ open, onClick, id }) {
+  return <button type="button" className="small ghost prev-btn" aria-expanded={open} aria-controls={id} onClick={onClick}>
+    {open ? <EyeOff className="icon sm" aria-hidden="true" /> : <Eye className="icon sm" aria-hidden="true" />}{open ? 'Hide' : 'Preview'}</button>
 }
 
+function Message({ r, id, open }) {
+  return <div className="msg-preview" id={id} hidden={!open}>
+    <p className="draft" lang={langTag(r.text, r.lang)}>{r.text}</p>
+    <small>Opens in your WhatsApp with this typed. You can edit it there before sending.</small></div>
+}
+
+// ---------- reorder and collections facts, shared by the cards and the full pages ----------
+const DAY = 86400000
+const longDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+const ago = (n) => (n === 0 ? 'Today' : n === 1 ? 'Yesterday' : `${n} days ago`)
+const daysLine = (r) => (r.status === 'due_soon' ? `Due in ${plural(r.due_in_days, 'day')}` : r.overdue_days ? `${plural(r.overdue_days, 'day')} late` : 'Due today')
+const est = (v) => (v == null ? '—' : `≈ ${rupee(v)}`)
+const itemsLine = (names = []) => (names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and '))
+
+function StatusChip({ r }) {
+  return r.status === 'due_soon' ? <span className="chip gold">Due soon</span> : <span className="chip bad">Overdue</span>
+}
 const TONE = { overdue: 'bad', near_limit: 'bad', high: 'gold', due: 'mute' }
+const SHORT = { overdue: 'Overdue payment', near_limit: 'Approaching limit', high: 'High outstanding', due: 'Payment due' }
+const CatChip = ({ r }) => <span className={'chip ' + TONE[r.category_key]} title={r.category}>{SHORT[r.category_key] || r.category}</span>
 
-function CollectionRow({ r, onSent, full }) {
-  return (
-    <li className="agent-row">
-      <div className="who">
-        <span className="title-line"><a className="shop-ln" href={to.shop(r.id)}>{r.shop}</a>
-          <span className={'chip ' + TONE[r.category_key]}>{r.category}</span></span>
-        <span className="ag-meta">
-          <a className="ln money" href={to.dues(r.id)} title="Open the dues ledger">{rupee(r.dues)} due</a>
-          {r.overdue > 0 && <> · <b className="t-bad">{rupee(r.overdue)} overdue</b></>}
-          {' · '}<a className={'ln' + (r.near_limit ? ' t-bad' : '')} href={to.risk()} title="Open the credit risk list">Credit {r.credit_used_pct}% used</a>
-          {full && <> · Limit {rupee(r.limit)} · Open orders {rupee(r.open)} · <a className="ln" href={to.payments(r.id)}>Payments</a></>}
-        </span>
-        {r.reorder_late_days != null && <span className="ag-meta">Also {r.reorder_late_days ? `${r.reorder_late_days} days late` : 'due'} to reorder
-          {['overdue', 'near_limit'].includes(r.category_key) ? '; collect first.' : '.'}</span>}
-        <span className="next-step">{r.suggested_action}</span>
-      </div>
-      <SendButton kind="collections" rid={r.id} shop={r.shop} draft={r} lastAt={r.last_reminder_at} onSent={onSent} />
-      <div className="msg"><Draft draft={r} /></div>
-    </li>
-  )
-}
+function ShopIcon() { return <span className="shop-ic" aria-hidden="true"><Store className="icon sm" /></span> }
 
-function Column({ id, Icon, title, sub, rule, rows, empty, Row, onSent, full }) {
+// ---------- overview: priority actions ----------
+function PriorityActions({ items, rule, byId, onSent }) {
   return (
-    <section className={'agent-col' + (full ? ' full' : '')} aria-label={title}>
-      <div className="sec-head"><Icon className="icon" aria-hidden="true" />
-        <h4>{full ? title : <a className="head-ln" href={to.view(id)}>{title}<span className="count">{rows.length}</span>
-          <ChevronRight className="icon sm" aria-hidden="true" /></a>}</h4>
-        {full && <span className="count">{rows.length}</span>}
-        <InfoTip label={`How the ${title.toLowerCase()} decides`} text={rule} />
-      </div>
-      <p className="agent-sub">{sub}</p>
-      {rows.length === 0 ? <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />{empty}</p> : (
-        <ul className="agent-list">{rows.map((r) => <Row key={r.id} r={r} onSent={onSent} full={full} />)}</ul>)}
-    </section>
-  )
-}
-
-function NextActions({ items, rule, onSent }) {
-  return (
-    <section className="nba" aria-label="Next best actions">
-      <div className="sec-head"><Target className="icon" aria-hidden="true" /><h4>Next best actions</h4><span className="count">{items.length}</span>
-        <InfoTip label="How these are ranked" text={rule} /></div>
+    <section className="ag-card nba" aria-label="Priority actions">
+      <div className="card-head"><Target className="icon head-ic" aria-hidden="true" /><h3>Priority actions</h3>
+        <span className="count-chip gold">{items.length} pending</span><InfoTip label="How these are ranked" text={rule} /></div>
       {items.length === 0 ? <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />Nothing urgent. Every reminder that matters has gone out today.</p> : (
-        <ol className="nba-list">{items.map((a, i) => (
-          <li key={a.retailer_id} className="nba-item">
-            <span className="rank" aria-hidden="true">{i + 1}</span>
-            <div className="nba-body"><b>{a.title}</b><span>{a.why}</span></div>
-            <div className="nba-acts">
-              <SendButton kind={a.kind} rid={a.retailer_id} shop={a.shop} draft={a} label={a.button} onSent={onSent} big />
-              <a className="ln shop-open" href={to.shop(a.retailer_id)}><Store className="icon sm" aria-hidden="true" />Open shop</a>
-            </div>
-          </li>))}
+        <ol className="nba-list">{items.map((a, i) => {
+          const col = a.kind === 'collections', row = byId[a.kind]?.[a.retailer_id]
+          const line = col ? a.title.replace(` from ${a.shop}`, '') : row ? `Reorder, ${daysLine(row).toLowerCase()}` : 'Reorder reminder'
+          return (
+            <li key={a.retailer_id} className="nba-item">
+              <span className={'rank r' + Math.min(i + 1, 3)} aria-hidden="true">{i + 1}</span>
+              <span className="kind-ic" aria-hidden="true">{col ? <Wallet className="icon sm" /> : <RotateCcw className="icon sm" />}</span>
+              <div className="nba-body"><a className="shop-ln" href={to.shop(a.retailer_id)}>{a.shop}</a><span title={a.why}>{line}</span></div>
+              <div className="nba-amt">
+                {col ? <><b>{rupee(row?.dues ?? a.impact)} due</b>{row?.credit_used_pct != null && <CreditBar pct={row.credit_used_pct} />}</>
+                  : <><b>{row?.estimated_order_value != null ? `≈ ${rupee(row.estimated_order_value)} order` : `≈ ${rupee(a.impact)} order`}</b>
+                    {row && <span className="t-bad small-line">{daysLine(row)}</span>}</>}
+              </div>
+              <div className="nba-acts">
+                <SendButton kind={a.kind} rid={a.retailer_id} shop={a.shop} draft={a} label={col ? 'Send reminder' : 'Send reorder'} onSent={onSent} />
+                <a className="button small ghost" href={to.shop(a.retailer_id)}>Open shop</a>
+              </div>
+            </li>)
+        })}
         </ol>)}
     </section>
   )
 }
 
-const COLUMNS = {
-  reorder: { Icon: RotateCcw, title: 'Reorder agent', key: 'reorder', Row: ReorderRow, empty: 'Every shop ordered on time.',
-    sub: 'Shops later than their usual order. A reminder is ready in their language.' },
-  collections: { Icon: IndianRupee, title: 'Collections helper', key: 'collections', Row: CollectionRow, empty: 'No dues right now.',
-    sub: 'Shops with money due, most urgent first. A polite reminder with your UPI is ready.' },
+// ---------- overview: agent cards ----------
+function CardRow({ r, kind, onSent }) {
+  const [open, setOpen] = useState(false)
+  const id = `msg-${kind}-${r.id}`
+  return (
+    <li className="card-row">
+      <ShopIcon />
+      <div className="cr-main">
+        <span className="title-line"><a className="shop-ln" href={to.shop(r.id)}>{r.shop}</a>{kind === 'reorder' ? <StatusChip r={r} /> : <CatChip r={r} />}</span>
+        {kind === 'reorder'
+          ? <span className="ag-meta">Last order: {ago(r.days_since)}<i className="sep" aria-hidden="true">|</i>Usual: every {plural(r.usual_every_days, 'day')}</span>
+          : <span className="ag-meta"><a className="ln" href={to.dues(r.id)}>{rupee(r.dues)} due</a><i className="sep" aria-hidden="true">|</i>{r.credit_used_pct ?? '—'}% credit used</span>}
+      </div>
+      <div className="cr-stat">{kind === 'reorder'
+        ? <b className={r.status === 'due_soon' ? 't-ok' : 't-bad'}>{daysLine(r)}</b>
+        : r.credit_used_pct != null ? <a href={to.risk()} className="bar-ln" title="Open the credit risk list"><CreditBar pct={r.credit_used_pct} /></a> : '—'}</div>
+      <div className="cr-acts">
+        <SendButton kind={kind} rid={r.id} shop={r.shop} draft={r} lastAt={r.last_reminder_at} onSent={onSent} />
+        <PreviewBtn open={open} id={id} onClick={() => setOpen(!open)} />
+      </div>
+      <Message r={r} id={id} open={open} />
+    </li>
+  )
+}
+
+const SHOW = 3
+function AgentCard({ kind, Icon, title, sub, rows, rule, empty, onSent, more }) {
+  return (
+    <section className="ag-card agent-card" aria-label={title}>
+      <div className="card-head"><span className="big-ic" aria-hidden="true"><Icon className="icon" /></span>
+        <div><h3><a className="head-ln" href={to.view(kind)}>{title}</a><span className="count-chip">{plural(rows.length, 'shop')}</span>
+          <InfoTip label={`How the ${title.toLowerCase()} decides`} text={rule} /></h3><p className="agent-sub">{sub}</p></div></div>
+      {rows.length === 0 ? <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />{empty}</p>
+        : <ul className="card-rows">{rows.slice(0, SHOW).map((r) => <CardRow key={r.id} r={r} kind={kind} onSent={onSent} />)}</ul>}
+      <a className="view-all" href={to.view(kind)}>{more}{rows.length > SHOW ? ` (${rows.length})` : ''}<ArrowRight className="icon sm" aria-hidden="true" /></a>
+    </section>
+  )
+}
+
+// ---------- full pages ----------
+function RowMenu({ r, onOrderForShop, onNote }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const away = (e) => { if (!ref.current?.contains(e.target)) setOpen(false) }
+    document.addEventListener('mousedown', away)
+    return () => document.removeEventListener('mousedown', away)
+  }, [open])
+  const close = () => { setOpen(false); ref.current?.querySelector('.menu-btn')?.focus() }
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(r.text); onNote(`Message for ${r.shop} copied.`) } catch { onNote('Could not copy. Use Preview and select the text.', true) }
+    close()
+  }
+  return (
+    <div className="row-menu" ref={ref} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); close() } }}>
+      <button type="button" className="menu-btn" aria-haspopup="menu" aria-expanded={open} aria-label={`More for ${r.shop}`}
+        onClick={() => setOpen(!open)}><EllipsisVertical className="icon sm" aria-hidden="true" /></button>
+      {open && <div className="menu" role="menu" ref={(m) => m?.querySelector('[role=menuitem]')?.focus()}>
+        <a role="menuitem" href={to.shop(r.id)}><Store className="icon sm" aria-hidden="true" />Open shop</a>
+        {onOrderForShop && <button type="button" role="menuitem" onClick={() => { close(); onOrderForShop(r.id) }}>
+          <ShoppingCart className="icon sm" aria-hidden="true" />Take order for this shop</button>}
+        <button type="button" role="menuitem" onClick={copy}><Copy className="icon sm" aria-hidden="true" />Copy message</button>
+      </div>}
+    </div>
+  )
+}
+
+const VIEWS = {
+  reorder: {
+    Icon: RotateCcw, title: 'Reorder recommendations', sub: 'Shops that are due to reorder based on their order pattern.', unit: 'shop',
+    kpis: (rows) => {
+      const priced = rows.filter((r) => r.estimated_order_value != null)
+      return [
+        { Icon: Store, label: 'Shops to reorder', value: rows.length, tone: 'ok' },
+        { Icon: TriangleAlert, label: 'Overdue', value: rows.filter((r) => r.status === 'overdue').length, tone: 'bad' },
+        { Icon: Clock, label: 'Due soon', value: rows.filter((r) => r.status === 'due_soon').length, tone: 'warn' },
+        { Icon: ShoppingCart, label: 'Estimated order value', tone: 'info', sep: true, value: priced.length ? rupee(priced.reduce((s, r) => s + r.estimated_order_value, 0)) : '—',
+          note: priced.length && priced.length < rows.length ? `${rows.length - priced.length} shop${rows.length - priced.length === 1 ? '' : 's'} not priced` : 'Usual items at today\'s prices' },
+      ]
+    },
+    filters: [['all', 'All'], ['overdue', 'Overdue', (r) => r.status === 'overdue'], ['due_soon', 'Due soon', (r) => r.status === 'due_soon']],
+    sorts: [['late', 'Days late', (a, b) => (b.status === 'overdue') - (a.status === 'overdue') || b.overdue_days - a.overdue_days || (a.due_in_days ?? 0) - (b.due_in_days ?? 0)],
+      ['name', 'Shop name', (a, b) => a.shop.localeCompare(b.shop)],
+      ['value', 'Order value', (a, b) => (b.estimated_order_value ?? -1) - (a.estimated_order_value ?? -1)]],
+    cols: ['Shop', 'Last order', 'Usual frequency', 'Days status', 'Recommended action'],
+    cells: (r) => [
+      <td key="l"><span className="cell2"><b>{ago(r.days_since)}</b><small>{r.last_order_id
+        ? <a className="ln" href={to.order(r.last_order_id)}>{longDate(r.last_order_at)}</a>
+        : `${longDate(Date.now() - r.days_since * DAY)}, before using Bolo Order`}</small></span></td>,
+      <td key="f">Every {plural(r.usual_every_days, 'day')}</td>,
+      <td key="d"><span className="cell2"><StatusChip r={r} /><b className={r.status === 'due_soon' ? 't-ok' : 't-bad'}>{daysLine(r)}</b></span></td>,
+      <td key="a" className="act-cell"><span className="cell2">
+        <span>{r.status === 'due_soon' ? 'Prepare reorder' : 'Reorder your usual items'} ({est(r.estimated_order_value)})</span>
+        {r.item_names?.length > 0 && <small title={r.items}>{itemsLine(r.item_names)}</small>}
+        {r.context && <small className="t-bad">{r.context}</small>}</span></td>,
+    ],
+  },
+  collections: {
+    Icon: IndianRupee, title: 'Collections', sub: 'Shops with outstanding dues or approaching their credit limit, most urgent first.', unit: 'shop',
+    kpis: (rows) => [
+      { Icon: Store, label: 'Shops with dues', value: rows.length, tone: 'ok' },
+      { Icon: Wallet, label: 'Total due', value: rupee(rows.reduce((s, r) => s + r.dues, 0)), tone: 'info' },
+      { Icon: TriangleAlert, label: 'Overdue amount', value: rupee(rows.reduce((s, r) => s + (r.overdue || 0), 0)), tone: 'bad' },
+      { Icon: Gauge, label: 'Near credit limit', value: rows.filter((r) => r.near_limit).length, tone: 'warn', note: '80% or more used' },
+    ],
+    filters: [['all', 'All'], ...Object.entries(SHORT).map(([k, l]) => [k, l, (r) => r.category_key === k])],
+    sorts: [['priority', 'Priority', () => 0], ['amount', 'Amount', (a, b) => b.dues - a.dues],
+      ['credit', 'Credit used', (a, b) => (b.credit_used_pct ?? -1) - (a.credit_used_pct ?? -1)]],
+    cols: ['Shop', 'Dues', 'Overdue', 'Credit used', 'Category', 'Suggested action'],
+    cells: (r) => [
+      <td key="d" className="num"><a className="ln money" href={to.dues(r.id)} title="Open the dues ledger">{rupee(r.dues)}</a></td>,
+      <td key="o" className="num">{r.overdue > 0 ? <b className="t-bad">{rupee(r.overdue)}</b> : <span className="mute">None</span>}</td>,
+      <td key="c">{r.credit_used_pct != null ? <a className="bar-ln" href={to.risk()} title="Open the credit risk list"><CreditBar pct={r.credit_used_pct} /></a> : '—'}</td>,
+      <td key="k"><CatChip r={r} /></td>,
+      <td key="a" className="act-cell"><span className="cell2"><span>{r.suggested_action}</span>
+        {r.reorder_late_days != null && <small>Also {r.reorder_late_days ? `${plural(r.reorder_late_days, 'day')} late` : 'due'} to reorder</small>}</span></td>,
+    ],
+  },
+}
+
+function TableRow({ r, kind, cfg, onSent, onOrderForShop, onNote }) {
+  const [open, setOpen] = useState(false)
+  const id = `msg-full-${kind}-${r.id}`
+  return (
+    <>
+      <tr className={open ? 'open' : ''}>
+        <td><span className="shop-cell"><ShopIcon /><span className="cell2"><a className="shop-ln" href={to.shop(r.id)}>{r.shop}</a>
+          {r.area && <small>{r.area}</small>}</span></span></td>
+        {cfg.cells(r)}
+        <td className="row-acts"><span>
+          <SendButton kind={kind} rid={r.id} shop={r.shop} draft={r} lastAt={r.last_reminder_at} onSent={onSent} />
+          <PreviewBtn open={open} id={id} onClick={() => setOpen(!open)} />
+          <RowMenu r={r} onOrderForShop={onOrderForShop} onNote={onNote} /></span></td>
+      </tr>
+      <tr className="msg-row" hidden={!open}><td colSpan={cfg.cols.length + 1}><Message r={r} id={id} open={open} /></td></tr>
+    </>
+  )
+}
+
+function FullView({ kind, rows, rule, onSent, onOrderForShop, onNote }) {
+  const cfg = VIEWS[kind]
+  const [filter, setFilter] = useState('all')
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState(cfg.sorts[0][0])
+  const counts = Object.fromEntries(cfg.filters.map(([k, , fn]) => [k, fn ? rows.filter(fn).length : rows.length]))
+  const shown = useMemo(() => {
+    const fn = cfg.filters.find(([k]) => k === filter)?.[2]
+    const needle = q.trim().toLowerCase()
+    const cmp = (cfg.sorts.find(([k]) => k === sort) || cfg.sorts[0])[2]
+    return rows.filter((r) => (!fn || fn(r)) && (!needle || `${r.shop} ${r.area || ''}`.toLowerCase().includes(needle))).sort(cmp)
+  }, [rows, filter, q, sort, cfg])
+  const { Icon } = cfg
+  return (
+    <div className="full-view">
+      <nav className="crumbs" aria-label="Breadcrumb"><a className="back-ln" href={to.view()}><ArrowLeft className="icon sm" aria-hidden="true" />Agents</a></nav>
+      <div className="page-head"><span className="big-ic lg" aria-hidden="true"><Icon className="icon" /></span>
+        <div><h2>{cfg.title}</h2><p className="agent-sub">{cfg.sub} <InfoTip label="How this list is decided" text={rule} /></p></div></div>
+      <div className="ag-kpis">{cfg.kpis(rows).map((k) => (
+        <div key={k.label} className={'ag-kpi t-' + k.tone + (k.sep ? ' sep' : '')}><span className="kpi-ic" aria-hidden="true"><k.Icon className="icon" /></span>
+          <div><b>{k.value}</b><span>{k.label}</span>{k.note && <small>{k.note}</small>}</div></div>))}</div>
+      <div className="tools">
+        <span className="pills ag-pills" role="group" aria-label="Filter">{cfg.filters.filter(([k]) => k === 'all' || counts[k] > 0 || kind === 'reorder').map(([k, l]) => (
+          <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l} ({counts[k]})</button>))}</span>
+        <label className="search"><Search className="icon sm" aria-hidden="true" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)}
+          placeholder="Search shop…" aria-label="Search shop" /></label>
+        <label className="sort">Sort by:<select value={sort} onChange={(e) => setSort(e.target.value)}>
+          {cfg.sorts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+      </div>
+      <div className="ag-table-wrap">
+        <table className="ag-table">
+          <thead><tr>{cfg.cols.map((c) => <th key={c} className={['Dues', 'Overdue'].includes(c) ? 'num' : ''}>{c}</th>)}<th><span className="sr-only">Actions</span></th></tr></thead>
+          <tbody>{shown.map((r) => <TableRow key={r.id} r={r} kind={kind} cfg={cfg} onSent={onSent} onOrderForShop={onOrderForShop} onNote={onNote} />)}</tbody>
+        </table>
+        {shown.length === 0 && <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />{rows.length ? 'No shop matches. Clear the search or filter.' : 'Nothing here right now.'}</p>}
+        <p className="showing">{shown.length ? `Showing 1–${shown.length} of ${plural(shown.length, cfg.unit)}` : 'Showing 0 shops'}
+          {shown.length !== rows.length && ` (${rows.length} in all)`}</p>
+      </div>
+    </div>
+  )
 }
 
 // Distributor agents. They look and suggest; staff approve and press send. Nothing changes orders or money.
-export default function Agents({ tick }) {
+export default function Agents({ tick, onOrderForShop }) {
   const { params } = useRoute()
-  const view = COLUMNS[params.view] ? params.view : null
+  const view = VIEWS[params.view] ? params.view : null
   const [board, setBoard] = useState(null)
   const [err, setErr] = useState('')
   const [note, setNote] = useState(null)
@@ -246,38 +409,47 @@ export default function Agents({ tick }) {
   const onSent = useCallback((rid, kind, failed) => {
     if (failed) { setNote({ bad: true, text: `WhatsApp opened, but the reminder wasn't logged: ${failed}` }); return }
     const at = new Date().toISOString()
-    const mark = (rows) => rows.map((r) => (r.id === rid ? { ...r, last_reminder_at: at } : r))
-    setBoard((b) => b && { ...b, [kind]: mark(b[kind]) })  // show "Sent today" at once, then refresh the ranking
+    const mark = (rows) => (rows || []).map((r) => (r.id === rid ? { ...r, last_reminder_at: at } : r))
+    setBoard((b) => b && (kind === 'reorder' ? { ...b, reorder: mark(b.reorder), reorder_soon: mark(b.reorder_soon) } : { ...b, [kind]: mark(b[kind]) }))
     setNote(null)
     load()
   }, [load])
+  const onNote = useCallback((text, bad = false) => setNote({ text, bad }), [])
 
-  const cols = useMemo(() => Object.entries(COLUMNS).map(([id, c]) => ({ id, ...c, rows: board?.[c.key] || [], rule: board?.rules?.[id] || '' })), [board])
+  const lists = useMemo(() => ({
+    reorder: [...(board?.reorder || []), ...(board?.reorder_soon || [])],
+    collections: board?.collections || [],
+  }), [board])
+  const byId = useMemo(() => Object.fromEntries(Object.entries(lists).map(([k, rows]) => [k, Object.fromEntries(rows.map((r) => [r.id, r]))])), [lists])
 
-  const lists = !board ? (err ? <Panel><p className="bad" role="alert">{err}</p><button type="button" className="small" onClick={load}>Try again</button></Panel>
-    : <Panel><p className="sub">Loading the agents…</p></Panel>) : null
+  const loading = !board ? (err ? <div className="ag-card"><p className="bad" role="alert">{err}</p><button type="button" className="small" onClick={load}>Try again</button></div>
+    : <div className="ag-card"><p className="sub">Loading the agents…</p></div>) : null
+  const flash = note && <p className={'ag-note' + (note.bad ? ' bad' : '')} role={note.bad ? 'alert' : 'status'}>{note.text}</p>
 
   if (view) {
-    const c = cols.find((x) => x.id === view)
     return (
       <div className="agents">
-        <a className="back-ln" href={to.view()}><ArrowLeft className="icon sm" aria-hidden="true" />Back to agents</a>
-        {note && <p className={note.bad ? 'bad' : 'sub'} role="alert">{note.text}</p>}
-        {lists || <Column {...c} onSent={onSent} full />}
+        {flash}
+        {loading || <FullView key={view} kind={view} rows={lists[view]} rule={board.rules?.[view]} onSent={onSent} onOrderForShop={onOrderForShop} onNote={onNote} />}
       </div>
     )
   }
 
   return (
     <div className="agents">
+      <div className="page-title"><h2>Agents</h2><p>AI agents that help you manage orders, reorders and collections</p></div>
+      {flash}
+      {board && err && <p className="bad" role="alert">{err}</p>}
       <div className="agents-top">
         <Copilot />
-        {board ? <NextActions items={board.next_actions || []} rule={board.rules?.next_actions || ''} onSent={onSent} /> : lists}
+        {board ? <PriorityActions items={board.next_actions || []} rule={board.rules?.next_actions} byId={byId} onSent={onSent} /> : loading}
       </div>
-      {note && <p className={note.bad ? 'bad' : 'sub'} role="alert">{note.text}</p>}
-      {board && err && <p className="bad" role="alert">{err}</p>}
-      {board && <div className="agent-cols">{cols.map((c) => <Column key={c.id} {...c} onSent={onSent} />)}</div>}
+      {board && <div className="agent-cols">
+        <AgentCard kind="reorder" Icon={RotateCcw} title="Reorder agent" sub="Shops that are due to reorder based on their order pattern"
+          rows={lists.reorder} rule={board.rules?.reorder} empty="Every shop is on its usual rhythm." onSent={onSent} more="View all reorder recommendations" />
+        <AgentCard kind="collections" Icon={IndianRupee} title="Collections helper" sub="Shops with outstanding dues or approaching credit limit"
+          rows={lists.collections} rule={board.rules?.collections} empty="No dues right now." onSent={onSent} more="View all collections" />
+      </div>}
     </div>
   )
 }
-

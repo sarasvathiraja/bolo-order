@@ -1,68 +1,180 @@
-/* Agents screen: next best actions, co-pilot conversation, linked agent rows, full views. Builds on shell.css. */
-.app .agents-top { display: grid; gap: 16px; align-items: start }
-@media (min-width: 1280px) { .app .agents-top { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) } }
-
-/* links inside agent content */
-.app .agents a.ln, .app .agents a.shop-ln, .app .agents a.head-ln, .app .agents a.back-ln {
-  color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; border-radius: 4px }
-.app .agents a.ln:hover, .app .agents a.shop-ln:hover, .app .agents a.head-ln:hover, .app .agents a.back-ln:hover {
-  color: var(--primary); text-decoration-color: currentColor }
-.app .agents a.ln:active, .app .agents a.shop-ln:active, .app .agents a.head-ln:active { color: var(--primaryHover) }
-.app .agents a:focus-visible, .app .agents .info-btn:focus-visible { outline: 2px solid var(--info); outline-offset: 2px }
-.app .agents a.ln.t-bad, .app .agents .t-bad { color: var(--bad) }
-.app .agents a.shop-ln { font-weight: 600; font-size: 15px; text-decoration-color: transparent }
-.app .agents a.shop-ln:hover { text-decoration-color: currentColor }
-.app .agents a.head-ln { display: inline-flex; align-items: center; gap: 8px; text-decoration: none }
-.app .agents a.head-ln .count { font-weight: 400 }
-.app .agents a.back-ln { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; justify-self: start; text-decoration: none; padding: 4px 2px }
+/* Agents screen: co-pilot hero, priority actions, agent cards and full list pages. Builds on shell.css tokens. */
+.app .agents { display: grid; gap: 18px; min-width: 0 }
+.app .agents .page-title h2 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -.01em }
+.app .agents .page-title p { margin: 2px 0 0; color: var(--mute); font-size: 14.5px }
+.app .ag-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; box-shadow: var(--shadow); min-width: 0 }
+.app .agents h3 { margin: 0; font-size: 18px; font-weight: 650; display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap }
+.app .card-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap }
+.app .card-head > h3 { align-self: center }
+.app .head-ic { color: var(--primary); width: 22px; height: 22px; align-self: center }
+.app .big-ic { width: 42px; height: 42px; border-radius: 12px; background: var(--primarySoft); color: var(--primary); display: grid; place-items: center; flex: none }
+.app .big-ic.lg { width: 56px; height: 56px; border-radius: 14px } .app .big-ic.lg .icon { width: 26px; height: 26px }
+.app .count-chip { font-size: 13px; font-weight: 500; padding: 2px 12px; border-radius: var(--pill); background: var(--primarySoft); color: var(--primary) }
+.app .count-chip.gold { background: var(--goldBg); color: var(--goldInk) }
+.app .agent-sub { margin: 4px 0 0; color: var(--mute); font-size: 13.5px }
+.app .chip.gold { background: var(--goldBg); color: var(--goldInk) }
+.app .agents .t-ok { color: var(--ok) } .app .agents .t-bad { color: var(--bad) } .app .agents .mute { color: var(--mute) }
 .app .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 
-/* info tips */
-.app .agents .info-btn { background: transparent; color: var(--mute); min-height: 28px; min-width: 28px; padding: 0; border-radius: 999px; display: inline-grid; place-items: center }
-.app .agents .info-btn:hover, .app .agents .info-btn[aria-expanded=true] { background: var(--surface2); color: var(--ink) }
-.app .agents .sec-head { flex-wrap: wrap }
-.app .agents .rule-note { flex-basis: 100%; margin: 4px 0 0; font-size: 13px; color: var(--mute); background: var(--surface2); border-radius: 10px; padding: 8px 12px; line-height: 1.45 }
+/* layout: hero row and agent row; stack on narrow screens */
+.app .agents-top, .app .agent-cols { display: grid; gap: 18px; align-items: stretch }
+@media (min-width: 1180px) {
+  .app .agents-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) }
+  .app .agent-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+}
 
-/* co-pilot conversation */
+/* links */
+.app .agents a.ln, .app .agents a.shop-ln, .app .agents a.head-ln, .app .agents a.back-ln, .app .agents a.view-all {
+  color: inherit; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; border-radius: 4px }
+.app .agents a.ln { text-decoration-color: var(--line) }
+.app .agents a.ln:hover, .app .agents a.shop-ln:hover, .app .agents a.head-ln:hover, .app .agents a.back-ln:hover { color: var(--primary); text-decoration-color: currentColor }
+.app .agents a:active { color: var(--primaryHover) }
+.app .agents a:focus-visible, .app .agents button:focus-visible, .app .agents input:focus-visible, .app .agents select:focus-visible {
+  outline: 2px solid var(--primary); outline-offset: 2px }
+.app .agents a.shop-ln { font-weight: 600; font-size: 15.5px }
+.app .agents a.view-all { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; color: var(--primary); font-weight: 600; font-size: 14.5px;
+  text-decoration-color: currentColor }
+.app .agents a.view-all:hover { color: var(--primaryHover) } .app .agents a.view-all:hover .icon { transform: translateX(2px) }
+.app .agents a.view-all .icon { transition: transform .15s }
+.app .agents a.back-ln { display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; padding: 4px 6px 4px 2px }
+.app .agents a.bar-ln { color: inherit; text-decoration: none; display: inline-block; border-radius: 6px }
+.app .agents a.bar-ln:hover .credit-bar b { color: var(--primary); text-decoration: underline }
+
+/* info tips */
+.app .agents .info-btn { background: transparent; color: var(--mute); min-height: 28px; min-width: 28px; padding: 0; border-radius: 999px; display: inline-grid; place-items: center; vertical-align: middle }
+.app .agents .info-btn:hover, .app .agents .info-btn[aria-expanded=true] { background: var(--surface2); color: var(--ink) }
+.app .agents .rule-note { flex-basis: 100%; margin: 6px 0 0; font-size: 13px; font-weight: 400; color: var(--mute); background: var(--surface2); border-radius: 10px; padding: 8px 12px; line-height: 1.45 }
+
+/* co-pilot hero */
+.app .copilot-hero { background: linear-gradient(160deg, #eef6f0 0%, #f6faf5 55%, #ffffff 100%); display: grid; gap: 14px; align-content: start }
+.app .copilot-head { display: flex; align-items: center; gap: 10px }
+.app .copilot-head .mark { width: 40px; height: 40px; border-radius: 12px; background: var(--primary); color: #fff; display: grid; place-items: center }
+.app .ai-chip { font-size: 11.5px; font-weight: 600; color: var(--primary); border: 1px solid #a9cdb7; background: #fff; border-radius: 6px; padding: 0 6px }
 .app .copilot-head .clear-btn { margin-left: auto }
-.app .conv { display: grid; gap: 12px; margin-top: 12px }
-.app .conv-empty { margin: 0; color: var(--mute); font-size: 13.5px }
+.app .hero-q { margin: 0; font-size: 25px; font-weight: 650; letter-spacing: -.01em; line-height: 1.2 }
+.app .copilot-hero .ask { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: var(--pill); padding: 4px 4px 4px 16px;
+  box-shadow: 0 2px 8px rgba(14, 95, 55, .06); transition: border-color .15s, box-shadow .15s }
+.app .copilot-hero .ask:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primarySoft) }
+.app .copilot-hero .ask input { flex: 1; min-width: 0; border: 0; min-height: 44px; padding: 0 4px; background: transparent; outline: none }
+.app .copilot-hero .ask input:focus-visible { outline: none }
+.app .ask-mic { color: var(--mute); flex: none }
+.app .send-round { width: 44px; min-width: 44px; height: 44px; padding: 0; border-radius: 999px }
+.app .send-round:active:not(:disabled) { transform: scale(.95) }
+.app .copilot-hero .qs { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 }
+.app .copilot-hero .qs button { background: #fff; border: 1px solid var(--line); font-size: 14px; min-height: 40px; padding: 4px 14px; box-shadow: var(--shadow) }
+.app .copilot-hero .qs button .icon { color: var(--primary) }
+.app .copilot-hero .qs button:hover:not(:disabled) { border-color: var(--primary); background: var(--tint) }
+.app .copilot-hero .qs button:active:not(:disabled) { background: var(--primarySoft) }
+.app .copilot-hero .qs button:disabled { opacity: .6 }
+.app .copilot-hero .readonly { display: flex; align-items: center; gap: 6px; color: var(--mute); font-size: 12.5px; margin: 0 }
+.app .conv { display: grid; gap: 12px; max-height: 460px; overflow-y: auto; padding: 12px 2px 0 0; border-top: 1px solid var(--line) }
 .app .turn { display: grid; gap: 0 }
 .app .turn .you { margin: 0; justify-self: end; background: var(--me); border-radius: 14px 14px 4px 14px; padding: 6px 12px; font-size: 14px; max-width: 85% }
-.app .turn .answer { margin-top: 8px }
+.app .turn .answer { margin-top: 8px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px }
 .app .turn.pending .sub { margin: 8px 0 0 }
 .app .res-scroll { overflow-x: auto }
-.app .qs button:disabled { opacity: .6 }
 
-/* next best actions */
-.app .nba { display: grid; gap: 10px; align-content: start; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; box-shadow: var(--shadow) }
-.app .nba-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 }
-.app .nba-item { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px 10px; padding: 12px 0; border-top: 1px solid var(--line) }
-.app .nba-item:first-child { border-top: 0; padding-top: 4px }
-.app .nba-item .rank { width: 24px; height: 24px; border-radius: 999px; background: var(--primarySoft); color: var(--primary); font-size: 12.5px; font-weight: 600; display: grid; place-items: center }
-.app .nba-body { display: grid; gap: 2px } .app .nba-body b { font-size: 15px; font-weight: 600 }
-.app .nba-body span { font-size: 13px; color: var(--mute) }
-.app .nba-acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 6px }
-.app .nba-acts .shop-open { display: inline-flex; align-items: center; gap: 4px; font-size: 13px }
-.app .btn-wa.big { min-height: 36px; font-size: 13.5px; padding: 4px 14px }
+/* priority actions */
+.app .nba { display: grid; gap: 8px; align-content: start }
+.app .nba-list { list-style: none; margin: 0; padding: 0 }
+.app .nba-item { display: grid; grid-template-columns: 28px 34px minmax(0, 1fr) minmax(120px, auto) auto; gap: 10px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line) }
+.app .nba-item:first-child { border-top: 0 }
+.app .rank { width: 28px; height: 28px; border-radius: 999px; font-size: 13px; font-weight: 650; display: grid; place-items: center; background: var(--primarySoft); color: var(--primary) }
+.app .rank.r1 { background: var(--badBg); color: var(--bad) } .app .rank.r2 { background: var(--goldBg); color: var(--goldInk) }
+.app .kind-ic, .app .shop-ic { width: 34px; height: 34px; border-radius: 10px; background: var(--surface2); color: var(--primary); display: grid; place-items: center; flex: none }
+.app .nba-body { display: grid; gap: 2px; min-width: 0 } .app .nba-body span { font-size: 13px; color: var(--mute) }
+.app .nba-amt { display: grid; gap: 4px; justify-items: start } .app .nba-amt b { font-size: 15px; font-weight: 650; white-space: nowrap }
+.app .nba-amt .small-line { font-size: 13px }
+.app .nba-amt .credit-bar { grid-template-columns: 80px auto }
+.app .nba-acts { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap }
 
-/* agent rows */
-.app .agent-row .who { gap: 3px }
-.app .agent-row .title-line { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center }
-.app .agent-row .ag-meta { font-size: 13px; color: var(--mute) }
-.app .agent-row .ctx { justify-self: start; margin-top: 2px }
-.app .agent-row .next-step { font-size: 13px; color: var(--ink); font-weight: 500 }
-.app .send-wrap { display: grid; justify-items: end; gap: 4px; align-self: start }
-.app .sent-note { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ok); white-space: nowrap }
-.app .btn-wa:active { background: #12703a }
-.app .btn-wa:focus-visible { outline: 2px solid var(--info); outline-offset: 2px }
-.app .agent-col.full .agent-row { padding: 14px 18px }
-.app .agent-col.full .agent-row .draft-box.closed .draft { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+/* WhatsApp send + preview */
+.app .send-wrap { display: inline-grid; justify-items: center; gap: 2px }
+.app .sent-note { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ok); white-space: nowrap }
+.app .agents .btn-wa { background: var(--primary); color: #fff; font-weight: 600; min-height: 34px; padding: 4px 14px; white-space: nowrap }
+.app .agents .btn-wa:hover { background: var(--primaryHover) } .app .agents .btn-wa:active { transform: translateY(1px); background: #083a21 }
+.app .agents .button.ghost, .app .agents button.ghost { background: #fff; border: 1px solid var(--line); min-height: 34px; white-space: nowrap; color: var(--ink) }
+.app .agents .button.ghost:hover, .app .agents button.ghost:hover { border-color: var(--primary); background: var(--tint) }
+.app .agents .button.ghost:active, .app .agents button.ghost:active, .app .prev-btn[aria-expanded=true] { background: var(--primarySoft) }
+.app .msg-preview { grid-column: 1 / -1; display: grid; gap: 4px }
+.app .msg-preview .draft { margin: 0; background: var(--me); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap }
+.app .msg-preview small { font-size: 12px }
 
+/* agent cards */
+.app .agent-card { display: grid; gap: 4px; align-content: start }
+.app .card-rows { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line) }
+.app .card-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; gap: 8px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line) }
+.app .card-row .shop-ic { width: 38px; height: 38px }
+.app .cr-main { display: grid; gap: 3px; min-width: 0 }
+.app .title-line { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center }
+.app .ag-meta { font-size: 13px; color: var(--mute) } .app .ag-meta .sep { font-style: normal; color: var(--line); margin: 0 8px }
+.app .cr-stat { font-size: 14px; white-space: nowrap; text-align: right } .app .cr-stat b { font-weight: 650 }
+.app .cr-acts { display: flex; gap: 8px; align-items: center }
+.app .agents .empty { display: flex; gap: 8px; align-items: center; color: var(--mute); background: var(--surface2); border-radius: 12px; padding: 14px 16px; margin: 12px 0 0 }
+
+/* full pages */
+.app .full-view { display: grid; gap: 18px; min-width: 0 }
+.app .crumbs { display: flex; align-items: center; gap: 6px }
+.app .page-head { display: flex; gap: 14px; align-items: center }
+.app .page-head h2 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -.01em }
+.app .ag-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px }
+.app .ag-kpi { display: flex; gap: 14px; align-items: center; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; background: var(--card); box-shadow: var(--shadow) }
+.app .ag-kpi div { display: grid; gap: 2px } .app .ag-kpi b { font-size: 26px; font-weight: 650; line-height: 1.1 }
+.app .ag-kpi span:not(.kpi-ic) { font-size: 14px; color: var(--mute) } .app .ag-kpi small { font-size: 12px }
+.app .ag-kpi .kpi-ic { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; flex: none }
+.app .ag-kpi.t-ok { background: linear-gradient(135deg, #eef6f0, #fff) } .app .ag-kpi.t-ok .kpi-ic { background: var(--primarySoft); color: var(--primary) }
+.app .ag-kpi.t-bad { background: linear-gradient(135deg, #fdf1ef, #fff) } .app .ag-kpi.t-bad .kpi-ic { background: var(--badBg); color: var(--bad) }
+.app .ag-kpi.t-warn { background: linear-gradient(135deg, #fbf5e2, #fff) } .app .ag-kpi.t-warn .kpi-ic { background: var(--goldBg); color: #b7791f }
+.app .ag-kpi.t-info .kpi-ic { background: var(--primarySoft); color: var(--primary) }
+.app .tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
+.app .ag-pills { background: transparent; padding: 0; gap: 8px; flex-wrap: wrap }
+.app .ag-pills button { border: 1px solid var(--line); background: #fff; min-height: 38px; padding: 2px 16px; font-size: 14px }
+.app .ag-pills button:hover { border-color: var(--primary) }
+.app .ag-pills button[aria-pressed=true] { border-color: var(--primary); background: var(--primary); color: #fff }
+.app .tools .search { margin-left: auto; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--pill); padding: 0 14px; background: #fff; min-width: 240px }
+.app .tools .search:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primarySoft) }
+.app .tools .search .icon { color: var(--mute) }
+.app .tools .search input { border: 0; min-height: 38px; flex: 1; padding: 0; outline: none; background: transparent }
+.app .tools .sort { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--mute) }
+.app .tools .sort select { border-radius: var(--pill); padding: 0 12px; color: var(--ink); font-weight: 500 }
+.app .ag-table-wrap { background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow-x: auto }
+.app .ag-table { width: 100%; border-collapse: collapse; min-width: 980px; font-size: 14px }
+.app .ag-table th { text-align: left; font-weight: 600; font-size: 13.5px; background: var(--surface2); padding: 12px 14px; white-space: nowrap }
+.app .ag-table td { padding: 14px; border-top: 1px solid var(--line); vertical-align: middle }
+.app .ag-table .num { text-align: right; white-space: nowrap }
+.app .ag-table tbody tr:not(.msg-row):hover { background: var(--tint) }
+.app .ag-table tr.open td { background: var(--tint) }
+.app .ag-table tr.msg-row td { border-top: 0; background: var(--tint); padding-top: 0 }
+.app .shop-cell { display: flex; gap: 10px; align-items: center; min-width: 170px }
+.app .cell2 { display: grid; gap: 3px } .app .cell2 small { font-size: 12.5px }
+.app .cell2 .chip { justify-self: start }
+.app .act-cell { min-width: 200px; max-width: 280px }
+.app .row-acts > span { display: flex; gap: 8px; align-items: center; justify-content: flex-end }
+.app .showing { margin: 0; padding: 12px 16px; color: var(--mute); font-size: 13.5px; border-top: 1px solid var(--line) }
+.app .ag-table-wrap .empty { margin: 12px 16px 0 }
+.app .ag-note { margin: 0; font-size: 13.5px; background: var(--okBg); color: var(--ok); border-radius: 10px; padding: 8px 12px }
+.app .ag-note.bad { background: var(--badBg); color: var(--bad) }
+
+/* row menu */
+.app .row-menu { position: relative }
+.app .menu-btn { width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; background: transparent; border-radius: 999px }
+.app .menu-btn:hover, .app .menu-btn[aria-expanded=true] { background: var(--surface2) }
+.app .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadowUp);
+  padding: 6px; display: grid; min-width: 220px }
+.app .menu [role=menuitem] { display: flex; align-items: center; gap: 8px; justify-content: flex-start; background: transparent; border-radius: 8px; padding: 8px 10px;
+  min-height: 36px; font-size: 14px; color: var(--ink); text-decoration: none; white-space: nowrap }
+.app .menu [role=menuitem]:hover, .app .menu [role=menuitem]:focus-visible { background: var(--tint); outline: none; color: var(--primary) }
+
+@media (max-width: 1100px) { .app .ag-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 @media (max-width: 760px) {
-  .app .agent-row { grid-template-columns: 1fr }
-  .app .send-wrap { justify-items: start }
-  .app .nba-item { grid-template-columns: 24px minmax(0, 1fr) }
+  .app .nba-item { grid-template-columns: 28px minmax(0, 1fr) auto } .app .nba-item .kind-ic { display: none }
+  .app .nba-acts { grid-column: 2 / -1; justify-content: flex-start }
+  .app .card-row { grid-template-columns: 38px minmax(0, 1fr) auto } .app .cr-acts { grid-column: 2 / -1 }
+  .app .tools .search { margin-left: 0; flex: 1; min-width: 0 }
+  .app .hero-q { font-size: 21px }
+  .app .ag-kpi b { font-size: 21px }
 }
-@media (pointer: coarse) { .app .agents .info-btn { min-height: 44px; min-width: 44px } .app .btn-wa { min-height: 44px } }
-.app .conv { max-height: 640px; overflow-y: auto; padding-right: 2px }
+@media (pointer: coarse) { .app .agents .info-btn { min-height: 44px; min-width: 44px } .app .agents .btn-wa, .app .agents .ghost, .app .menu-btn { min-height: 44px } }
+.app .agents [hidden] { display: none !important }
+.app .tools .search { flex: 0 1 320px; width: auto } .app .tools .sort { flex: none; width: auto; margin: 0 }
+@media (max-width: 760px) { .app .tools .search { flex: 1 1 100% } }
