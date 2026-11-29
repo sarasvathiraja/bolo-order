@@ -155,11 +155,19 @@ function Staff({ me }) {
   )
 }
 
+const SECTIONS = [['rules', 'Order rules'], ['products', 'Products'], ['payments', 'Payments'], ['staff', 'Staff'], ['system', 'System']]
+
+// One section at a time, picked from tabs, instead of one long page.
 export default function Setup(props) {
   const owner = props.me?.role === 'owner'
-  return <>
-    {owner ? <><OrderRules {...props} /><Catalogue {...props} /><Payments {...props} /><Staff me={props.me} /></>
-      : <p className="keynote">Settings are managed by the owner.</p>}
-    <SystemStatus status={props.status} />
-  </>
+  const [tab, setTab] = useState(owner ? 'rules' : 'system')
+  if (!owner) return <><p className="keynote">Settings are managed by the owner.</p><SystemStatus status={props.status} /></>
+  return <div className="setup">
+    <Segmented options={SECTIONS} value={tab} onChange={setTab} label="Setup section" className="views setup-tabs" />
+    {tab === 'rules' && <OrderRules {...props} />}
+    {tab === 'products' && <Catalogue {...props} />}
+    {tab === 'payments' && <Payments {...props} />}
+    {tab === 'staff' && <Staff me={props.me} />}
+    {tab === 'system' && <SystemStatus status={props.status} />}
+  </div>
 }

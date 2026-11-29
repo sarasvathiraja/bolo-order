@@ -100,3 +100,4 @@
 .app .agent-row .msg { grid-column: 1 / -1 }
 .app .agent-row .draft-box.closed .draft { display: none }
 .app .agent-row .draft-toggle { padding: 0; min-height: 24px }
+.app .setup { display: grid; gap: 16px } .app .setup-tabs { justify-self: start; flex-wrap: wrap }
