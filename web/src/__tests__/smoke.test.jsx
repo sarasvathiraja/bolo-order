@@ -66,3 +66,29 @@ test('agents tab: co-pilot answers and drafts show with send links', async () =>
   await settle()
   expect(el.querySelector('.answer').textContent).toContain('₹36,500')
 })
+
+test('today: home renders KPIs, sections, empty text and actions from the server', async () => {
+  const { default: Home } = await import('../desk/Home.jsx')
+  const H = {
+    role: 'manager', name: 'Vikram', title: 'Good evening, Vikram', sub: 'Decisions waiting for you and money to collect.',
+    kpis: [{ label: 'Waiting for your decision', value: '1', note: null, tone: 'bad' }, { label: 'Overdue dues', value: '₹1,06,000', note: '6 shops', tone: 'warn' }],
+    sections: [
+      { id: 'decide', title: 'Needs your decision', sub: 'Credit overrides and rejects.', empty: 'Nothing waiting.',
+        items: [{ title: 'BO-1002 · Gupta General Store', subtitle: 'Credit limit exceeded', chips: [{ text: 'Over by ₹7,300', tone: 'bad' }],
+          lines: ['Order ₹10,800 · Available ₹3,500'], draft: null,
+          actions: [{ kind: 'open_order', order_id: 'BO-1002', label: 'Open order' }, { kind: 'record_payment', retailer_id: 'r2', label: 'Record payment', amount_hint: 5000 }] }] },
+      { id: 'calls', title: 'Call back requested', sub: '', empty: 'No one is waiting for a call.', items: [] },
+    ],
+  }
+  vi.stubGlobal('fetch', vi.fn((url) => json(url === '/api/home' ? H : [])))
+  const opened = vi.fn()
+  act(() => root.render(<Home tick={0} onOpenOrder={opened} />))
+  await settle()
+  expect(el.querySelector('.home-head h3').textContent).toBe('Good evening, Vikram')
+  expect([...el.querySelectorAll('.kpi b')].map((b) => b.textContent)).toEqual(['1', '₹1,06,000'])
+  expect(el.textContent).toContain('Needs your decision')
+  expect(el.textContent).toContain('No one is waiting for a call.')
+  expect(el.querySelector('.pay-inline input')).not.toBeNull()
+  act(() => [...el.querySelectorAll('button')].find((b) => b.textContent === 'Open order').click())
+  expect(opened).toHaveBeenCalledWith('BO-1002')
+})

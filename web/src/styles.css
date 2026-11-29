@@ -243,3 +243,19 @@ pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10
 
 /* Secondary text (spoken words in the read-back, SKU codes) never below 12 px */
 .card small, .t small { font-size: 12px }
+
+/* ---------- Today: each person's own home ---------- */
+.home { display: grid; gap: 14px }
+.home-head h3 { margin: 0; font-size: 20px; font-weight: 600 } .home-head .sub { margin: 2px 0 0 }
+.kpis-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px }
+.kpi { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px }
+.kpi b { font-size: 22px; font-weight: 600; letter-spacing: -.01em } .kpi span { font-size: 13px; color: #545454 } .kpi small { font-size: 12px }
+.kpi.t-ok { border-left-color: var(--ok) } .kpi.t-warn { border-left-color: #e0a526 } .kpi.t-bad { border-left-color: var(--bad) } .kpi.t-info { border-left-color: var(--info) }
+.home-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
+.home-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; background: var(--card) }
+.home-card .row { display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap }
+.home-card .chips { display: flex; gap: 6px; flex-wrap: wrap } .home-card p { margin: 0; font-size: 14px }
+.home-card .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.pay-inline { display: flex; gap: 6px; align-items: center } .pay-inline input { width: 140px; min-height: 32px; border-radius: var(--pill) }
+@media (pointer: coarse) { .pay-inline input { min-height: 44px } }
+@media (max-width: 760px) { .kpis-row { grid-template-columns: repeat(2, minmax(0, 1fr)) } }

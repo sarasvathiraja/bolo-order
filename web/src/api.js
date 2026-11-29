@@ -73,6 +73,8 @@ export const api = {
   recordPayment: (rid, amount) => post(`/api/retailers/${rid}/payment`, { amount }),
   whatsapp: (rid) => request(`/api/retailers/${rid}/whatsapp`),
   nudge: (rid) => post(`/api/retailers/${rid}/nudge`),
+  // each person's own home ("Today"), built around their role
+  home: () => request('/api/home'),
   // agents (read-only; drafts open in the distributor's own WhatsApp)
   ask: (question) => post('/api/agents/copilot', { question }),
   reorderDue: () => request('/api/agents/reorder'),
