@@ -9,10 +9,7 @@
 .app .head-ic { color: var(--primary); width: 22px; height: 22px; align-self: center }
 .app .big-ic { width: 42px; height: 42px; border-radius: 12px; background: var(--primarySoft); color: var(--primary); display: grid; place-items: center; flex: none }
 .app .big-ic.lg { width: 56px; height: 56px; border-radius: 14px } .app .big-ic.lg .icon { width: 26px; height: 26px }
-.app .count-chip { font-size: 13px; font-weight: 500; padding: 2px 12px; border-radius: var(--pill); background: var(--primarySoft); color: var(--primary) }
-.app .count-chip.gold { background: var(--goldBg); color: var(--goldInk) }
 .app .agent-sub { margin: 4px 0 0; color: var(--mute); font-size: 13.5px }
-.app .chip.gold { background: var(--goldBg); color: var(--goldInk) }
 .app .agents .t-ok { color: var(--ok) } .app .agents .t-bad { color: var(--bad) } .app .agents .mute { color: var(--mute) }
 .app .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 
@@ -61,7 +58,7 @@
 .app .send-round { width: 44px; min-width: 44px; height: 44px; padding: 0; border-radius: 999px }
 .app .send-round:active:not(:disabled) { transform: scale(.95) }
 .app .copilot-hero .qs { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 }
-.app .copilot-hero .qs button { background: #fff; border: 1px solid var(--line); font-size: 14px; min-height: 40px; padding: 4px 14px; box-shadow: var(--shadow) }
+.app .copilot-hero .qs button { background: var(--card); border: 1px solid var(--line); font-size: var(--btn-fs-sm); min-height: var(--btn-h-sm); padding: 0 var(--btn-px-sm) }
 .app .copilot-hero .qs button .icon { color: var(--primary) }
 .app .copilot-hero .qs button:hover:not(:disabled) { border-color: var(--primary); background: var(--tint) }
 .app .copilot-hero .qs button:active:not(:disabled) { background: var(--primarySoft) }
@@ -91,10 +88,9 @@
 /* WhatsApp send + preview */
 .app .send-wrap { display: inline-grid; justify-items: center; gap: 2px }
 .app .sent-note { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ok); white-space: nowrap }
-.app .agents .btn-wa { background: var(--primary); color: #fff; font-weight: 600; min-height: 34px; padding: 4px 14px; white-space: nowrap }
-.app .agents .btn-wa:hover { background: var(--primaryHover) } .app .agents .btn-wa:active { transform: translateY(1px); background: #083a21 }
-.app .agents .button.ghost, .app .agents button.ghost { background: #fff; border: 1px solid var(--line); min-height: 34px; white-space: nowrap; color: var(--ink) }
-.app .agents .button.ghost:hover, .app .agents button.ghost:hover { border-color: var(--primary); background: var(--tint) }
+.app .agents .btn-wa { white-space: nowrap }
+
+.app .agents .button.ghost, .app .agents button.ghost { white-space: nowrap }
 .app .agents .button.ghost:active, .app .agents button.ghost:active, .app .prev-btn[aria-expanded=true] { background: var(--primarySoft) }
 .app .msg-preview { grid-column: 1 / -1; display: grid; gap: 4px }
 .app .msg-preview .draft { margin: 0; background: var(--me); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap }
@@ -128,7 +124,7 @@
 .app .ag-kpi.t-info .kpi-ic { background: var(--primarySoft); color: var(--primary) }
 .app .tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
 .app .ag-pills { background: transparent; padding: 0; gap: 8px; flex-wrap: wrap }
-.app .ag-pills button { border: 1px solid var(--line); background: #fff; min-height: 38px; padding: 2px 16px; font-size: 14px }
+.app .ag-pills button { border: 1px solid var(--line); background: var(--card); min-height: var(--btn-h-sm); padding: 0 14px; font-size: var(--btn-fs-sm) }
 .app .ag-pills button:hover { border-color: var(--primary) }
 .app .ag-pills button[aria-pressed=true] { border-color: var(--primary); background: var(--primary); color: #fff }
 .app .tools .search { margin-left: auto; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--pill); padding: 0 14px; background: #fff; min-width: 240px }
@@ -200,7 +196,7 @@
 .app .ask-bolo .assist-name { font-size: 12.5px; font-weight: 500; color: var(--mute) }
 .app .ask-bolo .agent-sub { margin: 0 }
 .app .ask-bolo .copilot-head .mark { width: 34px; height: 34px; border-radius: 10px }
-.app .ask-bolo .qs button { min-height: 36px; font-size: 13.5px }
+.app .ask-bolo .qs button { min-height: var(--btn-h-sm); font-size: var(--btn-fs-sm) }
 .app .ask-bolo .conv { max-height: 380px }
 .app .turn .bot { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; align-items: start; margin-top: 8px }
 .app .turn .bot .answer { margin-top: 0; max-width: 92% }
@@ -217,7 +213,7 @@
 .bolo-panel { position: fixed; right: 24px; bottom: 92px; z-index: 40; width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 120px); overflow: auto;
   border-radius: 20px; box-shadow: 0 24px 60px rgba(10,71,41,.25) }
 .bolo-panel .copilot-hero { margin: 0; border-radius: 20px }
-.bolo-panel .qs button { font-size: 13px; min-height: 36px }
+.bolo-panel .qs button { font-size: var(--btn-fs-sm); min-height: var(--btn-h-sm) }
 .bolo-panel .copilot-head { align-items: flex-start } .bolo-panel .bolo-close { margin-left: 4px }
 @media (max-width: 640px) { .bolo-fab .fab-label { display: none } .bolo-fab { width: 56px; padding: 0; justify-content: center } .bolo-fab .fab-mic { left: 30px } }
 .bolo-panel a { color: var(--primary); text-decoration-color: var(--primarySoft) } .bolo-panel a:hover { color: var(--rail) }

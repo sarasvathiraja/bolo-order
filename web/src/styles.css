@@ -5,8 +5,8 @@
   --ink: #121a15; --mute: #4d5c52; --line: #dbe2d6;
   --rail: #0a4729; --primary: #0e5f37; --primaryHover: #0a4729; --onPrimary: #ffffff; --primarySoft: #dcece2;
   --accent: #15803d; --gold: #f2c21b; --goldInk: #6b4f08; --goldBg: #f8efcf;
-  --ok: #15803d; --okBg: #dcece2; --warn: #8a6020; --warnBg: #f7ecd9; --bad: #b42318; --badBg: #fdecea;
-  --info: #0e5f37; --infoBg: #dcece2; --muteBg: #f2f5ef;
+  --ok: #15803d; --okBg: #dcece2; --warn: #6b4f08; --warnBg: #f8efcf; --bad: #b42318; --badBg: #fdecea;
+  --info: #1d5b9a; --infoBg: #e4eef9; --muteBg: #f2f5ef;
   --wa: #0e5f37; --chatBg: #f2f5ef; --me: #dcece2;
   --r: 14px; --pill: 999px;
   --shadow: 0 1px 2px rgba(18, 26, 21, .05), 0 3px 10px rgba(18, 26, 21, .04);
@@ -22,39 +22,63 @@ small { color: var(--mute) }
 .bad { color: var(--bad) }
 .n { text-align: right; white-space: nowrap }
 
-/* ---------- buttons ---------- */
-.button { color: var(--ink) } /* links styled as buttons, e.g. "Download template" */
-button, .button { font-size: 14px; min-height: 40px; border-radius: var(--pill); border: 0; background: var(--surface2);
-  padding: 6px 16px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  transition: background .15s, opacity .15s }
-button:hover, .button:hover { background: #e4e4e0 }
-button.p, .button.p { background: var(--primary); color: var(--onPrimary); font-weight: 500 }
-button.p:hover, .button.p:hover { background: var(--primaryHover) }
-button.wa { background: #25d366; color: #05301a; font-weight: 600 } button.wa:hover { background: #1fbd5b }
-button.small, .button.small { min-height: 30px; font-size: 12.5px; padding: 2px 12px }
-button:disabled { opacity: .4; cursor: default }
-button:focus-visible, select:focus-visible, input:focus-visible, .button:focus-visible { outline: 2px solid var(--info); outline-offset: 2px }
-.ghost { background: transparent; border: 1px solid var(--line) }
-input, select { border: 1px solid var(--line); border-radius: 10px; background: #fff; min-height: 38px; padding: 0 10px }
+/* ---------- buttons: three sizes (40 default, 32 .small, 48 .big/.lg) x three looks (primary, secondary, quiet) ----------
+   primary   = button.p (solid green)        secondary = plain button, .small, .ghost, .button (white, 1px line)
+   quiet     = .quiet / .link / icon buttons (no fill)   WhatsApp keeps its own green, same shape. */
+:root { --btn-h: 40px; --btn-h-sm: 32px; --btn-h-lg: 48px; --btn-px: 16px; --btn-px-sm: 12px; --btn-fs: 14px; --btn-fs-sm: 13px;
+  --btn-fw: 500; --btn-gap: 6px; --btn-ic: 16px; --waGreen: #25d366; --waGreenHover: #1fbd5b; --waInk: #05301a }
+button, .button { font-size: var(--btn-fs); font-weight: var(--btn-fw); line-height: 1.2; min-height: var(--btn-h); border-radius: var(--pill);
+  border: 1px solid transparent; background: transparent; color: var(--ink); padding: 0 var(--btn-px); cursor: pointer; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--btn-gap); transition: background .15s, border-color .15s, opacity .15s }
+/* secondary: the default look */
+button:not([class]):not([role]):not([aria-pressed]), button.small, button.ghost, button.sec, .button, button.signout {
+  background: var(--card); border-color: var(--line); color: var(--ink) }
+button:not([class]):not([role]):not([aria-pressed]):hover:not(:disabled), button.small:hover:not(:disabled), button.ghost:hover:not(:disabled),
+button.sec:hover:not(:disabled), .button:hover, button.signout:hover { background: var(--tint); border-color: var(--primary) }
+/* primary */
+button.p, .button.p { background: var(--primary); border-color: var(--primary); color: var(--onPrimary) }
+button.p:hover:not(:disabled), .button.p:hover { background: var(--primaryHover); border-color: var(--primaryHover) }
+/* WhatsApp: its own green, same shape and size as every other button */
+button.wa, .button.btn-wa, button.btn-wa, .wa-link { background: var(--waGreen); border-color: var(--waGreen); color: var(--waInk); font-weight: 600 }
+button.wa:hover, .button.btn-wa:hover, .wa-link:hover { background: var(--waGreenHover); border-color: var(--waGreenHover) }
+/* quiet: text only */
+button.quiet, .button.quiet { background: transparent; border-color: transparent; color: var(--primary) }
+button.quiet:hover:not(:disabled) { background: var(--primarySoft) }
+/* sizes */
+button.small, .button.small { min-height: var(--btn-h-sm); font-size: var(--btn-fs-sm); padding: 0 var(--btn-px-sm) }
+button.big, button.lg, .button.big { min-height: var(--btn-h-lg); font-size: 15px; padding: 0 22px }
+:is(button, .button) > .icon { width: var(--btn-ic); height: var(--btn-ic) }
+button:active:not(:disabled), .button:active { transform: translateY(1px) }
+button:disabled { opacity: .45; cursor: default }
+button:focus-visible, select:focus-visible, input:focus-visible, .button:focus-visible, a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px }
+.ghost { background: var(--card); border: 1px solid var(--line) }
+input, select { border: 1px solid var(--line); border-radius: 10px; background: #fff; min-height: var(--btn-h); padding: 0 12px }
 
 /* ---------- segmented controls: views (pill), tabs (underline), pills (filters), seg (language) ---------- */
-.views, .pills, .seg, .inline { display: inline-flex; gap: 4px; background: var(--surface); border-radius: var(--pill); padding: 4px }
-.views button, .pills button, .seg button, .inline button { background: transparent; min-height: 32px; font-size: 13.5px; padding: 2px 14px }
+.views, .pills, .seg, .inline { display: inline-flex; gap: 4px; background: var(--surface2); border-radius: var(--pill); padding: 4px }
+.views button, .pills button, .seg button, .inline button { background: transparent; border-color: transparent; min-height: var(--btn-h-sm); font-size: var(--btn-fs-sm); padding: 0 14px }
+.views button:hover:not([aria-pressed=true]), .pills button:hover:not([aria-pressed=true]), .seg button:hover:not([aria-pressed=true]), .inline button:hover:not([aria-pressed=true]) { background: var(--primarySoft) }
 .views button[aria-pressed=true], .pills button[aria-pressed=true], .seg button[aria-pressed=true], .inline button[aria-pressed=true] {
   background: var(--primary); color: var(--onPrimary) }
 .tabs { display: inline-flex; gap: 22px; border-bottom: 1px solid var(--line) }
-.tabs button { background: transparent; border-radius: 0; padding: 6px 2px; min-height: 40px; color: var(--mute); font-size: 15px;
+.tabs button { background: transparent; border: 0; border-radius: 0; padding: 6px 2px; min-height: 40px; color: var(--mute); font-size: 15px;
   border-bottom: 2px solid transparent; margin-bottom: -1px }
 .tabs button:hover { background: transparent; color: var(--ink) }
 .tabs button[aria-pressed=true] { color: var(--ink); border-bottom-color: var(--ink) }
-.badge { background: var(--bad); color: #fff; border-radius: var(--pill); padding: 0 7px; font-size: 11.5px; margin-left: 4px }
-.cnt { font-size: 11.5px; opacity: .6 }
-
-/* ---------- chips ---------- */
-.chip { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: var(--pill); white-space: nowrap; font-weight: 500 }
-.chip.ok { color: var(--ok); background: var(--okBg) } .chip.warn { color: var(--warn); background: var(--warnBg) }
-.chip.bad { color: var(--bad); background: var(--badBg) } .chip.info { color: var(--info); background: var(--infoBg) }
+/* ---------- chips: one look (24px pill, 12px text), five tones: ok, warn (gold), bad, info (blue), mute ---------- */
+.chip, .count-chip, .role, .rx-chip, .est, .band, .sec-head .count, .steps li {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: var(--pill);
+  font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; color: var(--mute); background: var(--muteBg) }
+.chip .icon, .count-chip .icon { width: 13px; height: 13px }
+.chip.ok, .t-ok.band, .count-chip { color: var(--ok); background: var(--okBg) }
+.chip.warn, .chip.gold, .count-chip.gold, .est, .band.t-warn { color: var(--goldInk); background: var(--goldBg) }
+.chip.bad, .band.t-bad { color: var(--bad); background: var(--badBg) }
+.chip.info { color: var(--info); background: var(--infoBg) }
 .chip.mute { color: var(--mute); background: var(--muteBg) }
+/* count badge (rail, tabs): small solid red pill */
+.badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--pill);
+  background: var(--bad); color: #fff; font-size: 11px; font-weight: 600; margin-left: 4px }
+.cnt { font-size: 12px; color: var(--mute); margin-left: 2px }
 
 /* ---------- page ---------- */
 .app { max-width: none; margin: 0; padding: 20px 24px }
@@ -71,8 +95,8 @@ input, select { border: 1px solid var(--line); border-radius: 10px; background: 
 /* ---------- panels ---------- */
 .desk { display: grid; gap: 16px }
 .deskhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 4px 2px 0 }
-.deskhead h2 { margin: 0; font-size: 20px; font-weight: 600 } .deskhead .sub { margin: 2px 0 0 }
-.panel { background: var(--surface); border-radius: var(--r); padding: 18px 20px; border: 1px solid var(--line); box-shadow: var(--shadow) }
+.deskhead h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em } .deskhead .sub { margin: 2px 0 0 }
+.panel { background: var(--surface); border-radius: var(--r); padding: 20px; border: 1px solid var(--line); box-shadow: var(--shadow) }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px }
 .panel h2 { font-size: 17px; font-weight: 600; margin: 0 }
 .panel h3 { font-size: 15px; font-weight: 600; margin: 18px 0 4px }
@@ -151,7 +175,7 @@ pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10
 /* Chat-bubble text is a little darker than --mute: bubbles are tinted, and these must stay readable (4.5:1) */
 .meta { display: flex; gap: 6px; justify-content: flex-end; align-items: center; font-size: 12.5px; color: #545454; margin-top: 2px }
 .ticks { color: #1565a8; letter-spacing: -3px; font-weight: 600 }
-.lnk { min-height: 32px; font-size: 12.5px; padding: 0 10px; background: transparent; color: #2440b3; margin-right: auto }
+.lnk { min-height: var(--btn-h-sm); font-size: var(--btn-fs-sm); padding: 0 10px; background: transparent; color: var(--info); margin-right: auto }
 .vnote { display: flex; align-items: center; gap: 8px; min-width: 210px; margin-bottom: 4px }
 .play { width: 30px; height: 30px; border-radius: 50%; background: var(--wa); color: #fff; display: grid; place-items: center; font-size: 12px }
 .wave { display: flex; gap: 2px; align-items: center; height: 20px; flex: 1 } .wave i { width: 3px; background: #7aa88f; border-radius: 2px }
@@ -163,17 +187,17 @@ pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10
 .sum { font-size: 12.5px; margin-top: 6px; color: var(--mute) } .sum b { color: var(--ink) }
 .msg .btns button { flex: 1 }
 .pay { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; margin-top: 8px; white-space: normal }
-.pay .button { min-height: 42px } .pay img { grid-row: span 2; border-radius: 8px; background: #fff } .pay small { font-size: 11.5px }
+.pay .button { min-height: var(--btn-h) } .pay img { grid-row: span 2; border-radius: 8px; background: #fff } .pay small { font-size: 11.5px }
 .note { font-size: 12px; color: var(--mute); padding: 6px 14px }
 .samples { padding: 8px 12px; border-top: 1px solid var(--line) }
-.samples-toggle { min-height: 34px; font-size: 13px; width: 100% }
+.samples-toggle { min-height: var(--btn-h-sm); font-size: var(--btn-fs-sm); width: 100%; background: var(--surface2) }
 .sample-menu { max-height: 230px; overflow-y: auto; padding-top: 6px }
 .sample-menu small { display: block; margin: 6px 0 4px; font-weight: 600 }
-.sample-row { display: flex; gap: 6px; flex-wrap: wrap } .sample-row button { font-size: 12.5px; min-height: 30px; padding: 2px 12px }
+.sample-row { display: flex; gap: 6px; flex-wrap: wrap } .sample-row button { font-size: var(--btn-fs-sm); min-height: var(--btn-h-sm); padding: 0 var(--btn-px-sm) }
 .bar { display: flex; gap: 8px; padding: 10px 12px 6px; border-top: 1px solid var(--line); align-items: center }
 .bar input { flex: 1; min-width: 0; border-radius: var(--pill); padding: 8px 16px; font-size: 16px; min-height: 46px }
 .mic, .send { width: 58px; height: 58px; flex: none; border-radius: 50%; background: var(--primary); color: #fff; font-size: 22px; user-select: none; -webkit-user-select: none }
-.mic:hover, .send:hover { background: #333 }
+.mic:hover, .send:hover { background: var(--primaryHover) }
 .mic.on { background: var(--bad); transform: scale(1.1); animation: pulse 1s infinite }
 @keyframes pulse { 50% { box-shadow: 0 0 0 9px rgb(179 38 30 / .2) } }
 .rec-t { font-size: 14px; font-weight: 600 }
@@ -212,7 +236,7 @@ pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10
 .drafts li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px }
 .drafts .row { display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap }
 .draft { margin: 0; font-size: 13.5px; background: var(--me); border-radius: 10px; padding: 8px 10px; line-height: 1.45 }
-.wa-link { justify-self: start; background: #25d366; color: #05301a; font-weight: 600 } .wa-link:hover { background: #1fbd5b }
+.wa-link { justify-self: start }
 .center { text-align: center }
 @media (max-width: 1100px) { .agent-cols { grid-template-columns: 1fr } }
 
@@ -220,7 +244,7 @@ pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10
 .pay .test-mode { grid-column: 1 / -1; justify-self: start }
 .kpi-def { display: block; font-size: 12px; color: var(--mute); margin-top: 2px; font-weight: 400 }
 .northstar .kpi-def { margin-top: 4px; color: #d4d4d4 }
-.est { font-size: 11.5px; font-weight: 600; color: var(--warn); background: var(--warnBg); border-radius: var(--pill); padding: 1px 8px; margin-left: 4px }
+.est { margin-left: 4px }
 .sysstat { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin: 8px 0 }
 .sysstat div { background: var(--surface); border-radius: 10px; padding: 8px 12px } .sysstat small { display: block } .sysstat b { font-weight: 600 }
 
@@ -269,12 +293,11 @@ pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10
 body { background: var(--bg) }
 .icon { width: 18px; height: 18px; flex: none; stroke-width: 2 } .icon.sm { width: 15px; height: 15px } .icon.lg { width: 22px; height: 22px }
 button .icon, .button .icon, .chip .icon { vertical-align: -3px }
-.chip { display: inline-flex; align-items: center; gap: 4px }
-.chip.gold { color: var(--goldInk); background: var(--goldBg) }
 .money { font-variant-numeric: tabular-nums; letter-spacing: -.01em }
 .hero-num { font-size: 32px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1 }
-.btn-danger { background: var(--bad); color: #fff } .btn-danger:hover { background: #8f1c13 }
-.btn-gold { background: var(--gold); color: #fff; font-weight: 500 } .btn-gold:hover { background: #966d08 }
+button.btn-danger, button.danger-btn { background: var(--bad); border-color: var(--bad); color: #fff } button.btn-danger:hover:not(:disabled), button.danger-btn:hover:not(:disabled) { background: #8f1c13; border-color: #8f1c13 }
+button.btn-gold { background: var(--gold); border-color: var(--gold); color: var(--rail) } button.btn-gold:hover:not(:disabled) { background: #e0b210; border-color: #e0b210 }
+button.ghost-bad { background: var(--card); border-color: #f0c2bd; color: var(--bad) } button.ghost-bad:hover:not(:disabled) { background: var(--badBg); border-color: var(--bad) }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow) }
 .info-tip { display: inline-flex; color: var(--mute); cursor: help } .info-tip:hover { color: var(--ink) }
 @media (prefers-reduced-motion: no-preference) {
@@ -312,13 +335,13 @@ button .icon, .button .icon, .chip .icon { vertical-align: -3px }
 .login-form .field:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primarySoft) }
 .login-form .field .icon { color: var(--mute) } .login-form .field input { border: 0; outline: 0; flex: 1; min-width: 0; min-height: 44px; padding: 0; background: none; box-shadow: none }
 .login-form .eye { background: none; min-height: 36px; width: 36px; padding: 0; color: var(--mute) } .login-form .eye:hover { color: var(--ink); background: var(--surface2) }
-.login-form button.big { min-height: 48px; font-size: 15px; border-radius: 12px }
+
 .login-form .helper { margin: 0; text-align: center; font-size: 13px; color: var(--mute) }
 .try-as { display: grid; gap: 12px }
 .try-title { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--mute); font-size: 13px; font-weight: 600 }
 .try-title::before, .try-title::after { content: ''; flex: 1; height: 1px; background: var(--line) }
 .demo-tabs { justify-self: center; display: inline-flex; padding: 4px; border-radius: var(--pill); border: 1px solid var(--line); background: var(--card) }
-.demo-tabs button { min-height: 34px; background: none; font-size: 13.5px; color: var(--primary); font-weight: 500 }
+.demo-tabs button { min-height: var(--btn-h-sm); background: none; font-size: var(--btn-fs-sm); color: var(--primary) }
 .demo-tabs button[aria-selected=true] { background: var(--primary); color: #fff } .demo-tabs button:hover:not([aria-selected=true]) { background: var(--primarySoft) }
 .try-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px } .try-grid.shops { grid-template-columns: repeat(3, 1fr) }
 button.try { display: grid; justify-items: center; justify-content: center; align-content: start; gap: 2px; text-align: center; border-radius: 14px; padding: 12px 8px; min-height: 0;
@@ -333,3 +356,15 @@ button.link.demo-view:hover { text-decoration: underline }
 @media (max-width: 520px) { .try-grid { grid-template-columns: repeat(2, 1fr) } .try-grid.shops { grid-template-columns: repeat(2, 1fr) } .lb-benefits li { font-size: 12px } }
 /* inputs that sit inside a styled box (search, sign-in fields) show the box's focus ring only */
 .searchbox input:focus-visible, .field input:focus-visible, .ask input:focus-visible { outline: none }
+
+/* ---------- one page header everywhere: title 24/600 + one subtitle line ---------- */
+.app .agents .page-title h2, .iq-head h1, .rx-title h1, .app .home-head h3, .deskhead h2,
+.app .desk-main > .panel > .panel-head h2, .app .os-list > .panel > .panel-head h2, .app .shop-page > .panel:first-child > .panel-head h2 {
+  margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2 }
+.app .agents .page-title p, .iq-head p, .rx-title p, .app .home-head .sub { margin: 4px 0 0; color: var(--mute); font-size: 14px }
+.rx-title h1 { margin-top: 0 }
+/* row actions sit on one line */
+.t td.row-acts { white-space: nowrap } .t td.row-acts > * { display: inline-flex; vertical-align: middle; gap: 6px } .t td.row-acts > * + * { margin-left: 6px }
+/* section gaps */
+.app .desk-main, .app .agents, .app .home, .app .setup, .app .shop-page { gap: 16px }
+[aria-pressed=true] .cnt, [aria-selected=true] .cnt { color: inherit; opacity: .8 }

@@ -96,7 +96,7 @@ export default function Login({ onDone, demo }) {
               </div>
             )}
             <button type="button" className="link demo-view" onClick={() => onDone('both')}>
-              <Columns2 className="icon sm" aria-hidden="true" />View demo: Retailer and Order Desk side by side →</button>
+              <Columns2 className="icon sm" aria-hidden="true" />Retailer and desk side by side →</button>
           </div>)}
       </section>
     </div>

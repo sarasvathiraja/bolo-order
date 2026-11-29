@@ -117,7 +117,7 @@ export function Copilot({ onClose }) {
               {h.err ? <p className="bad" role="alert">{h.err}</p> : <Result res={h.res} />}</div>
           </div>))}
       </div>}
-      <p className="readonly"><Lock className="icon sm" aria-hidden="true" />Looks things up; never changes orders, prices or payments.</p>
+      <p className="readonly"><Lock className="icon sm" aria-hidden="true" />Read-only: never changes orders, prices or payments.</p>
     </section>
   )
 }
@@ -444,7 +444,7 @@ export default function Agents({ tick, onOrderForShop }) {
 
   return (
     <div className="agents">
-      <div className="page-title"><h2>AI Team</h2><p>Your AI team is watching orders, reorders and collections. You approve every action.</p></div>
+      <div className="page-title"><h2>AI Team</h2><p>Your AI team drafts the next steps. You approve each one.</p></div>
       {flash}
       {board && err && <p className="bad" role="alert">{err}</p>}
       {board ? <>
@@ -457,9 +457,9 @@ export default function Agents({ tick, onOrderForShop }) {
         </nav>
         <PriorityActions items={board.next_actions || []} rule={board.rules?.next_actions} byId={byId} onSent={onSent} />
         <div className="agent-cols">
-          <AgentCard kind="reorder" Icon={RotateCcw} title="Reorder Agent" sub="Shops that are due to reorder based on their order pattern"
+          <AgentCard kind="reorder" Icon={RotateCcw} title="Reorder Agent" sub="Shops due to reorder, from their usual pattern"
             rows={lists.reorder} rule={board.rules?.reorder} empty="Every shop is on its usual rhythm." onSent={onSent} more="View all reorder recommendations" />
-          <AgentCard kind="collections" Icon={IndianRupee} title="Collections Agent" sub="Shops with outstanding dues or approaching credit limit"
+          <AgentCard kind="collections" Icon={IndianRupee} title="Collections Agent" sub="Shops with dues or near their credit limit"
             rows={lists.collections} rule={board.rules?.collections} empty="No dues right now." onSent={onSent} more="View all collections" />
         </div>
       </> : loading}

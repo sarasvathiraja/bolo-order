@@ -80,7 +80,7 @@ export default function Products({ products, reloadProducts, view: v0 }) {
 
   return (
     <Panel title={<Title Icon={Package}>Products</Title>}
-      sub={<>What shops can order, at what price, and the <b>words shops say</b> for each product. Changes reach new orders straight away.</>}>
+      sub={<>Prices, stock and the <b>words shops say</b>. Changes apply to new orders.</>}>
       <Segmented className="pills" label="Products view" value={view} onChange={setView}
         options={VIEWS.map(([k, l]) => [k, <>{k === 'words' ? <BookOpen className="icon sm" aria-hidden="true" /> : k === 'import' ? <Upload className="icon sm" aria-hidden="true" /> : null}{l}</>])} />
       <Notice ok={ok} err={err} onClose={() => { setOk(''); setErr('') }} />

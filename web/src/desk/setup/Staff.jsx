@@ -165,7 +165,7 @@ export default function Staff({ me, user }) {
   if (user) return <StaffDetails username={user} me={me} list={list || []} onChanged={load} />
   const open = (u) => navigate('setup', { tab: 'staff', user: u.username })
   return (
-    <Panel title={<Title Icon={Users}>Staff</Title>} sub="Each person signs in with their own account. The records name who did what."
+    <Panel title={<Title Icon={Users}>Staff</Title>} sub="Everyone signs in as themselves, so records show who did what."
       actions={!adding && <button type="button" className="p" onClick={() => { setOk(''); setAdding(true) }}><UserPlus className="icon sm" aria-hidden="true" />Add staff</button>}>
       <Notice ok={ok} err={err} onClose={() => { setOk(''); setErr('') }} />
       {adding && <AddStaff list={list || []} onCancel={() => setAdding(false)} onAdded={(m) => { setAdding(false); setOk(m); load() }} />}

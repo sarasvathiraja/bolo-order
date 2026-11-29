@@ -37,7 +37,7 @@ function UpiSettings({ refreshStatus }) {
   }
   const demo = val.endsWith('@demo')
   return (
-    <Panel title={<Title Icon={IndianRupee}>UPI for collecting dues</Title>} sub="Shops see this ID with their balance, as a pay button and a QR code.">
+    <Panel title={<Title Icon={IndianRupee}>UPI for collecting dues</Title>} sub="Shops see it with their balance, as a pay button and QR.">
       {!saved ? (err ? <Notice err={err} /> : <p className="sub">Loading…</p>) : <div className="upi">
         <form onSubmit={save} noValidate>
           <Field label="Your UPI ID" error={val ? (UPI.test(val) ? '' : invalid) : dirty ? invalid : ''}
@@ -74,7 +74,7 @@ function ShopPayments({ me }) {
   const perms = permsOf(me)
   return (
     <Panel title={<Title Icon={Wallet}>Shop payments</Title>}
-      sub={<>Record money received. Each payment gets an ID and the shop gets a receipt. See all payments in <a href={href('money/payments')}>Money › Payments</a>.</>}>
+      sub={<>Record money received; the shop gets a receipt. All in <a href={href('money/payments')}>Money › Payments</a>.</>}>
       <Notice ok={ok} err={err} onClose={() => { setOk(''); setErr('') }} />
       {!shops ? (!err && <p className="sub">Loading shops…</p>) : shops.length === 0 ? <p className="empty">No shops yet.</p> :
         <div className="scroll"><table className="t pay-t"><thead><tr><th>Shop</th><th className="n">Dues</th><th className="n">Unbilled</th><th>Credit limit</th><th><span className="sr">Record</span></th></tr></thead>

@@ -58,7 +58,7 @@ function Overview({ m, s, series, keep, days }) {
         </a>
         <span className="iq-info"><InfoPop k="goal" light /></span>
       </div>
-      <p className="iq-period">{s ? periodText(s.period) : 'All orders so far'}. Every figure opens the records behind it.</p>
+      <p className="iq-period">{s ? periodText(s.period) : 'All orders so far'}. Tap a figure for its records.</p>
 
       <Group Icon={Box} title="Operational performance">
         <Kpi k="goal" Icon={Hand} value={nsText} keep={keep} sample={ns.total ? `out of ${plural(ns.total, 'order')} counted` : 'no orders in this period'} />
@@ -118,7 +118,7 @@ export default function Insights({ metrics }) {
     <Panel className="iq">
       {!view && <>
         <header className="iq-head">
-          <div><h1>Insights</h1><p>How well is Bolo Order working for your business</p></div>
+          <div><h1>Insights</h1><p>How Bolo Order is working for you</p></div>
           <PeriodSelect />
         </header>
         {summary.error && <p className="iq-error" role="alert">{summary.error} <button type="button" className="small" onClick={summary.reload}>Try again</button></p>}

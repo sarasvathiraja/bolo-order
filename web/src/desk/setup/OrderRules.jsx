@@ -148,7 +148,7 @@ export default function OrderRules({ status, refreshStatus }) {
     <div className="rx">
       <header className="rx-title">
         <h1>Order rules</h1>
-        <p>Control how incoming orders are processed and which checks are applied.</p>
+        <p>How new orders are checked and sent to billing.</p>
       </header>
 
       <section className="panel rx-card" aria-labelledby="rx-mode">
@@ -172,7 +172,7 @@ export default function OrderRules({ status, refreshStatus }) {
       </section>
 
       <section className="panel rx-card" aria-labelledby="rx-checks">
-        <Head Icon={ShieldCheck} id="rx-checks" title="Checks on every order" chip="Rules that run automatically on all incoming orders" />
+        <Head Icon={ShieldCheck} id="rx-checks" title="Checks on every order" chip="Automatic, on every order" />
         <div className="scroll rx-scroll" tabIndex={0} aria-label="Checks table, scrolls sideways on small screens"><table className="t rx-t">
           <thead><tr><th>Rule</th><th>What it does</th><th>Current setting</th><th>Status</th><th><span className="sr">Action</span></th></tr></thead>
           <tbody>{rows.map((x) => {
@@ -213,7 +213,7 @@ export default function OrderRules({ status, refreshStatus }) {
 
       {status?.demo_mode && (
         <section className="rx-demo" aria-labelledby="rx-demo">
-          <div><h2 id="rx-demo">Demo data</h2><p>Start the demo again from the sample shops, products and orders.</p></div>
+          <div><h2 id="rx-demo">Demo data</h2><p>Restart the demo from the sample data.</p></div>
           <button type="button" className="ghost-bad small" onClick={() => setReset({ busy: false, error: '' })}>
             <RotateCcw className="icon sm" aria-hidden="true" />Reset demo data…</button>
         </section>)}

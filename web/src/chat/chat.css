@@ -45,8 +45,8 @@
 .phone .rb-credit b { color: var(--ink) } .phone .rb-credit b.bad { color: var(--bad) }
 .phone .ask-q { font-size: 15px; font-weight: 600; margin: 12px 0 4px }
 .phone .msg .btns { gap: 8px; margin-top: 6px }
-.phone .msg .btns button { min-height: 48px; font-size: 15px; border-radius: 14px; flex: 1 }
-.phone .msg .btns button.ghost { background: var(--surface); border: 1.5px solid var(--line) }
+.phone .msg .btns button { min-height: var(--btn-h-lg); font-size: 15px; flex: 1 }
+
 
 .phone .receipt-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; border-radius: 14px; padding: 12px }
 .phone .receipt-card.done { background: var(--okBg); color: var(--ok) } .phone .receipt-card.wait { background: var(--goldBg); color: var(--goldInk) }
@@ -59,13 +59,13 @@
 .phone .pay-figs small { display: block; font-size: 12px; color: #5f6a64 } .phone .pay-figs b { font-size: 15px }
 .phone .pay-figs div:first-child { background: var(--goldBg) } .phone .pay-figs div:first-child b { color: var(--goldInk) }
 .phone .pay-row { display: flex; gap: 10px; align-items: center }
-.phone .pay-btn { flex: 1; min-height: 48px; border-radius: 14px; font-size: 15px }
+.phone .pay-btn { flex: 1; min-height: var(--btn-h-lg); font-size: 15px }
 .phone .paycard img { border-radius: 10px; background: #fff; border: 1px solid var(--line) }
 .phone .demo-note { font-size: 12px; color: #5f6a64 }
 
 .phone .samples { background: var(--surface) }
 .phone .samples-toggle { background: var(--surface2); border-radius: 12px; gap: 6px; font-weight: 500 }
-.phone .sample-row button { background: var(--primarySoft); color: #0b4f3e; border-radius: 999px; font-size: 13px }
+.phone .sample-row button { background: var(--primarySoft); border-color: transparent; color: var(--rail); min-height: var(--btn-h-sm); font-size: var(--btn-fs-sm) }
 .phone .sample-row button:hover { background: #cdebdf }
 .phone .bar { background: var(--surface); padding: 10px 12px 6px }
 .phone .bar input { background: var(--surface2); border: 1px solid var(--line); border-radius: 24px }

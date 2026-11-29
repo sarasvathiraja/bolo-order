@@ -90,7 +90,7 @@ export default function Desk({ status, tick, refreshStatus, retailers, me, onOrd
       {tab === 'setup' && <Setup tab={route.params.tab} status={status} refreshStatus={refreshStatus} products={products} reloadProducts={reloadProducts} me={me} />}
       {tab === 'orders' && <>
         {calls.length > 0 && (
-          <Panel className="callbacks" title="Call back requested" sub="The retailer asked to talk to a person. Call them, then mark it done.">
+          <Panel className="callbacks" title="Call back requested" sub="These shops asked for a person. Call, then mark done.">
             <ul className="al">{calls.map((c) => (
               <li key={c.id}><b>{c.retailer_name}</b>: "{c.text}" <small>{new Date(c.at).toLocaleTimeString()}</small>{' '}
                 <button className="small" onClick={async () => { await api.resolveHandoff(c.id); refresh() }}>Mark called</button></li>))}

@@ -81,7 +81,7 @@ export default function Money({ view, params, tick, me }) {
     </>
   } else {
     body = <>
-      <p className="sub">Credit used = dues + unbilled orders, as a share of the shop's limit. Riskiest first.</p>
+      <p className="sub">Dues plus unbilled orders, as a share of the limit. Riskiest first.</p>
       <div className="scroll"><table className="t"><thead><tr><th>Shop</th><th>Credit used</th><th>Status</th><th className="n">Limit</th><th className="n">Dues</th><th className="n">Unbilled</th></tr></thead>
         <tbody>{shops.map((s) => { const [tone, label] = band(s.credit_used_pct); return (
           <tr key={s.id}><td><ShopCell s={s} /></td><td><CreditBar pct={s.credit_used_pct} /></td><td><span className={'chip ' + (tone === 'warn' ? 'gold' : tone)}>{label}</span></td>

@@ -24,7 +24,7 @@ export default function Overview({ more, onOpenShop, perms }) {
   const quick = [
     ['Open order queue', ClipboardList, href('orders', { show: 'action' }), true],
     ['Record a payment', Wallet, href('money/dues'), perms.payments],
-    ['Send payment reminders', MessageCircle, href('agents'), true],
+    ['Send reminders', MessageCircle, href('agents'), true],
     ['Ask Bolo', Sparkles, null, true],
     ['Add a product', PackagePlus, href('setup', { tab: 'products' }), perms.settings],
   ].filter((x) => x[3])
@@ -34,7 +34,7 @@ export default function Overview({ more, onOpenShop, perms }) {
       <div className="ov-grid">
         <Block Icon={ReceiptText} title="Today's order activity" to={href('orders', { when: 'today', show: 'all' })} toLabel="All of today">
           <p className="ov-big"><b className="money">{a.orders}</b> orders · <b className="money">{rupee(a.value)}</b></p>
-          {a.by_status.length === 0 ? <p className="sub">No orders yet today. They appear here the moment a shop says "haan".</p>
+          {a.by_status.length === 0 ? <p className="sub">No orders yet today. They appear when a shop says "haan".</p>
             : <div className="ov-chips">{a.by_status.map((x) => (
               <a key={x.status} className="chip-link" href={href('orders', { when: 'today', show: STATUS_LINK[x.status] || 'all' })}>
                 {STATUS_NAME[x.status] || x.status} <b>{x.count}</b></a>))}</div>}
@@ -70,7 +70,7 @@ export default function Overview({ more, onOpenShop, perms }) {
             <div><dt>Shops with dues</dt><dd>{ag.collections_due}</dd></div>
             <div><dt>Reminders sent (24 h)</dt><dd>{ag.reminders_24h}</dd></div>
           </dl>
-          <p className="sub">Agents draft the messages; a person presses send.</p>
+          <p className="sub">Agents draft; a person sends.</p>
         </Block>
 
         <Block Icon={Zap} title="Quick actions">
