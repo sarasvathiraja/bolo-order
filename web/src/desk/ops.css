@@ -1,0 +1,69 @@
+/* Orders, order detail, insights, setup and sign-in (design system: docs/DESIGN.md) */
+
+/* ---------- order list ---------- */
+.filters { gap: 10px }
+.searchbox { margin-left: auto; display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--pill);
+  padding: 0 12px; background: #fff; color: var(--mute); min-width: 240px }
+.searchbox input { border: 0; min-height: 38px; padding: 0; background: transparent; flex: 1; outline: none }
+.searchbox:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primarySoft) }
+.t.olist td { vertical-align: middle } .t .n { text-align: right }
+tr.click:hover { background: #f4f7f4 }
+tr.sel { background: var(--primarySoft) } tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary) }
+
+/* ---------- order detail: the decision is the hero ---------- */
+.ohead { display: inline-flex; gap: 10px; align-items: center; font-size: 15px } .ohead small { color: var(--mute) }
+.hero { border-radius: 14px; padding: 16px 18px; margin: 10px 0 14px; border: 1px solid var(--line); background: var(--surface2) }
+.hero-title { display: flex; gap: 10px; align-items: center; font-size: 18px; flex-wrap: wrap }
+.hero-title b { font-weight: 600 } .hero .approver { margin-left: auto; font-size: 12.5px; color: var(--mute) }
+.hero.d-bad { background: var(--badBg); border-color: #f3c7c2 } .hero.d-bad .hero-title { color: var(--bad) }
+.hero.d-gold { background: var(--goldBg); border-color: #efd9a4 } .hero.d-gold .hero-title { color: var(--goldInk) }
+.hero.d-ok { background: var(--okBg); border-color: #bfe3cd } .hero.d-ok .hero-title { color: var(--ok) }
+.hero.d-info { background: var(--infoBg); border-color: #c9d3fa } .hero.d-info .hero-title { color: var(--info) }
+.hero .note { margin: 8px 0 0; font-size: 14px; color: var(--ink); display: flex; gap: 6px; align-items: center }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 2px }
+.stat { background: #fff; border-radius: 12px; padding: 10px 14px; border: 1px solid var(--line) }
+.stat small { display: block; color: var(--mute); font-size: 12px } .stat b { font-size: 22px; font-weight: 600 }
+.stat.bad { border-color: #f3c7c2 } .stat.bad b { color: var(--bad) }
+.hero .btns { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap }
+.ghost-bad { background: #fff; color: var(--bad); border: 1px solid #f0c2bd } .ghost-bad:hover { background: var(--badBg) }
+button.wa { background: #25d366; color: #05301a }
+.confirm { margin-top: 14px; background: #fff; border: 1px solid #efd9a4; border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px }
+.confirm p { margin: 0; display: flex; gap: 8px; align-items: center; font-size: 15px }
+.confirm label { display: grid; gap: 6px; font-size: 13px; color: var(--mute) }
+.confirm .btns { margin-top: 0 }
+.evidence { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin: 6px 0 4px; font-weight: 600 }
+.t.lines td { font-size: 13px } .okc { color: var(--ok) }
+.audit { margin-top: 10px } .audit summary { cursor: pointer; color: var(--mute); font-size: 13px; padding: 6px 0 }
+.audit .by { font-weight: 600; color: var(--ink) }
+
+/* ---------- insights ---------- */
+.ns { display: grid; grid-template-columns: auto auto 1fr; gap: 16px; align-items: center; background: var(--primary); color: #fff;
+  border-radius: var(--r); padding: 18px 22px; margin: 4px 0 6px }
+.ns small { color: #fac775; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600 }
+.ns b { display: block; font-size: 38px; font-weight: 600; line-height: 1.05 } .ns em { font-style: normal; color: #b9dccf; font-size: 22px }
+.ns-label { display: flex; gap: 8px; align-items: center; font-size: 15px; flex-wrap: wrap } .ns .info-tip { color: #b9dccf }
+.ns .chip.ok { background: #fff; color: var(--primary) }
+.grp { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin: 16px 0 8px; font-weight: 600 }
+.ikpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px }
+.ikpi { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; box-shadow: var(--shadow) }
+.ikpi > .icon { color: var(--primary) } .ikpi b { font-size: 26px; font-weight: 600 }
+.ikpi span { font-size: 13px; color: var(--mute); display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
+.ikpi.ikpi-est { background: var(--surface2); box-shadow: none; border-style: dashed } .ikpi.ikpi-est > .icon { color: var(--gold) }
+
+/* ---------- setup ---------- */
+.ttl { display: inline-flex; gap: 8px; align-items: center } .ttl .icon { color: var(--primary) }
+.quiet { color: var(--mute); font-size: 12.5px }
+.role { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: var(--pill) }
+.r-owner { background: var(--primarySoft); color: var(--primary) } .r-manager { background: var(--goldBg); color: var(--goldInk) }
+.r-staff { background: var(--infoBg); color: var(--info) } .r-sales { background: #f3e8fd; color: #6b2fa3 }
+
+/* ---------- sign-in ---------- */
+.login-head { display: flex; gap: 12px; align-items: center } .login-head h2 { margin: 0; font-size: 18px } .login-head .sub { margin: 2px 0 0 }
+.lock { width: 40px; height: 40px; border-radius: 12px; background: var(--primarySoft); color: var(--primary); display: grid; place-items: center }
+.role-btn { display: inline-flex; gap: 6px; align-items: center } .role-btn span { font-size: 11px; opacity: .85 }
+.role-btn.r-owner, .role-btn.r-manager, .role-btn.r-staff, .role-btn.r-sales { border: 0 }
+
+@media (max-width: 760px) {
+  .stats { grid-template-columns: 1fr 1fr } .ns { grid-template-columns: auto 1fr } .ns-label { grid-column: 1 / -1 }
+  .searchbox { margin-left: 0; min-width: 0; width: 100% } .hero .approver { margin-left: 0; width: 100% }
+}

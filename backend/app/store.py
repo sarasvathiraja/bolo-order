@@ -176,6 +176,9 @@ class Store:
     def set_staff(self, username, **fields):
         return self.db.staff.update_one({"distributor_id": self.did, "username": username.lower()}, {"$set": fields}).matched_count
 
+    def add_audit(self, oid, event):
+        self.db.orders.update_one({"distributor_id": self.did, "id": oid}, {"$push": {"audit": {"at": now(), "event": event}}})
+
     def audit_len(self, oid):
         o = self.order(oid)
         return len(o["audit"]) if o else 0

@@ -1,6 +1,19 @@
+import { CheckCircle2, MessageCircle, Search, ShieldAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { rupee } from '../api.js'
 import { Panel, Segmented, StatusChip, day } from '../ui.jsx'
+import './ops.css'
+
+const openLines = (o) => o.lines.filter((l) => !l.ok && !l.approved && !l.removed).length
+
+// What an order is waiting for, in one chip: the next person who has to act.
+export function OrderState({ o }) {
+  if (o.status === 'Needs review' && o.over_credit) return <span className="chip bad"><ShieldAlert className="icon sm" aria-hidden="true" />Manager approval</span>
+  if (o.status === 'Needs review' && openLines(o)) return <span className="chip gold"><Search className="icon sm" aria-hidden="true" />Product match</span>
+  if (o.status === 'Waiting for retailer' || o.pending_sub) return <span className="chip info"><MessageCircle className="icon sm" aria-hidden="true" />Retailer reply</span>
+  if (o.status === 'Ready for billing') return <span className="chip ok"><CheckCircle2 className="icon sm" aria-hidden="true" />Ready</span>
+  return <StatusChip status={o.status} />
+}
 
 export const FILTERS = [
   ['action', 'Needs action', (o) => ['Needs review', 'Waiting for retailer'].includes(o.status)],
@@ -34,16 +47,17 @@ export default function OrderList({ orders, selected, onSelect, fresh }) {
       <div className="filters">
         <Segmented className="pills" label="Filter orders" value={filter} onChange={setFilter}
           options={FILTERS.map(([k, l]) => [k, l, <span className="cnt"> {counts[k]}</span>])} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search order or retailer" aria-label="Search orders" />
+        <label className="searchbox"><Search className="icon sm" aria-hidden="true" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search order or shop" aria-label="Search orders" /></label>
       </div>
-      {orders.length === 0 ? <p className="empty">No orders yet. Send a voice order from the chat.</p>
+      {orders.length === 0 ? <p className="empty">No orders yet.</p>
         : shown.length === 0 ? <p className="empty">Nothing here. {filter === 'action' ? 'All caught up.' : ''}</p>
-        : <div className="scroll"><table className="t"><thead><tr><th>Order</th><th>Retailer</th><th>Items</th><th>Value</th><th>Delivery</th><th>Status</th></tr></thead>
+        : <div className="scroll"><table className="t olist"><thead><tr><th>Order</th><th>Shop</th><th>Items</th><th className="n">Value</th><th>Delivery</th><th>Next</th></tr></thead>
           <tbody>{shown.map((o) => (
             <tr key={o.id} className={'click' + (selected === o.id ? ' sel' : '') + (fresh.includes(o.id) ? ' fresh' : '')} onClick={() => onSelect(o.id)}>
               <td><b>{o.id}</b> {fresh.includes(o.id) && <span className="chip info">new</span>}</td><td>{o.retailer_name}</td>
-              <td>{o.lines.filter((l) => !l.free && !l.removed).length}</td><td className="n">{rupee(o.total)}</td>
-              <td><small>{day(o.delivery_date)}</small></td><td><StatusChip status={o.status} /></td></tr>))}
+              <td>{o.lines.filter((l) => !l.free && !l.removed).length}</td><td className="n money">{rupee(o.total)}</td>
+              <td><small>{day(o.delivery_date)}</small></td><td><OrderState o={o} /></td></tr>))}
           </tbody></table></div>}
     </Panel>
   )

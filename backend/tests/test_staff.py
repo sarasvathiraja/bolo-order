@@ -146,3 +146,25 @@ def test_manager_today_lists_the_override_with_the_numbers(client):
     item = vikram["sections"][0]["items"][0]
     assert item["title"].startswith(o["id"]) and "Over by ₹7,300" in item["lines"][0]
     assert item["actions"][0] == {"kind": "open_order", "order_id": o["id"], "label": "Open order"}
+
+
+def test_override_reason_is_recorded_and_signed(client):
+    o = over_credit_order(client)
+    vikram = login(client, "vikram")
+    r = client.post(f"/api/orders/{o['id']}/approve", json={"reason": "Pays on time, festival stock"}, headers=vikram)
+    assert r.status_code == 200
+    audit = client.get(f"/api/orders/{o['id']}", headers=vikram).json()["audit"]
+    reason = [a for a in audit if a["event"].startswith("Override reason")]
+    assert reason and "festival stock" in reason[0]["event"] and reason[0]["by"] == "Vikram (manager)"
+    assert client.post(f"/api/orders/{o['id']}/approve", json={"reason": "x" * 201}, headers=vikram).status_code == 422
+
+
+def test_approve_without_a_body_still_works(client):
+    client.post("/api/chat", json={"retailer_id": "r1", "text": "Lifebuoy 2 carton"})
+    client.post("/api/chat", json={"retailer_id": "r1", "text": "haan"})
+    asha = login(client, "asha")
+    client.post("/api/policy", json={"policy": "review"}, headers=asha)
+    client.post("/api/chat", json={"retailer_id": "r3", "text": "Lifebuoy 1 carton"})
+    client.post("/api/chat", json={"retailer_id": "r3", "text": "haan"})
+    oid = next(o["id"] for o in client.get("/api/orders", headers=asha).json() if o["status"] == "Needs review")
+    assert client.post(f"/api/orders/{oid}/approve", headers=asha).status_code == 200
