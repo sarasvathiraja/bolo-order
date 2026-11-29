@@ -176,7 +176,7 @@ def interpret(store):
             ops_metrics.incr("ai_ok")
             raw["prompt_version"] = PROMPT_VERSION
             raw["latency_ms"] = round((time.perf_counter() - start) * 1000)
-            return validate_ai_items(raw["items"][:20], retailer, learned, cat), "AI model", raw
+            return validate_ai_items(raw["items"][:20], retailer, learned, cat, store.match_threshold()), "AI model", raw
         except Exception as e:  # noqa: BLE001 - any AI failure (timeout, HTTP, bad JSON) must fall back, never break the chat
             breaker.fail()
             ops_metrics.incr("ai_fallback")

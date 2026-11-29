@@ -6,7 +6,7 @@ import datetime as dt
 from . import ai
 from .config import settings
 from .conversation import MAX_FIRST_QTY
-from .engine import CONFIDENCE_BAR
+from .engine import CONFIDENCE_BAR, THRESHOLD_RANGE
 from .observability import metrics as ops_metrics
 from .orders import CUTOFF_HOUR
 from .store import now
@@ -25,11 +25,15 @@ MODES = {
 
 def rules(store):
     """The business rules applied to every order, with the thresholds the code uses right now.
-    Only the review mode can be changed here; the others are fixed in code, so they show as always on."""
+    The review mode and the match confidence threshold can be changed here; the others are fixed in code."""
     policy = store.distributor().get("policy", "auto")
-    bar = f"{CONFIDENCE_BAR:.0%}"
+    threshold = round(store.match_threshold() * 100)
+    bar = f"{threshold}%"
     return {
         "policy": policy,
+        "match_threshold": threshold,
+        "threshold_default": round(CONFIDENCE_BAR * 100),
+        "threshold_range": list(THRESHOLD_RANGE),
         "modes": [{"id": k, **v, "active": k == policy} for k, v in MODES.items()],
         "rules": [
             {"id": "credit", "name": "Credit limit check", "state": "Always on",

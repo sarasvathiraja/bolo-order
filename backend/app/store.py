@@ -74,6 +74,14 @@ class Store:
     def set_policy(self, policy: str):
         self.db.distributors.update_one({"id": self.did}, {"$set": {"policy": policy}})
 
+    def match_threshold(self) -> float:
+        """The product/pack match confidence bar for this distributor (0.6-0.95, default 0.8)."""
+        from .engine import CONFIDENCE_BAR
+        return (self.distributor() or {}).get("match_threshold", CONFIDENCE_BAR)
+
+    def set_match_threshold(self, bar: float):
+        self.db.distributors.update_one({"id": self.did}, {"$set": {"match_threshold": bar}})
+
     def set_upi(self, upi_id: str):
         self.db.distributors.update_one({"id": self.did}, {"$set": {"upi_id": upi_id}})
 

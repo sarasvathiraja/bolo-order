@@ -67,9 +67,9 @@ def submit(store, t, conv, retailer, cat):
             t.say(f"Order {old_id} ki billing shuru ho chuki thi, isliye naya order alag se bana.")
     with store.order_lock:  # fresh stock check and insert as one step: two orders can't both take the last units
         retailer, cat = store.retailer(retailer["id"]), store.catalogue()
-        lines = []
+        lines, bar = [], store.match_threshold()
         for ln in conv["draft"]:
-            ok = line_ok(ln)
+            ok = line_ok(ln, bar)
             keep_sku = ok or (ln.get("sku") and not ln.get("unknown") and not ln.get("ask"))
             lines.append({"phrase": ln.get("phrase"), "sku": ln["sku"] if keep_sku else None,
                           "qty": ln.get("qty"), "unit": ln.get("unit"), "cp": ln.get("cp", ln.get("conf", .2)),

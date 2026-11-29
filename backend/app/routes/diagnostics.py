@@ -3,10 +3,11 @@ the activity log, and admin diagnostics. Diagnostics and the activity log are fo
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import diagnostics, staff
 from ..config import settings
+from ..engine import THRESHOLD_RANGE
 from ..deps import OPERATOR, OWNER, store
 
 router = APIRouter(prefix="/api", dependencies=OPERATOR)
@@ -14,6 +15,11 @@ router = APIRouter(prefix="/api", dependencies=OPERATOR)
 
 class PolicyIn(BaseModel):
     policy: Literal["auto", "review"]
+
+
+class ThresholdIn(BaseModel):
+    """Match confidence bar for product and pack size, in whole percent."""
+    percent: int = Field(ge=THRESHOLD_RANGE[0], le=THRESHOLD_RANGE[1])
 
 
 @router.get("/setup/rules")
@@ -28,6 +34,17 @@ def set_policy(body: PolicyIn, user: dict = OWNER):
     s.set_policy(body.policy)
     if old != body.policy:
         s.log_activity("config", f"Order mode changed from {diagnostics.MODES[old]['name']} to {diagnostics.MODES[body.policy]['name']}", user)
+    return diagnostics.rules(s)
+
+
+@router.post("/setup/threshold")
+def set_threshold(body: ThresholdIn, user: dict = OWNER):
+    """Product and pack-size match confidence below which the shop is asked to confirm (applies to new lines)."""
+    s = store()
+    old = round(s.match_threshold() * 100)
+    s.set_match_threshold(body.percent / 100)
+    if old != body.percent:
+        s.log_activity("config", f"Match confidence threshold changed from {old}% to {body.percent}%", user)
     return diagnostics.rules(s)
 
 

@@ -34,16 +34,62 @@ a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; border-ra
 .dlg-body { font-size: 14px; line-height: 1.5 } .dlg-body p { margin: 6px 0 } .dlg .btns { margin-top: 16px }
 @keyframes dlg-in { from { opacity: 0 } }
 
-/* order rules */
-.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 6px }
-.mode { display: grid; gap: 6px; text-align: left; justify-content: stretch; align-content: start; background: #fff; border: 1.5px solid var(--line);
-  border-radius: 14px; padding: 14px 16px; min-height: 0; font-size: 13.5px; color: var(--ink) }
-.mode:hover:not(:disabled) { background: var(--tint); border-color: #b8cdbf }
-.mode.on { border-color: var(--primary); background: var(--tint); box-shadow: inset 0 0 0 1px var(--primary) }
-.mode-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 15px }
-.mode-about { color: var(--ink) } .mode-effect { color: var(--mute); font-size: 12.5px }
-.rules-t td:first-child { white-space: nowrap } .rules-t td:nth-child(3) { min-width: 200px } .rules-t td small { display: inline-block; margin-top: 3px }
+/* order rules (mockup v2): page title, mode cards, checks table, safeguards, save bar, quiet demo reset */
+.rx { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) } .rx > * { min-width: 0 }
+.rx-title h1 { margin: 6px 0 2px; font-size: 26px; font-weight: 600; letter-spacing: -.01em } .rx-title p { margin: 0; color: var(--mute); font-size: 14.5px }
+.rx-card { padding: 16px 20px 18px }
+.rx-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px }
+.rx-head > .icon { color: var(--primary) } .rx-head h2 { margin: 0; font-size: 18px; font-weight: 600 }
+.rx-chip { font-size: 12.5px; color: #4b3a8f; background: #efeafc; border-radius: var(--pill); padding: 3px 12px; font-weight: 500 }
+.rx-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px }
+.rx-mode { display: flex; gap: 14px; align-items: flex-start; text-align: left; justify-content: flex-start; background: #fff; color: var(--ink);
+  border: 1.5px solid var(--line); border-radius: 14px; padding: 16px 20px; min-height: 0; font-size: 14px; transition: border-color .12s, background .12s }
+.rx-mode:hover:not(:disabled) { background: var(--tint); border-color: #b8cdbf }
+.rx-mode:active:not(:disabled) { background: var(--primarySoft) }
+.rx-mode.on { border-color: var(--primary); background: var(--tint); box-shadow: inset 0 0 0 1px var(--primary) }
+.rx-radio { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #9aa39d; margin-top: 2px; background: #fff; display: grid; place-items: center }
+.rx-mode.on .rx-radio { border-color: var(--primary) } .rx-mode.on .rx-radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--primary) }
+.rx-mode-body { display: grid; gap: 3px } .rx-mode-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 17px; margin-bottom: 4px }
+.rx-mode-about { color: var(--ink); line-height: 1.45 } .rx-mode:not(.on) .rx-mode-about { color: var(--mute) }
+.rx-t { min-width: 860px } .t.rx-t th, .t.rx-t td { vertical-align: middle; padding-top: 12px; padding-bottom: 12px }
+.t.rx-t tbody tr:last-child th { border-bottom: 0 } .rx-scroll { max-width: 100%; position: relative }
+.t.rx-t thead th { font-weight: 500; color: var(--ink); font-size: 13.5px }
+.t.rx-t tbody th { text-align: left; font-weight: 600; font-size: 15px; white-space: nowrap; color: var(--ink) }
+.rx-rule { display: inline-flex; gap: 12px; align-items: center } .rx-rule .icon { color: var(--primary); width: 22px; height: 22px }
+.rx-t td:nth-child(2) { max-width: 340px; min-width: 240px } .rx-t td:nth-child(3) { min-width: 230px } .rx-t td small { display: inline-block; margin-top: 3px; color: var(--mute) }
+.t.rx-t tr.fixed th { font-weight: 500; font-size: 14px } .rx-t tr.fixed .rx-rule .icon { color: var(--mute) }
+.rx-t td a { color: var(--primary); font-weight: 500 }
+.rx-thr { display: grid; gap: 2px } .rx-thr b { font-weight: 600 }
+.rx-act-cell { text-align: right; white-space: nowrap }
+.app .rx-act { display: inline-flex; gap: 6px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 12px; min-height: 36px;
+  padding: 4px 14px; font-size: 13.5px; font-weight: 500; color: var(--ink); text-decoration: none; cursor: pointer }
+.app .rx-act:hover:not(:disabled) { background: var(--tint); border-color: #b8cdbf } .app .rx-act:active:not(:disabled) { background: var(--primarySoft) }
+.app .rx-act:focus-visible { outline: 2px solid var(--info); outline-offset: 2px }
+.rx-thr-edit { display: grid; gap: 4px; font-size: 13px } .rx-thr-edit label { font-weight: 500 }
+.rx-thr-row { display: flex; gap: 10px; align-items: center } .rx-thr-row input[type=range] { flex: 1; accent-color: var(--primary); min-width: 110px }
+.rx-num { display: inline-flex; gap: 4px; align-items: center } .rx-num input { width: 64px; min-height: 34px; text-align: right; padding: 0 6px }
+.rx-thr-edit small.hint, .rx-thr-edit small.err { font-size: 12px; white-space: normal; text-align: left } .rx-thr-edit small.hint { color: var(--mute) }
+.rx-pop-wrap { position: relative; display: inline-block }
+.rx-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 300px; background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: var(--shadowUp); padding: 12px 14px; text-align: left; white-space: normal; font-size: 13px; line-height: 1.45 }
+.rx-pop p { margin: 6px 0 0 }
+.rx-safe { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) }
+.rx-safe li { display: flex; gap: 12px; align-items: flex-start; padding: 4px 20px; font-size: 14px } .rx-safe li + li { border-left: 1px solid var(--line) }
+.rx-safe li:first-child { padding-left: 4px } .rx-safe .icon { color: var(--ok); flex: none; margin-top: 2px }
+.rx-safe li > span { display: grid; gap: 2px } .rx-safe li > span > span { color: var(--mute) }
+.rx-foot { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  border-top: 1px solid var(--line); padding: 14px 0; background: var(--bg) }
+.rx-foot-msg { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex: 1; min-width: 0 } .rx-foot-msg .notice { margin: 0 }
+.rx-foot-btns { display: flex; gap: 12px; margin-left: auto } .rx-foot-btns button { min-width: 120px; min-height: 44px; border-radius: 12px; font-size: 15px }
+.rx-foot-btns .ghost { background: #fff } .rx-foot-btns .ghost:hover:not(:disabled) { background: var(--surface2) }
+.rx-demo { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 1px dashed var(--line); border-radius: 12px;
+  padding: 10px 16px; color: var(--mute); font-size: 13px } .rx-demo h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink) } .rx-demo p { margin: 2px 0 0 }
 .chip .icon.sm { width: 12px; height: 12px; vertical-align: -2px; margin-right: 3px }
+@media (max-width: 1000px) { .rx-safe { grid-template-columns: 1fr 1fr; row-gap: 14px } .rx-safe li:nth-child(3) { border-left: 0; padding-left: 4px } }
+@media (max-width: 560px) {
+  .rx-safe { grid-template-columns: 1fr } .rx-safe li { border-left: 0 !important; padding-left: 4px }
+  .rx-foot-btns { width: 100% } .rx-foot-btns button { flex: 1 } .rx-pop { width: min(280px, 80vw) }
+}
 
 /* products */
 .pform2 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; background: var(--surface2); border: 1px solid var(--line);
