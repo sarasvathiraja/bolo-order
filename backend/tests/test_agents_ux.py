@@ -135,3 +135,41 @@ def test_model_sees_facts_and_ids_not_drafts(fresh_store):
     assert res[0]["id"] and all("text" not in x and "link" not in x for x in res)
     _, res = agents._run_tool(fresh_store, "reorder_due", {})
     assert all(set(x) <= set(agents._MODEL_KEYS) for x in res)
+
+
+def test_due_soon_shops_are_listed_separately_and_never_in_next_actions(client, fresh_store):
+    b = board(client)
+    soon = by_shop(b["reorder_soon"])
+    # Gupta ordered 4 days ago and usually every 5: due in 1 day. Khan (3 of 7) is 4 days away: not soon.
+    assert set(soon) == {"Gupta General Store"}
+    g = soon["Gupta General Store"]
+    assert g["status"] == "due_soon" and g["due_in_days"] == 1 and g["overdue_days"] == 0 and "due in 1 day" in g["reason"]
+    assert all(r["status"] == "overdue" and r["due_in_days"] is None for r in b["reorder"])
+    assert not set(soon) & set(by_shop(b["reorder"]))
+    reorder_pushes = [a["shop"] for a in b["next_actions"] if a["kind"] == "reorder"]
+    assert "Gupta General Store" not in reorder_pushes
+    # a shop exactly 2 days away is due soon; 3 days away is not
+    fresh_store.db.retailers.update_one({"id": "r4"}, {"$set": {"last_order_days": 5}})
+    assert "Khan Traders" in by_shop(board(client)["reorder_soon"])
+    fresh_store.db.retailers.update_one({"id": "r4"}, {"$set": {"last_order_days": 4}})
+    assert "Khan Traders" not in by_shop(board(client)["reorder_soon"])
+
+
+def test_estimated_order_value_prices_the_usual_items(client, fresh_store):
+    cat = {p["sku"]: p for p in fresh_store.products()}
+    devi = fresh_store.retailer("r5")
+    want = sum(q * (cat[s]["per_carton"] if u == "carton" else 1) * cat[s]["price"] for s, q, u in devi["last"])
+    row = by_shop(board(client)["reorder"])["Devi Stores"]
+    assert row["estimated_order_value"] == round(want) > 0
+    assert row["item_names"] == [cat[s]["name"] for s, _, _ in devi["last"]] and row["area"] == "Ram Nagar"
+    # a usual item no longer sold: no partial guess
+    fresh_store.db.products.update_one({"sku": devi["last"][0][0]}, {"$set": {"active": False}})
+    assert by_shop(board(client)["reorder"])["Devi Stores"]["estimated_order_value"] is None
+
+
+def test_board_lists_and_counts_are_consistent(client):
+    b = board(client)
+    ids = [r["id"] for r in b["reorder"] + b["reorder_soon"]]
+    assert len(ids) == len(set(ids))
+    assert len(b["reorder"]) == 4 and len(b["reorder_soon"]) == 1
+    assert all(r["area"] for r in b["collections"])
