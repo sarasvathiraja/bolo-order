@@ -91,7 +91,8 @@ test('today: home renders KPIs, sections, empty text and actions from the server
   expect([...el.querySelectorAll('.kpi b')].map((b) => b.textContent)).toEqual(['1', '₹1,06,000'])
   expect(el.textContent).toContain('Needs your decision')
   expect(el.textContent).toContain('No one is waiting for a call.')
-  expect(el.querySelector('.pay-inline input')).not.toBeNull()
+  act(() => [...el.querySelectorAll('button')].find((b) => b.textContent === 'Record payment').click())  // opens the payment form
+  expect(el.querySelector('.pay-form input')).not.toBeNull()
   act(() => [...el.querySelectorAll('button')].find((b) => b.textContent === 'Open order').click())
   expect(opened).toHaveBeenCalledWith('BO-1002')
 })

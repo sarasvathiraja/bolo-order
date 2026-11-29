@@ -86,7 +86,7 @@ export default function Desk({ status, tick, refreshStatus, retailers, me, onOrd
       {tab === 'shop' && <Shop rid={route.parts[1]} tick={tick} me={me} onOpenOrder={openOrder} onOrderForShop={onOrderForShop} go={go} />}
       {tab === 'agents' && <Agents tick={tick} />}
       {tab === 'insights' && <Insights metrics={data.metrics} aliases={data.aliases} products={products} retailers={retailers} />}
-      {tab === 'setup' && <Setup status={status} refreshStatus={refreshStatus} products={products} reloadProducts={reloadProducts} me={me} />}
+      {tab === 'setup' && <Setup tab={route.params.tab} status={status} refreshStatus={refreshStatus} products={products} reloadProducts={reloadProducts} me={me} />}
       {tab === 'orders' && <>
         {calls.length > 0 && (
           <Panel className="callbacks" title="Call back requested" sub="The retailer asked to talk to a person. Call them, then mark it done.">

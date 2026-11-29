@@ -2,6 +2,7 @@ import { Activity, Download, Pencil, Plus, Trash2, Undo2, IndianRupee, Package, 
 import { useEffect, useState } from 'react'
 import { api, rupee } from '../api.js'
 import { ROLE_LABEL } from '../roles.js'
+import { navigate } from '../route.js'
 import { Panel, Segmented } from '../ui.jsx'
 import './ops.css'
 
@@ -212,7 +213,8 @@ const SECTIONS = [['rules', 'Order rules'], ['products', 'Products'], ['payments
 // One section at a time, picked from tabs, instead of one long page.
 export default function Setup(props) {
   const owner = props.me?.role === 'owner'
-  const [tab, setTab] = useState(owner ? 'rules' : 'system')
+  const tab = SECTIONS.some(([k]) => k === props.tab) ? props.tab : 'rules'
+  const setTab = (k) => navigate('setup', { tab: k }, { replace: true })
   if (!owner) return <><p className="keynote">Settings are managed by the owner.</p><SystemStatus status={props.status} /></>
   return <div className="setup">
     <Segmented options={SECTIONS} value={tab} onChange={setTab} label="Setup section" className="views setup-tabs" />

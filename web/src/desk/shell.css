@@ -109,3 +109,52 @@
 .app .rail a.rail-link:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
 .app .shop-link { color: inherit; text-decoration: none; border-bottom: 1px dashed var(--line) } .app .shop-link:hover { color: var(--primary); border-bottom-color: var(--primary) }
 .app .chip-x { background: none; min-height: 0; padding: 0 0 0 6px; font-size: 14px; line-height: 1; color: inherit }
+/* clickable KPI cards and shop cards */
+.app a.kpi-link { color: inherit; text-decoration: none; position: relative; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .05s }
+.app a.kpi-link:hover { border-color: var(--primary); box-shadow: 0 4px 14px rgba(14,95,55,.12) }
+.app a.kpi-link:active { transform: translateY(1px); background: var(--primarySoft) }
+.app a.kpi-link:focus-visible, .app .home-card.clickable:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px }
+.app .kpi-go { position: absolute; top: 14px; right: 14px; color: var(--mute); opacity: 0; transition: opacity .15s } .app a.kpi-link:hover .kpi-go { opacity: 1 }
+.app .home-card.clickable { cursor: pointer; transition: border-color .15s, box-shadow .15s } .app .home-card.clickable:hover { border-color: var(--primary); box-shadow: 0 4px 14px rgba(14,95,55,.10) }
+.app .home-card.clickable:active { background: var(--mint, #f3f9f5) }
+/* payment form */
+.app .pay-form { display: grid; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: default }
+.app .pay-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 500 } .app .pay-row { display: flex; gap: 6px; align-items: center }
+.app .pay-row input { width: 140px; min-height: 36px; border-radius: var(--pill) } .app .pay-row .rs { color: var(--mute) }
+.app .pay-form .btns { display: flex; gap: 6px }
+.app .good { color: var(--ok); font-size: 13.5px; margin: 6px 0 }
+/* credit bar */
+.credit-bar { display: inline-grid; grid-template-columns: 90px auto; gap: 8px; align-items: center; font-size: 12.5px }
+.credit-bar::before { content: ''; grid-column: 1; grid-row: 1; height: 8px; border-radius: 99px; background: var(--surface2) }
+.credit-bar i { grid-column: 1; grid-row: 1; display: block; height: 8px; border-radius: 99px; background: currentColor; max-width: 100% }
+.credit-bar.t-ok { color: var(--ok) } .credit-bar.t-warn { color: #b7791f } .credit-bar.t-bad { color: var(--bad) }
+.credit-bar b { color: var(--ink); font-weight: 600 }
+/* overview */
+.app .overview { display: grid; gap: 12px; margin-top: 8px } .app .ov-title { margin: 8px 2px 0; font-size: 16px; font-weight: 600 }
+.app .ov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px }
+.app .ov-block { padding: 14px 16px; display: grid; gap: 10px; align-content: start }
+.app .ov-head { display: flex; align-items: center; gap: 8px } .app .ov-head .icon { color: var(--primary) } .app .ov-head h4 { margin: 0; font-size: 15px; font-weight: 600 }
+.app .ov-more { margin-left: auto; font-size: 13px; color: var(--primary); text-decoration: none } .app .ov-more:hover { text-decoration: underline }
+.app .ov-big { margin: 0; font-size: 15px } .app .ov-big b { font-size: 22px }
+.app .ov-chips { display: flex; gap: 6px; flex-wrap: wrap }
+.app .chip-link { display: inline-flex; gap: 6px; align-items: center; padding: 4px 12px; border-radius: var(--pill); background: var(--surface2); color: var(--ink); font-size: 13px; text-decoration: none }
+.app .chip-link:hover { background: var(--primarySoft) } .app .chip-link:active { background: #cfe3d6 }
+.app .ov-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 } .app .ov-stats div { display: grid; gap: 2px }
+.app .ov-stats dt { font-size: 12.5px; color: var(--mute) } .app .ov-stats dd { margin: 0; font-size: 18px; font-weight: 600 } .app .ov-stats dd a { color: inherit }
+.app .ov-stats dd.bad { color: var(--bad) }
+.app .ov-bands { display: flex; gap: 8px; flex-wrap: wrap } .app .band { font-size: 12.5px; padding: 4px 10px; border-radius: 10px; background: var(--surface2) }
+.app .band b { font-size: 15px; margin-right: 4px } .app .band.t-bad { background: var(--badBg); color: var(--bad) } .app .band.t-warn { background: var(--goldBg); color: var(--goldInk) } .app .band.t-ok { background: var(--okBg); color: var(--ok) }
+.app .ov-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.app .ov-list li { display: flex; gap: 10px; align-items: center; justify-content: space-between; font-size: 14px } .app .ov-list small { color: var(--mute) }
+.app .row-link { background: none; padding: 0; min-height: 0; font-weight: 500; color: var(--ink); text-align: left; border-bottom: 1px dashed var(--line); border-radius: 0 }
+.app .row-link:hover { color: var(--primary); border-bottom-color: var(--primary); background: none }
+.app .ov-quick { display: flex; gap: 8px; flex-wrap: wrap }
+/* money + shop */
+.app .money-tabs { margin-bottom: 12px }
+.app .shop-page { display: grid; gap: 16px }
+.app .shop-meta { display: flex; gap: 16px; flex-wrap: wrap; color: var(--mute); font-size: 13.5px; margin: 4px 0 14px } .app .shop-meta span { display: inline-flex; gap: 6px; align-items: center }
+.app .shop-money { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px }
+.app .shop-money div { background: var(--surface); border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px } .app .shop-money small { color: var(--mute) }
+.app .shop-money b { font-size: 18px } .app .shop-money b.bad { color: var(--bad) }
+.app .shop-page .btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start }
+.app tr.click:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px }

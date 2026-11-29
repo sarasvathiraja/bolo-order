@@ -90,7 +90,9 @@ class Store:
         """Lower dues in one atomic update; an overpayment leaves zero dues, never negative."""
         r = self.db.retailers.find_one_and_update(
             {"distributor_id": self.did, "id": rid},
-            [{"$set": {"outstanding": {"$max": [0, {"$subtract": ["$outstanding", amount]}]}}}],
+            [{"$set": {"outstanding": {"$max": [0, {"$subtract": ["$outstanding", amount]}]},
+                       # money received clears the oldest (overdue) dues first
+                       "overdue": {"$max": [0, {"$subtract": [{"$ifNull": ["$overdue", 0]}, amount]}]}}}],
             projection={"_id": 0}, return_document=ReturnDocument.AFTER)
         if r:
             self.db.payments.insert_one({"distributor_id": self.did, "retailer_id": rid, "amount": amount, "at": now(), "by": by})

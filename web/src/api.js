@@ -101,6 +101,11 @@ export const api = {
   // retailers: dues, UPI, WhatsApp
   dues: () => request('/api/retailers/dues'),
   setUpi: (upi_id) => post('/api/settings/upi', { upi_id }),
+  shops: () => request('/api/shops'),
+  shop: (rid) => request(`/api/shops/${encodeURIComponent(rid)}`),
+  payments: (hours) => request('/api/payments' + (hours ? `?hours=${hours}` : '')),
+  // fire-and-forget: the shop's history shows reminders opened from the desk
+  logReminder: (rid, kind) => post(`/api/shops/${encodeURIComponent(rid)}/reminders`, { kind }).catch(() => {}),
   recordPayment: (rid, amount) => post(`/api/retailers/${rid}/payment`, { amount }),
   whatsapp: (rid) => request(`/api/retailers/${rid}/whatsapp`),
   nudge: (rid) => post(`/api/retailers/${rid}/nudge`),

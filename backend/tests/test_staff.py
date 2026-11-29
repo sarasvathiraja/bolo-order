@@ -184,7 +184,7 @@ def test_shops_payments_reminders_and_today_links():
     assert c.post("/api/shops/nope/reminders", json={"kind": "reorder"}).status_code == 404
     p = c.get("/api/shops/r2").json()
     assert p["owner_name"] and p["payments"][0]["amount"] == 5000 and p["payments"][0]["by"]
-    assert p["reminders"][0]["kind"] == "collections" and p["overdue"] > 0
+    assert p["reminders"][0]["kind"] == "collections" and p["overdue"] == 14500 - 5000  # payment clears overdue first
     assert c.get("/api/shops/nope").status_code == 404
     assert c.get("/api/payments?hours=24").json()[0]["shop"] == "Gupta General Store"
     home = c.get("/api/home").json()
