@@ -1,9 +1,11 @@
+import { Info, LogIn, LogOut, Mic } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
 import Chat from './chat/Chat.jsx'
 import Desk from './desk/Desk.jsx'
 import Login from './Login.jsx'
 import { ROLE_LABEL } from './roles.js'
+import './desk/shell.css'
 import { Segmented } from './ui.jsx'
 
 const VIEWS = [['both', 'Both'], ['chat', 'Retailer'], ['desk', 'Distributor']]
@@ -45,13 +47,18 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <div><h1>Bolo Order</h1><p className="tag">Kirana owners speak an order in Hindi or Tamil; the distributor gets a checked, confirmed order. Sample retailers, products and prices.</p></div>
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true"><Mic className="icon lg" /></span>
+          <h1>Bolo Order</h1>
+          <span className="info-tip" title="Kirana owners order by voice in Hinglish, Hindi or Tamil. The AI only interprets; the catalogue and rules decide prices, stock and credit. Sample shops and products.">
+            <Info className="icon sm" aria-label="About Bolo Order" /></span>
+        </div>
         <div className="top-right">
           {me && view !== 'chat' && (
             <span className="whoami" aria-label="Signed in">
-              <span className={'chip ' + (me.demo ? 'mute' : 'info')}>{me.demo ? me.name : `${me.name} · ${ROLE_LABEL[me.role] || me.role}`}</span>
-              {me.demo ? <button className="small" onClick={() => setNeedLogin(true)}>Sign in as staff</button>
-                : <button className="small" onClick={signOut}>Sign out</button>}
+              <span className={'chip ' + (me.demo ? 'mute' : 'role-' + me.role)}>{me.demo ? me.name : `${me.name} · ${ROLE_LABEL[me.role] || me.role}`}</span>
+              {me.demo ? <button className="small" onClick={() => setNeedLogin(true)}><LogIn className="icon sm" aria-hidden="true" />Sign in as staff</button>
+                : <button className="small" onClick={signOut}><LogOut className="icon sm" aria-hidden="true" />Sign out</button>}
             </span>)}
           <Segmented options={VIEWS} value={view} onChange={setView} label="View" />
         </div>
@@ -63,7 +70,6 @@ export default function App() {
           <Chat retailers={retailers} rid={rid} setRid={setRid} status={status} onChange={() => setTick((t) => t + 1)} />}
         {view !== 'chat' && status && <Desk status={status} tick={tick} refreshStatus={refreshStatus} retailers={retailers} me={me} onOrderForShop={orderForShop} />}
       </main>
-      <footer className="foot">The AI only interprets; the catalogue and rules decide. With no AI key, the rules engine runs the same flow.</footer>
     </div>
   )
 }

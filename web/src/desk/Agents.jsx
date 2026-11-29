@@ -1,10 +1,45 @@
+import { Bot, CheckCircle2, IndianRupee, Lock, MessageCircle, RotateCcw, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, rupee } from '../api.js'
-import { langTag } from '../i18n.js'
 import { Panel } from '../ui.jsx'
+import { Draft } from './Home.jsx'
+import './shell.css'
 
 const QUESTIONS = ['Who owes the most?', "What's running out?", "Which shops haven't ordered this week?", 'Who is due to reorder?']
 const TOOL = { top_dues: 'Dues', low_stock: 'Stock', shops_not_ordered: 'Shops', orders_summary: 'Orders', reorder_due: 'Reorder rhythm', collections_due: 'Dues + UPI' }
+const NUMERIC = /^[₹\d.,%\s-]+$/
+
+// The co-pilot's answer as a table, with one summary line on top.
+function Result({ res }) {
+  const cols = res.rows?.length ? Object.keys(res.rows[0]) : []
+  const isNum = (c) => res.rows.every((r) => NUMERIC.test(String(r[c])))
+  return (
+    <div className="answer" aria-live="polite">
+      <div className="steps">
+        {res.engine === 'AI agent'
+          ? <span className="chip info"><Sparkles className="icon sm" aria-hidden="true" />AI agent</span>
+          : <span className="chip mute"><Bot className="icon sm" aria-hidden="true" />Rules</span>}
+        {res.steps.map((s, i) => <span key={i} className="chip ok"><CheckCircle2 className="icon sm" aria-hidden="true" />{TOOL[s.tool] || s.tool}</span>)}
+      </div>
+      <p className="summary">{res.summary || res.answer.split('\n')[0]}</p>
+      {cols.length > 0 ? (
+        <table className="res-table"><thead><tr>{cols.map((c) => <th key={c} className={isNum(c) ? 'num' : ''}>{c}</th>)}</tr></thead>
+          <tbody>{res.rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c} className={isNum(c) ? 'num' : ''}>{r[c]}</td>)}</tr>)}</tbody></table>
+      ) : res.answer !== res.summary && <p className="text">{res.answer}</p>}
+    </div>
+  )
+}
+
+function DraftCard({ title, chip, tone, draft }) {
+  return (
+    <li className="card home-card">
+      <div className="row"><b>{title}</b><span className={'chip ' + tone}>{chip}</span></div>
+      <Draft draft={draft} />
+      <div className="acts"><a className="button small btn-wa wa-link" href={draft.link} target="_blank" rel="noreferrer"
+        title="Opens WhatsApp with the message typed; edit it there before sending"><MessageCircle className="icon sm" aria-hidden="true" />WhatsApp</a></div>
+    </li>
+  )
+}
 
 // Distributor agents. They look and suggest; staff approve and press send. Nothing changes orders or money.
 export default function Agents({ tick }) {
@@ -29,47 +64,34 @@ export default function Agents({ tick }) {
 
   return (
     <div className="agents">
-      <Panel title="Co-pilot" sub="Ask in plain words. The AI picks read-only tools, looks up your data and answers. It can't change orders, prices or payments.">
+      <Panel>
+        <div className="copilot-head"><span className="mark" aria-hidden="true"><Sparkles className="icon" /></span><h2>Co-pilot</h2></div>
+        <p className="readonly"><Lock className="icon sm" aria-hidden="true" />Looks things up; never changes orders, prices or payments.</p>
         <form className="ask" onSubmit={(e) => { e.preventDefault(); ask() }}>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Who owes the most?" aria-label="Question for the co-pilot" maxLength={300} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Who owes the most?" aria-label="Question for the co-pilot" maxLength={300} />
           <button className="p" disabled={!q.trim() || busy}>{busy ? 'Looking…' : 'Ask'}</button>
         </form>
         <div className="qs">{QUESTIONS.map((x) => <button key={x} type="button" className="small" onClick={() => ask(x)}>{x}</button>)}</div>
         {err && <p className="bad" role="alert">{err}</p>}
-        {res && (
-          <div className="answer" aria-live="polite">
-            <div className="steps">
-              <span className={'chip ' + (res.engine === 'AI agent' ? 'info' : 'mute')}>{res.engine === 'AI agent' ? 'AI agent' : 'Rules (no AI key)'}</span>
-              {res.steps.map((s, i) => <span key={i} className="chip ok">✓ {TOOL[s.tool] || s.tool}</span>)}
-            </div>
-            <p>{res.answer}</p>
-          </div>
-        )}
+        {res && <Result res={res} />}
       </Panel>
 
       <div className="agent-cols">
-        <Panel title="Reorder agent" sub="Shops past their usual reorder day. Check the draft, then send it from your WhatsApp.">
-          {reorder.length === 0 ? <p className="sub">No shop is past its usual reorder day.</p> : (
+        <section className="agent-col" aria-label="Reorder agent">
+          <div className="sec-head"><RotateCcw className="icon" aria-hidden="true" /><h4>Reorder agent</h4><span className="count">{reorder.length}</span></div>
+          {reorder.length === 0 ? <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />Every shop ordered on time.</p> : (
             <ul className="drafts">{reorder.map((r) => (
-              <li key={r.id}>
-                <div className="row"><b>{r.shop}</b><span className="chip warn">{r.days_since} days · usually {r.usual_every_days}</span></div>
-                <p className="draft" lang={langTag(r.text, r.lang)}>{r.text}</p>
-                <a className="button small wa-link" href={r.link} target="_blank" rel="noreferrer">Send on WhatsApp</a>
-              </li>))}
+              <DraftCard key={r.id} title={r.shop} chip={`${r.days_since} days · usually ${r.usual_every_days}`} tone="gold" draft={r} />))}
             </ul>)}
-        </Panel>
-        <Panel title="Collections helper" sub="Shops with dues, highest first. A polite reminder with your UPI ID, in their language.">
-          {dues.length === 0 ? <p className="sub">No dues right now.</p> : (
+        </section>
+        <section className="agent-col" aria-label="Collections helper">
+          <div className="sec-head"><IndianRupee className="icon" aria-hidden="true" /><h4>Collections helper</h4><span className="count">{dues.length}</span></div>
+          {dues.length === 0 ? <p className="empty"><CheckCircle2 className="icon" aria-hidden="true" />No dues right now.</p> : (
             <ul className="drafts">{dues.map((r) => (
-              <li key={r.id}>
-                <div className="row"><b>{r.shop}</b><span className={'chip ' + (r.near_limit ? 'bad' : 'mute')}>{rupee(r.dues)} · {r.credit_used_pct}% of credit</span></div>
-                <p className="draft" lang={langTag(r.text, r.lang)}>{r.text}</p>
-                <a className="button small wa-link" href={r.link} target="_blank" rel="noreferrer">Send on WhatsApp</a>
-              </li>))}
+              <DraftCard key={r.id} title={r.shop} chip={`${rupee(r.dues)} · ${r.credit_used_pct}%`} tone={r.near_limit ? 'bad' : 'gold'} draft={r} />))}
             </ul>)}
-        </Panel>
+        </section>
       </div>
-      <p className="sub center">AI suggests · a person approves. Agents never place, change or bill an order.</p>
     </div>
   )
 }

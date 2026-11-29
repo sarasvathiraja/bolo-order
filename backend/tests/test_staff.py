@@ -144,5 +144,6 @@ def test_manager_today_lists_the_override_with_the_numbers(client):
     o = over_credit_order(client)
     vikram = client.get("/api/home", headers=login(client, "vikram")).json()
     item = vikram["sections"][0]["items"][0]
-    assert item["title"].startswith(o["id"]) and "Over by ₹7,300" in item["lines"][0]
+    assert item["title"] == "Gupta General Store" and item["subtitle"].startswith(o["id"])
+    assert item["chips"][0] == {"text": "Over by ₹7,300", "tone": "bad"} and item["lines"][0] == "₹10,800 order · ₹3,500 credit left"
     assert item["actions"][0] == {"kind": "open_order", "order_id": o["id"], "label": "Open order"}
