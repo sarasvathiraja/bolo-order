@@ -32,8 +32,12 @@ const upload = (path, fields) => {
 
 export const api = {
   // session
-  login: async (password) => { const d = await post('/api/login', { password }); setToken(d.token); return d },
+  login: async (username, password) => { const d = await post('/api/login', { username, password }); setToken(d.token); return d },
   logout: () => setToken(''),
+  me: () => request('/api/me'),
+  staff: () => request('/api/staff'),
+  addStaff: (s) => post('/api/staff', s),
+  setStaffActive: (username, active) => post(`/api/staff/${username}/active`, { active }),
   status: () => request('/api/status'),
   // retailer chat
   retailers: () => request('/api/retailers'),

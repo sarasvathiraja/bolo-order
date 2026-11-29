@@ -36,14 +36,17 @@ def get_order(oid: str):
     return _order(oid)
 
 
-def _signed(oid, user, result):
-    store().sign_audit(oid, user)  # the audit trail names who did it
+def _as(user, oid, fn, *args):
+    """Run an order action; every audit entry it adds names who did it."""
+    since = store().audit_len(oid)
+    result = bad_request(fn, store(), oid, *args)
+    store().sign_audit(oid, user, since)
     return result
 
 
 @router.post("/orders/{oid}/lines/{i}/approve")
 def approve_line(oid: str, i: int, body: LineIn, user: dict = STAFF):
-    return _signed(oid, user, bad_request(orders.approve_line, store(), oid, i, body.sku))
+    return _as(user, oid, orders.approve_line, i, body.sku)
 
 
 @router.get("/orders/{oid}/lines/{i}/substitutes")
@@ -58,12 +61,12 @@ def line_substitutes(oid: str, i: int):
 
 @router.post("/orders/{oid}/lines/{i}/substitute")
 def substitute(oid: str, i: int, body: LineIn, user: dict = STAFF):
-    return _signed(oid, user, bad_request(orders.request_substitution, store(), oid, i, body.sku))
+    return _as(user, oid, orders.request_substitution, i, body.sku)
 
 
 @router.post("/orders/{oid}/call")
 def call(oid: str, user: dict = STAFF):
-    return _signed(oid, user, {"handoff": bad_request(orders.call_retailer, store(), oid)})
+    return {"handoff": _as(user, oid, orders.call_retailer)}
 
 
 @router.post("/orders/{oid}/approve")
@@ -71,18 +74,17 @@ def approve(oid: str, user: dict = STAFF):
     """Any staff member can approve; an order over the retailer's credit limit needs a manager (credit override)."""
     if _order(oid).get("over_credit") and user["role"] == "staff":
         raise HTTPException(403, f"Over the credit limit: a manager must approve this override. You are signed in as {user['name']} (staff).")
-    return _signed(oid, user, bad_request(orders.approve_order, store(), oid))
+    return _as(user, oid, orders.approve_order)
 
 
 @router.post("/orders/{oid}/reject")
 def reject(oid: str, user: dict = MANAGER):
-    return _signed(oid, user, bad_request(orders.reject_order, store(), oid))
+    return _as(user, oid, orders.reject_order)
 
 
 @router.get("/orders/{oid}/export.csv", response_class=PlainTextResponse)
 def export(oid: str, user: dict = MANAGER):
-    csv = bad_request(orders.export_csv, store(), oid)
-    store().sign_audit(oid, user)
+    csv = _as(user, oid, orders.export_csv)
     return PlainTextResponse(csv, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{oid}.csv"'})
 
 

@@ -176,12 +176,17 @@ class Store:
     def set_staff(self, username, **fields):
         return self.db.staff.update_one({"distributor_id": self.did, "username": username.lower()}, {"$set": fields}).matched_count
 
-    def sign_audit(self, oid, user):
-        """Record who did the latest action on an order (name and role) on its newest audit entry."""
+    def audit_len(self, oid):
         o = self.order(oid)
-        if o and o.get("audit"):
+        return len(o["audit"]) if o else 0
+
+    def sign_audit(self, oid, user, since):
+        """Record who did an action (name and role) on every audit entry it added."""
+        n = self.audit_len(oid)
+        if n > since:
+            by = f"{user['name']} ({user['role']})"
             self.db.orders.update_one({"distributor_id": self.did, "id": oid},
-                                      {"$set": {f"audit.{len(o['audit']) - 1}.by": f"{user['name']} ({user['role']})"}})
+                                      {"$set": {f"audit.{i}.by": by for i in range(since, n)}})
 
     # ---------- conversation state ----------
     def conversation(self, rid):

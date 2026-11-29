@@ -16,8 +16,10 @@ export default function App() {
   // Phones open on the retailer chat; wide screens show both sides.
   const [view, setView] = useState(() => (window.innerWidth < 760 ? 'chat' : 'both'))
   const [error, setError] = useState('')
+  const [me, setMe] = useState(null)  // who is signed in at the order desk
 
   const refreshStatus = () => api.status().then(setStatus)
+  const refreshMe = () => api.me().then(setMe).catch(() => setMe(null))
   const load = () => Promise.all([refreshStatus(), api.retailers().then(setRetailers)])
 
   useEffect(() => {
@@ -30,23 +32,33 @@ export default function App() {
       if (!stop && ++tries < 30) setTimeout(start, 2000)
     })
     start()
+    refreshMe()
     return () => { stop = true; window.removeEventListener('bolo:login', ask) }
   }, [])
 
-  const loggedIn = () => { setNeedLogin(false); setError(''); load(); setTick((t) => t + 1) }
+  const loggedIn = () => { setNeedLogin(false); setError(''); load(); refreshMe(); setTick((t) => t + 1) }
+  const signOut = () => { api.logout(); refreshMe(); setTick((t) => t + 1) }
 
   return (
     <div className="app">
       <header className="top">
         <div><h1>Bolo Order</h1><p className="tag">Kirana owners speak an order in Hindi or Tamil; the distributor gets a checked, confirmed order. Sample retailers, products and prices.</p></div>
-        <Segmented options={VIEWS} value={view} onChange={setView} label="View" />
+        <div className="top-right">
+          {me && view !== 'chat' && (
+            <span className="whoami" aria-label="Signed in">
+              <span className={'chip ' + (me.demo ? 'mute' : 'info')}>{me.name} · {me.role}</span>
+              {me.demo ? <button className="small" onClick={() => setNeedLogin(true)}>Sign in as staff</button>
+                : <button className="small" onClick={signOut}>Sign out</button>}
+            </span>)}
+          <Segmented options={VIEWS} value={view} onChange={setView} label="View" />
+        </div>
       </header>
       {error && !needLogin && <p className="keynote">{error}</p>}
-      {needLogin && <Login onDone={loggedIn} />}
+      {needLogin && <Login onDone={loggedIn} demo={me} onCancel={me ? () => setNeedLogin(false) : null} />}
       <main className={'wrap view-' + view}>
         {retailers.length > 0 && view !== 'desk' &&
           <Chat retailers={retailers} rid={rid} setRid={setRid} status={status} onChange={() => setTick((t) => t + 1)} />}
-        {view !== 'chat' && status && <Desk status={status} tick={tick} refreshStatus={refreshStatus} retailers={retailers} />}
+        {view !== 'chat' && status && <Desk status={status} tick={tick} refreshStatus={refreshStatus} retailers={retailers} me={me} />}
       </main>
       <footer className="foot">The AI only interprets; the catalogue and rules decide. With no AI key, the rules engine runs the same flow.</footer>
     </div>

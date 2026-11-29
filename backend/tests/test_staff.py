@@ -67,7 +67,9 @@ def test_staff_cannot_approve_a_credit_override_but_a_manager_can_and_is_named(c
     assert r.status_code == 403 and "manager" in r.json()["detail"]
     assert client.post(f"/api/orders/{o['id']}/approve", headers=login(client, "vikram")).status_code == 200
     audit = client.get(f"/api/orders/{o['id']}", headers=login(client, "asha")).json()["audit"]
-    assert any(a.get("by") == "Vikram (manager)" for a in audit)
+    signed = [a for a in audit if a.get("by") == "Vikram (manager)"]
+    assert len(signed) >= 2 and any("approved" in a["event"].lower() for a in signed)  # every step of his action
+    assert "by" not in audit[0]  # the retailer's own "haan" is not signed by staff
 
 
 def test_role_rules_for_money_and_settings(client):

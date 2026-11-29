@@ -218,3 +218,20 @@ pre { font-size: 12px; background: var(--card); padding: 10px; border-radius: 10
 .est { font-size: 11.5px; font-weight: 600; color: var(--warn); background: var(--warnBg); border-radius: var(--pill); padding: 1px 8px; margin-left: 4px }
 .sysstat { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin: 8px 0 }
 .sysstat div { background: var(--surface); border-radius: 10px; padding: 8px 12px } .sysstat small { display: block } .sysstat b { font-weight: 600 }
+
+/* ---------- staff accounts ---------- */
+.top-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+.whoami { display: flex; gap: 6px; align-items: center }
+.demo-accts { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px }
+.demo-accts div { display: flex; gap: 6px; flex-wrap: wrap }
+.staff-t tr.off td { color: var(--mute); text-decoration: line-through }
+.staff-add { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px } .staff-add input, .staff-add select { flex: 1 1 140px }
+
+/* ---------- order detail: the decision first ---------- */
+.decision { border-radius: var(--r); padding: 12px 14px; margin-bottom: 12px; border: 1px solid var(--line); background: var(--surface) }
+.decision.d-bad { background: var(--badBg); border-color: #f1c4bf } .decision.d-warn { background: var(--warnBg); border-color: #f0dca8 }
+.decision.d-ok { background: var(--okBg); border-color: #bfe3cd } .decision.d-info { background: var(--infoBg); border-color: #c9d3fa }
+.decision.d-bad .d-head b { color: var(--bad) } .decision.d-warn .d-head b { color: var(--warn) } .decision.d-ok .d-head b { color: var(--ok) }
+.decision .d-head { display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap; font-size: 16px }
+.decision p { margin: 6px 0 0; font-size: 14px } .decision .btns { margin-top: 10px; flex-wrap: wrap }
+.evidence { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); margin: 4px 0 6px }

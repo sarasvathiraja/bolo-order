@@ -87,6 +87,48 @@ function SystemStatus({ status }) {
   )
 }
 
+const ROLE_HELP = { staff: 'orders, catalogue matches, calls, reminders', manager: '+ credit overrides, reject, billing, payments', owner: '+ settings, catalogue upload, staff' }
+
+// Named staff accounts (owner only). Passwords are stored only as salted hashes on the server.
+function Staff({ me }) {
+  const [list, setList] = useState([])
+  const [f, setF] = useState({ username: '', name: '', role: 'staff', password: '' })
+  const [msg, setMsg] = useState('')
+  const load = () => api.staff().then(setList).catch(() => {})
+  useEffect(() => { load() }, [])
+  const add = async (e) => {
+    e.preventDefault(); setMsg('')
+    try { await api.addStaff(f); setF({ username: '', name: '', role: 'staff', password: '' }); setMsg('Added.'); load() } catch (x) { setMsg(x.message) }
+  }
+  const toggle = async (u) => { try { await api.setStaffActive(u.username, !u.active); load() } catch (x) { setMsg(x.message) } }
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  return (
+    <Panel title="Staff accounts" sub="Each person signs in with their own account, so the audit trail shows who approved, billed or rejected. Managers approve credit overrides; only owners change settings.">
+      <table className="t staff-t"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Can do</th><th /></tr></thead>
+        <tbody>{list.map((u) => (
+          <tr key={u.username} className={u.active ? '' : 'off'}>
+            <td>{u.name}{u.demo && <> <span className="chip mute">sample</span></>}</td><td>{u.username}</td><td>{u.role}</td>
+            <td><small>{ROLE_HELP[u.role]}</small></td>
+            <td>{u.username !== me?.username && <button className="small" onClick={() => toggle(u)}>{u.active ? 'Turn off' : 'Turn on'}</button>}</td>
+          </tr>))}
+        </tbody></table>
+      <form className="staff-add" onSubmit={add}>
+        <input aria-label="Name" placeholder="Name" value={f.name} onChange={set('name')} required maxLength={60} />
+        <input aria-label="Username" placeholder="Username" value={f.username} onChange={set('username')} required pattern="[a-zA-Z][a-zA-Z0-9._-]{2,31}" />
+        <select aria-label="Role" value={f.role} onChange={set('role')}><option value="staff">Staff</option><option value="manager">Manager</option><option value="owner">Owner</option></select>
+        <input aria-label="Password" type="password" placeholder="Password (8+ characters)" value={f.password} onChange={set('password')} required minLength={8} autoComplete="new-password" />
+        <button className="p">Add staff</button>
+      </form>
+      {msg && <p className="sub" role="status">{msg}</p>}
+    </Panel>
+  )
+}
+
 export default function Setup(props) {
-  return <><Catalogue {...props} /><Payments {...props} /><SystemStatus status={props.status} /></>
+  const owner = props.me?.role === 'owner'
+  return <>
+    {owner ? <><Catalogue {...props} /><Payments {...props} /><Staff me={props.me} /></>
+      : <p className="keynote">Settings, the product list and staff accounts are managed by the owner. You are signed in as {props.me?.name} ({props.me?.role}).</p>}
+    <SystemStatus status={props.status} />
+  </>
 }
