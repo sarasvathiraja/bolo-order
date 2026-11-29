@@ -43,7 +43,7 @@ export default function App() {
     try { m ? sessionStorage.setItem(MODE_KEY, m) : sessionStorage.removeItem(MODE_KEY) } catch { /* private mode */ }
     setMode(m); if (m) setView(m)
   }
-  const loggedIn = (m) => { enter(m); setError(''); load(); refreshMe(); setTick((t) => t + 1) }
+  const loggedIn = (m, shop) => { if (shop) setRid(shop); enter(m); setError(''); load(); refreshMe(); setTick((t) => t + 1) }
   const signOut = () => { api.logout(); enter(null); refreshMe(); setTick((t) => t + 1) }
   const who = mode === 'chat' ? 'Retailer app' : mode === 'both' ? 'Demo view'
     : me && !me.demo ? `${me.name} · ${ROLE_LABEL[me.role] || me.role}` : me?.name

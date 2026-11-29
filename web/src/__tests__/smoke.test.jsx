@@ -30,9 +30,11 @@ test('app opens on sign-in, and Try as Retailer shows the chat', async () => {
   vi.stubGlobal('fetch', vi.fn((url) => json(ROUTES[url] ?? [])))
   act(() => root.render(<App />))
   await settle()
-  expect(el.querySelector('h1').textContent).toBe('Bolo Order')
+  expect(el.querySelector('.lb-name').textContent).toBe('Bolo Order')
   expect(el.textContent).toContain('Sign in')  // opens on the sign-in screen
-  act(() => el.querySelector('.try').click())  // Try as: Retailer
+  act(() => [...el.querySelectorAll('.demo-tabs button')][1].click())  // Retailers tab
+  await settle()
+  act(() => el.querySelector('.try-grid.shops .try').click())  // pick a shop
   await settle()
   expect(el.textContent).toContain('Sharma Kirana')
   expect(fetch).toHaveBeenCalledWith('/api/status', expect.anything())
@@ -44,6 +46,8 @@ test('login shows the server error and keeps the password out of storage', async
   act(() => root.render(<Login onDone={done} />))
   const input = el.querySelector('input[type=password]')
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+  const name = el.querySelector('input[autocomplete=username]')
+  act(() => { setValue.call(name, 'vikram'); name.dispatchEvent(new Event('input', { bubbles: true })) })
   act(() => { setValue.call(input, 'nope'); input.dispatchEvent(new Event('input', { bubbles: true })) })
   act(() => el.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
   await settle()

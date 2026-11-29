@@ -164,3 +164,7 @@ web/src/       Chat.jsx (retailer) · Desk.jsx (distributor) · App.jsx
 See [docs/ARCHITECTURE_REVIEW.md](docs/ARCHITECTURE_REVIEW.md) for the architecture and code review, the issues found and fixed, and what changes before production.
 
 All retailers, products, prices and balances are sample data.
+
+### Owner account recovery
+
+Staff who forget their password ask the owner, who resets it in Setup → Staff. The owner account itself is recovered on the server: set a new `OPERATOR_PASSWORD` in `.env` and restart (`docker compose up -d`). At the next sign-in the `owner` account takes that password and is switched back on.

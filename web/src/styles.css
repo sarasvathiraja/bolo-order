@@ -286,23 +286,48 @@ button .icon, .button .icon, .chip .icon { vertical-align: -3px }
 .tile-label { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--mute) }
 .card.featured, .panel.featured { background: var(--tint); border-color: #cfe5d6 }
 
-/* ---------- landing: sign in + try as ---------- */
+/* ---------- landing: sign in + try a demo ---------- */
 .landing { position: fixed; inset: 0; overflow: auto; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; background: var(--bg) }
-.landing-brand { background: var(--rail); color: #fff; padding: 64px 56px; display: flex; flex-direction: column; justify-content: center; gap: 16px }
-.landing-brand h1 { margin: 0; font-size: 44px; font-weight: 600; letter-spacing: -.02em }
-.landing-brand p { margin: 0; max-width: 380px; font-size: 17px; line-height: 1.5; color: #cfe3d6 }
-.brand-mark.big { width: 56px; height: 56px; border-radius: 16px; background: var(--gold); color: var(--rail); display: grid; place-items: center }
-.landing-card { display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 48px; max-width: 520px; width: 100%; justify-self: center }
-.login-form { display: grid; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px }
-.login-form label { display: grid; gap: 6px; font-size: 13.5px; font-weight: 500 }
-.try-as { display: grid; gap: 10px }
-.try-title { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--mute) }
-.try-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px }
-button.try { display: grid; justify-items: start; justify-content: start; align-content: start; gap: 2px; text-align: left; border-radius: 14px; padding: 12px 14px; min-height: 0;
-  background: var(--card); border: 1px solid var(--line) }
-button.try:hover { border-color: var(--primary); background: var(--primarySoft) }
-button.try .icon { color: var(--primary); margin-bottom: 4px } button.try b { font-size: 14px } button.try span { font-size: 12px; color: var(--mute) }
-button.link.demo-view { background: none; justify-self: start; display: inline-flex; gap: 6px; align-items: center; color: var(--primary); font-size: 13px; padding: 0; min-height: 32px }
+.landing-brand { background: var(--rail); color: #fff; padding: 44px 52px; display: flex; flex-direction: column; justify-content: center; gap: 18px; position: relative; overflow: hidden }
+.lb-top { display: flex; align-items: center; gap: 12px } .lb-name { font-size: 26px; font-weight: 600; letter-spacing: -.01em }
+.landing-brand h1 { margin: 0; font-size: clamp(30px, 3.4vw, 46px); line-height: 1.1; font-weight: 600; letter-spacing: -.02em }
+.landing-brand h1 span { color: #b9f18a }
+.lb-langs { margin: 0; color: #cfe3d6; font-size: 16px }
+.brand-mark.big { width: 52px; height: 52px; border-radius: 14px; background: var(--gold); color: var(--rail); display: grid; place-items: center }
+.lb-scene { position: relative; display: grid; grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.1fr); gap: 14px; align-items: center }
+.lb-art { width: 100%; height: auto; border-radius: 16px }
+.lb-says { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
+.lb-says li { display: flex; gap: 10px; align-items: center; background: #f3f9f5; color: var(--ink); border-radius: 14px 14px 14px 4px; padding: 10px 12px; font-size: 14px; font-weight: 500;
+  font-family: inherit, 'Noto Sans Tamil', 'Tamil Sangam MN', 'Noto Sans Devanagari', 'Kohinoor Devanagari', sans-serif }
+.lb-tag { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; background: var(--primary) }
+.lb-tag.t-ta { background: var(--accent) } .lb-tag.t-hi { background: var(--gold); color: var(--rail) }
+.lb-wave { display: inline-flex; gap: 2px; align-items: center; flex: none } .lb-wave i { display: block; width: 3px; border-radius: 2px; background: var(--primary); opacity: .75 }
+.lb-benefits { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
+.lb-benefits li { display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 13px; color: #e5f1e9 } .lb-benefits .icon { color: #b9f18a; width: 26px; height: 26px }
+.landing-card { display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 40px; max-width: 560px; width: 100%; justify-self: center }
+.login-form { display: grid; gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 26px 26px 20px; box-shadow: 0 10px 30px rgba(10,71,41,.06) }
+.login-title { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.02em; color: var(--rail) }
+.login-form label { display: grid; gap: 6px; font-size: 13.5px; font-weight: 600 }
+.login-form .field { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 0 6px 0 12px; background: #fff }
+.login-form .field:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primarySoft) }
+.login-form .field .icon { color: var(--mute) } .login-form .field input { border: 0; outline: 0; flex: 1; min-width: 0; min-height: 44px; padding: 0; background: none; box-shadow: none }
+.login-form .eye { background: none; min-height: 36px; width: 36px; padding: 0; color: var(--mute) } .login-form .eye:hover { color: var(--ink); background: var(--surface2) }
+.login-form button.big { min-height: 48px; font-size: 15px; border-radius: 12px }
+.login-form .helper { margin: 0; text-align: center; font-size: 13px; color: var(--mute) }
+.try-as { display: grid; gap: 12px }
+.try-title { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--mute); font-size: 13px; font-weight: 600 }
+.try-title::before, .try-title::after { content: ''; flex: 1; height: 1px; background: var(--line) }
+.demo-tabs { justify-self: center; display: inline-flex; padding: 4px; border-radius: var(--pill); border: 1px solid var(--line); background: var(--card) }
+.demo-tabs button { min-height: 34px; background: none; font-size: 13.5px; color: var(--primary); font-weight: 500 }
+.demo-tabs button[aria-selected=true] { background: var(--primary); color: #fff } .demo-tabs button:hover:not([aria-selected=true]) { background: var(--primarySoft) }
+.try-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px } .try-grid.shops { grid-template-columns: repeat(3, 1fr) }
+button.try { display: grid; justify-items: center; justify-content: center; align-content: start; gap: 2px; text-align: center; border-radius: 14px; padding: 12px 8px; min-height: 0;
+  background: var(--card); border: 1px solid var(--line); transition: border-color .15s, background .15s }
+button.try:hover { border-color: var(--primary); background: var(--primarySoft) } button.try:active { background: #cfe3d6 }
+button.try:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px }
+button.try .icon { color: var(--primary); margin-bottom: 4px } button.try b { font-size: 13.5px; line-height: 1.25 } button.try span { font-size: 12px; color: var(--mute) }
+button.link.demo-view { background: none; justify-self: center; display: inline-flex; gap: 6px; align-items: center; color: var(--primary); font-size: 13px; padding: 0 6px; min-height: 32px }
 button.link.demo-view:hover { text-decoration: underline }
-@media (max-width: 860px) { .landing { grid-template-columns: 1fr } .landing-brand { padding: 32px 24px } .landing-brand h1 { font-size: 32px }
-  .landing-card { padding: 24px 16px } }
+@media (max-width: 980px) { .landing { grid-template-columns: 1fr } .landing-brand { padding: 28px 22px; gap: 14px } .landing-card { padding: 22px 16px }
+  .lb-scene { grid-template-columns: 1fr } .lb-art { max-width: 320px } }
+@media (max-width: 520px) { .try-grid { grid-template-columns: repeat(2, 1fr) } .try-grid.shops { grid-template-columns: repeat(2, 1fr) } .lb-benefits li { font-size: 12px } }
