@@ -21,6 +21,8 @@ def current_staff(authorization: str | None = Header(default=None), x_operator_t
         user = store().staff_user(claims["username"])
         if user and user.get("active", True) and (settings.demo_mode or not user.get("demo")):
             return {"username": user["username"], "name": user["name"], "role": user["role"]}
+        # A signed pass for an account that was turned off or removed never falls back to the demo owner.
+        raise HTTPException(401, "Please log in.")
     if settings.demo_mode and not settings.operator_password:
         return DEMO_OWNER
     if not settings.operator_password and not store().has_real_staff():

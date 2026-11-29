@@ -192,3 +192,17 @@ def test_shops_payments_reminders_and_today_links():
                                                   "money/payments?hours=24", "money/risk"]
     assert home["more"]["collections"]["collected_24h"] == 5000 and home["more"]["agents"]["reminders_24h"] == 1
     assert all("retailer_id" in it for s in home["sections"] for it in s["items"])
+
+
+def test_turned_off_account_pass_does_not_become_demo_owner():
+    from app import main
+    from fastapi.testclient import TestClient
+    main.store().reset()
+    c = TestClient(main.app)
+    from app import staff as st
+    st.ensure_demo_staff(main.store())
+    tok = c.post("/api/login", json={"username": "ravi", "password": "demo1234"}).json()["token"]
+    assert c.get("/api/me", headers={"X-Operator-Token": tok}).json()["username"] == "ravi"
+    main.store().set_staff("ravi", active=False)
+    assert c.get("/api/me", headers={"X-Operator-Token": tok}).status_code == 401
+    assert c.get("/api/me").json()["username"] == "demo"  # no pass: still the open demo desk
