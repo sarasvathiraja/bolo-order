@@ -1,0 +1,94 @@
+/* Insights: question headings, clickable figures, drill-downs and the info popover. Same green palette and cards as ops.css. */
+.iq .iq-q { font-size: 17px; font-weight: 600; margin: 26px 0 10px; letter-spacing: -.01em }
+.iq .iq-q:first-of-type { margin-top: 8px }
+.iq-period { color: var(--mute); font-size: 13px; margin: 0 0 4px }
+.iq-est-note { color: var(--mute); font-size: 13px; margin: -4px 0 10px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+
+/* clickable figures: the whole card is a link; the info button sits on top, outside the link */
+.iq-card { position: relative; padding: 0; transition: box-shadow .15s, border-color .15s, transform .05s }
+.iq-card:hover { box-shadow: var(--shadowUp); border-color: #c4d3c8 }
+.iq-card:has(.iq-card-link:active) { transform: translateY(1px); box-shadow: var(--shadow) }
+.iq-card-link { display: grid; gap: 4px; padding: 12px 40px 12px 14px; color: inherit; text-decoration: none; border-radius: 12px; min-height: 100% }
+.iq-card-link:focus-visible, .iq-ns-link:focus-visible, .iq-ref:focus-visible, .iq-back:focus-visible { outline: 2px solid var(--info); outline-offset: 2px }
+.iq-card-link > .icon:first-child { color: var(--primary) } .ikpi-est .iq-card-link > .icon:first-child { color: var(--goldInk) }
+.iq-card-link b { font-size: 26px; font-weight: 600 }
+.iq-card-link span { font-size: 13px; color: var(--mute); display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
+.iq-sample { font-size: 12px; color: var(--mute) }
+.iq-go { position: absolute; right: 12px; bottom: 12px; color: var(--mute); transition: transform .15s, color .15s }
+.iq-card:hover .iq-go { color: var(--primary); transform: translateX(2px) }
+.iq-info { position: absolute; top: 8px; right: 8px }
+
+/* the main goal banner */
+.iq-ns { position: relative; display: block; padding: 0; margin-bottom: 10px; transition: background .15s }
+.iq-ns:hover { background: var(--primaryHover) }
+.iq-ns-link { display: grid; grid-template-columns: auto auto 1fr; gap: 16px; align-items: center; color: inherit; text-decoration: none;
+  padding: 18px 56px 18px 22px; border-radius: inherit }
+.iq-ns-link:active { opacity: .92 }
+.iq-ns-go { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-size: 13px; color: #b9dccf }
+.iq-ns:hover .iq-ns-go { color: #fff }
+.iq-ns .iq-info { top: 50%; right: 14px; transform: translateY(-50%) }
+
+/* info popover */
+.ipop-wrap { position: relative; display: inline-flex }
+.ipop-btn { min-height: 28px; width: 28px; padding: 0; background: transparent; color: var(--mute); border-radius: 50% }
+.ipop-btn:hover, .ipop-btn[aria-expanded=true] { background: var(--surface2); color: var(--ink) }
+.on-dark .ipop-btn { color: #b9dccf } .on-dark .ipop-btn:hover, .on-dark .ipop-btn[aria-expanded=true] { background: rgba(255, 255, 255, .14); color: #fff }
+.ipop { position: absolute; z-index: 30; top: calc(100% + 6px); right: -6px; width: min(340px, 86vw); background: #fff; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadowUp); padding: 12px 14px; text-align: left; font-size: 13px; line-height: 1.45 }
+.ipop:focus { outline: none } .ipop:focus-visible { outline: 2px solid var(--info) }
+.ipop-head { display: flex; gap: 8px; align-items: center; margin-bottom: 6px } .ipop-head b { font-size: 14px }
+.ipop-x { margin-left: auto; min-height: 26px; width: 26px; padding: 0; background: transparent } .ipop-x:hover { background: var(--surface2) }
+.ipop dl { margin: 0; display: grid; gap: 2px }
+.ipop dt { font-size: 11.5px; color: var(--mute); font-weight: 600; margin-top: 6px }
+.ipop dd { margin: 0 }
+
+/* shop words on the overview */
+.iq-words { margin-top: 12px; background: var(--surface2); border-radius: 12px; padding: 10px 12px 12px }
+.iq-words-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px } .iq-words-head h3 { font-size: 14px; margin: 0; font-weight: 600 }
+.iq-words-head .button { margin-left: auto }
+
+/* drill-downs */
+.iq-drill { display: grid; gap: 10px }
+.iq-back { justify-self: start; text-decoration: none }
+.iq-drill-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.iq-drill-title { font-size: 20px; margin: 0; font-weight: 600 } .iq-drill-title:focus { outline: none }
+.iq-reload { margin-left: auto }
+.spin { animation: iqspin 1s linear infinite } @keyframes iqspin { to { transform: rotate(360deg) } }
+.iq-defs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.iq-defs > div { background: var(--surface2); border-radius: 12px; padding: 10px 12px } .iq-defs p { margin: 2px 0 0; font-size: 13.5px }
+.iq-defs small { font-weight: 600; font-size: 11.5px }
+.iq-headline { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap }
+.iq-headline b { font-size: 28px; font-weight: 600; color: var(--primary) } .iq-headline span { color: var(--mute); font-size: 14px }
+.iq-tools { display: flex; gap: 8px; flex-wrap: wrap } .iq-tools .views { background: var(--surface2) }
+.iq-t td { vertical-align: top } .iq-t tr:hover td { background: #fafaf8 }
+.iq-t tr.iq-out td { color: var(--mute) }
+.iq-ref { color: var(--primary); font-weight: 600; text-decoration: none; border-bottom: 1px solid transparent; border-radius: 2px }
+.iq-ref:hover { border-bottom-color: var(--primary) } .iq-ref:active { opacity: .7 }
+.iq-by { display: block; margin-top: 2px; font-size: 12px }
+.iq-why { margin: 4px 0 0; padding-left: 16px; font-size: 12px; color: var(--mute) }
+.iq-t .chip .icon, .iq-why .icon { vertical-align: -2px; margin-right: 3px }
+.iq-empty { display: flex; gap: 10px; align-items: flex-start; color: var(--mute); background: var(--surface); border: 1px dashed var(--line);
+  border-radius: 12px; padding: 12px 14px; font-size: 13.5px } .iq-empty p { margin: 0 } .iq-empty .icon { flex: none; color: var(--primary) }
+.iq-error { color: var(--bad); background: var(--badBg); border-radius: 10px; padding: 8px 12px; display: flex; gap: 8px; align-items: center }
+.iq-note { font-size: 13px; color: var(--mute); margin: 4px 0 0 }
+.iq-limit { margin: 2px 0 0 }
+.iq-sub { font-size: 14px; font-weight: 600; margin: 8px 0 0 }
+.iq-uses { margin: 0; padding-left: 18px; font-size: 13.5px; display: grid; gap: 6px }
+.iq-uses .shop-link { margin-left: 4px }
+.iq-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 0 }
+.iq-facts > div { background: var(--surface2); border-radius: 12px; padding: 10px 12px }
+.iq-facts dt { font-size: 11.5px; color: var(--mute); font-weight: 600 } .iq-facts dd { margin: 2px 0 0; font-size: 14px }
+.iq-calc { max-width: 760px; background: var(--card) } .iq-calc th { color: var(--ink); font-size: 13.5px; font-weight: 400 }
+.iq-total th, .iq-total td { font-weight: 600; color: var(--ink) }
+.iq-remove { border-top: 1px solid var(--line); padding-top: 10px }
+.iq-confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13.5px }
+
+@media (max-width: 720px) {
+  .iq-defs { grid-template-columns: 1fr }
+  .iq-ns-link { grid-template-columns: auto 1fr; padding-right: 48px } .iq-ns-link .ns-label { grid-column: 1 / -1 }
+  .iq-reload { margin-left: 0 }
+}
+.iq-t tbody th, .iq-calc tbody th { text-align: left; color: var(--ink); font-size: 13.5px; font-weight: 400; padding: 10px 12px; border-bottom: 1px solid var(--line) }
+.iq-t tbody tr:last-child th, .iq-calc tbody tr:last-child th { border-bottom: 0 }
+.iq-t tr.iq-total th, .iq-t tr.iq-total td, .iq-calc tr.iq-total th, .iq-calc tr.iq-total td { font-weight: 600; background: var(--surface2) }
