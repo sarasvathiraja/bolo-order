@@ -102,3 +102,35 @@ def test_agents_need_staff_login_outside_demo(client, monkeypatch):
     monkeypatch.setattr(main.settings, "operator_password", "pw")
     assert client.get("/api/agents/reorder").status_code == 401
     assert client.post("/api/agents/copilot", json={"question": "dues"}).status_code == 401
+
+
+def test_copilot_returns_a_table_and_a_summary_line(client, fresh_store):
+    a = ask(client, "Who owes the most?")
+    assert a["rows"][0] == {"Shop": "Gupta General Store", "Dues": "₹36,500", "Credit used": "91%"}
+    assert a["summary"] == "Gupta General Store owes the most: ₹36,500."
+    fresh_store.db.retailers.update_one({"id": "r2"}, {"$set": {"outstanding": 45000}})
+    assert ask(client, "who owes the most")["summary"] == "Gupta General Store needs attention: over the credit limit."
+    stock = ask(client, "what's running out")
+    assert set(stock["rows"][0]) == {"Product", "Cartons left"} and stock["summary"].endswith("cartons left.")
+    assert ask(client, "tell me a joke")["rows"] == []
+
+
+def test_indian_grouping_in_tables():
+    assert agents._inr(106000) == "₹1,06,000" and agents._inr(950) == "₹950" and agents._inr(1234567) == "₹12,34,567"
+
+
+def test_copilot_ai_answer_includes_rows_from_the_last_tool(client, monkeypatch):
+    monkeypatch.setattr(ai.settings, "groq_api_key", "test")
+    replies = iter([
+        {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "top_dues", "arguments": "{}"}}]},
+        {"content": "Gupta General Store owes the most."},
+    ])
+
+    class R:
+        def __init__(self, body): self.body = body
+        def raise_for_status(self): pass
+        def json(self): return {"choices": [{"message": self.body}]}
+    monkeypatch.setattr(agents.httpx, "post", lambda *a, **k: R(next(replies)))
+    a = ask(client, "who owes the most")
+    assert a["engine"] == "AI agent" and a["summary"] == "Gupta General Store owes the most."
+    assert a["rows"][0]["Shop"] == "Gupta General Store"

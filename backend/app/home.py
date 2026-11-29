@@ -52,18 +52,20 @@ def _credit(store, o):
 
 
 def _decision_item(store, o, can_override):
-    chips = [{"text": o.get("reason") or "Needs review", "tone": "bad" if o.get("over_credit") else "warn"}]
-    lines = []
+    chips, lines = [], []
     if o.get("over_credit"):
         avail, over = _credit(store, o)
-        lines.append(f"Order {_rupee(o['total'])} · Available credit {_rupee(avail)} · Over by {_rupee(over)}")
+        chips.append({"text": f"Over by {_rupee(over)}", "tone": "bad"})
+        lines.append(f"{_rupee(o['total'])} order · {_rupee(avail)} credit left")
         if not can_override:
-            lines.append("A manager must approve this credit override.")
+            lines.append("Needs a manager to approve.")
+    else:
+        chips.append({"text": o.get("reason") or "Needs review", "tone": "warn"})
     to_match = sum(1 for ln in o["lines"] if not ln.get("ok") and not ln.get("approved") and not ln.get("removed"))
     if to_match:
-        lines.append(f"{to_match} line{'s' if to_match > 1 else ''} need a product match")
+        lines.append(f"{to_match} product{'s' if to_match > 1 else ''} to match")
     n = len(o["lines"])
-    return {"title": f"{o['id']} · {o['retailer_name']}", "subtitle": f"{_rupee(o['total'])} · {n} line{'s' if n != 1 else ''}",
+    return {"title": o["retailer_name"], "subtitle": f"{o['id']} · {_rupee(o['total'])} · {n} line{'s' if n != 1 else ''}",
             "chips": chips, "lines": lines, "draft": None,
             "actions": [{"kind": "open_order", "order_id": o["id"], "label": "Open order"}]}
 
@@ -78,7 +80,7 @@ def _dues_item(row, with_payment):
 
 
 def _reorder_item(row, rid_field="id"):
-    return {"title": row["shop"], "subtitle": f"Last order {row['days_since']} days ago · usually every {row['usual_every_days']}",
+    return {"title": row["shop"], "subtitle": f"{row['days_since']} days since last order · usually every {row['usual_every_days']}",
             "chips": [{"text": f"{row['overdue_days']} days overdue" if row["overdue_days"] else "Due today", "tone": "warn"}],
             "lines": [f"Usual items: {row['items']}"], "draft": {"text": row["text"], "lang": row["lang"], "link": row["link"]},
             "actions": [{"kind": "whatsapp", "link": row["link"], "label": "Send reminder on WhatsApp"},
@@ -145,7 +147,7 @@ def _sales(store, user):
     dues = [d for d in agents.collections_due(store) if d["id"] in mine]
     return {"kpis": [_kpi("My shops", str(len(mine)), None, "info"),
                      _kpi("Due to reorder", str(len(reorder)), "past their usual order day", "warn" if reorder else "ok"),
-                     _kpi("Dues in my shops", _rupee(sum(d["dues"] for d in dues)), f"{len(dues)} shops", None)],
+                     _kpi("Dues in your shops", _rupee(sum(d["dues"] for d in dues)), f"{len(dues)} shops", None)],
             "sections": [
                 _section("reorder", "Shops to visit or call today", "Past their usual reorder day. Send the reminder, or take the order for them.",
                          "All your shops ordered on time.", [_reorder_item(r) for r in reorder]),

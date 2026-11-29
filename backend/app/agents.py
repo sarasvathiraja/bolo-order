@@ -143,6 +143,53 @@ def _run_tool(store, name, args):
     return clean, result
 
 
+# ---------- structured answers: a table and one summary line ----------
+def _inr(x):
+    """Indian digit grouping: ₹1,06,000."""
+    n = f"{round(x):d}"
+    head, tail = n[:-3], n[-3:]
+    groups = []
+    while len(head) > 2:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    return "₹" + ",".join([*([head] if head else []), *groups, tail])
+
+
+def table(name, res):
+    """Display-ready rows for the last tool's result, so the screen can show a table instead of sentences."""
+    if name in ("top_dues", "collections_due"):
+        return [{"Shop": x["shop"], "Dues": _inr(x["dues"]), "Credit used": f"{x['credit_used_pct']}%"} for x in res]
+    if name == "low_stock":
+        return [{"Product": x["product"], "Cartons left": f"{x['cartons_left']:g}"} for x in res]
+    if name == "shops_not_ordered":
+        return [{"Shop": x["shop"], "Days since order": x["days_since_last_order"]} for x in res]
+    if name == "reorder_due":
+        return [{"Shop": x["shop"], "Days since": x["days_since"], "Usually every": x["usual_every_days"]} for x in res]
+    if name == "orders_summary":
+        return [{"Status": k, "Orders": v} for k, v in res["by_status"].items()]
+    return []
+
+
+def summary(name, res, fallback):
+    """One short line on top of the table: what needs attention first."""
+    if name in ("top_dues", "collections_due"):
+        over = [x for x in res if (x.get("credit_used_pct") or 0) >= 100]
+        if over:
+            names = " and ".join(x["shop"] for x in over[:2])
+            return f"{names} {'needs' if len(over) == 1 else 'need'} attention: over the credit limit."
+        if res:
+            return f"{res[0]['shop']} owes the most: {_inr(res[0]['dues'])}."
+    if name == "low_stock" and res:
+        return f"{res[0]['product']} is closest to running out: {res[0]['cartons_left']:g} cartons left."
+    if name == "reorder_due" and res:
+        return f"{len(res)} shop{'s are' if len(res) != 1 else ' is'} past the usual reorder day."
+    if name == "shops_not_ordered" and res:
+        return f"{len(res)} shop{'s have' if len(res) != 1 else ' has'} not ordered recently."
+    if name == "orders_summary":
+        return f"{res['orders']} orders worth {_inr(res['value'])} in the last {res['days']} days."
+    return (fallback or "").split("\n")[0]
+
+
 # ---------- the co-pilot ----------
 SYSTEM = ("You are the order-desk co-pilot for an Indian FMCG distributor. Answer the staff member's question using ONLY "
           "the results of the tools you call. The tools are read-only; you cannot change orders, prices or payments, and "
@@ -178,7 +225,7 @@ def copilot(store, question: str) -> dict:
 def _copilot_llm(store, question):
     start = time.perf_counter()
     msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
-    steps = []
+    steps, last = [], (None, None)
     for _ in range(MAX_STEPS):
         r = httpx.post(f"{ai.GROQ}/chat/completions", timeout=settings.ai_timeout_s,
                        headers={"Authorization": f"Bearer {settings.groq_api_key}"},
@@ -190,7 +237,9 @@ def _copilot_llm(store, question):
         if not calls:
             ai.breaker.ok()
             ops_metrics.incr("copilot_ok")
-            return {"answer": (msg.get("content") or "").strip(), "steps": steps, "engine": "AI agent",
+            answer = (msg.get("content") or "").strip()
+            rows = table(*last) if last[0] else []
+            return {"answer": answer, "summary": answer.split("\n")[0], "rows": rows, "steps": steps, "engine": "AI agent",
                     "latency_ms": round((time.perf_counter() - start) * 1000)}
         msgs.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls})
         for c in calls[:3]:
@@ -199,6 +248,7 @@ def _copilot_llm(store, question):
                 result, args = {"error": "unknown tool"}, {}
             else:
                 args, result = _run_tool(store, name, json.loads(c["function"].get("arguments") or "{}"))
+                last = (name, result)
             steps.append({"tool": name, "args": args, "rows": len(result) if isinstance(result, list) else 1})
             msgs.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(result, default=str)[:6000]})
         if len(steps) >= 3:  # enough looking: ask for the answer now
@@ -219,8 +269,9 @@ def _copilot_rules(store, question):
     q = question.lower()
     name = next((t for rx, t in _ROUTES if re.search(rx, q)), None)
     if not name:
-        return {"answer": "I can answer: who owes the most, what's running out, which shops haven't ordered this week, "
-                          "who is due to reorder, and how many orders came in.", "steps": [], "engine": "rules"}
+        hint = ("I can answer: who owes the most, what's running out, which shops haven't ordered this week, "
+                "who is due to reorder, and how many orders came in.")
+        return {"answer": hint, "summary": hint, "rows": [], "steps": [], "engine": "rules"}
     days = re.search(r"(\d+)\s*(?:days?|din)", q)
     args = {"days": int(days.group(1))} if days and name in ("shops_not_ordered", "orders_summary") else {}
     args, res = _run_tool(store, name, args)
@@ -235,5 +286,6 @@ def _copilot_rules(store, question):
         "orders_summary": lambda: [f"{res['orders']} orders worth {_rupee(res['value'])} in the last {res['days']} days"]
         + [f"{k}: {v}" for k, v in res["by_status"].items()],
     }[name]()
-    return {"answer": "\n".join(lines), "steps": [{"tool": name, "args": args, "rows": len(res) if isinstance(res, list) else 1}],
-            "engine": "rules"}
+    answer = "\n".join(lines)
+    return {"answer": answer, "summary": summary(name, res, answer), "rows": table(name, res),
+            "steps": [{"tool": name, "args": args, "rows": len(res) if isinstance(res, list) else 1}], "engine": "rules"}

@@ -1,6 +1,7 @@
+import { BarChart3, ReceiptText, Settings, Sparkles, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { Panel, Segmented } from '../ui.jsx'
+import { Panel } from '../ui.jsx'
 import { tabsOf } from '../roles.js'
 import Agents from './Agents.jsx'
 import Home from './Home.jsx'
@@ -8,6 +9,12 @@ import Insights from './Insights.jsx'
 import OrderList, { useCounts } from './OrderList.jsx'
 import Review from './Review.jsx'
 import Setup from './Setup.jsx'
+import './shell.css'
+
+const NAV = {
+  today: { label: 'Today', Icon: Sun }, orders: { label: 'Orders', Icon: ReceiptText }, agents: { label: 'Agents', Icon: Sparkles },
+  insights: { label: 'Insights', Icon: BarChart3 }, setup: { label: 'Setup', Icon: Settings },
+}
 
 function beep() {
   try {
@@ -44,19 +51,24 @@ export default function Desk({ status, tick, refreshStatus, retailers, me, onOrd
   const order = data.orders.find((o) => o.id === sel)
   const calls = data.calls.filter((c) => c.status === 'open')
   const select = (id) => { setSel(id); setFresh((f) => f.filter((x) => x !== id)) }
-  const LABELS = { today: ['Today'], orders: ['Orders', counts.action ? <span className="badge">{counts.action}</span> : null],
-    agents: ['Agents'], insights: ['Insights'], setup: ['Setup'] }
   const allowed = tabsOf(me)
-  const tabs = allowed.map((k) => [k, ...LABELS[k]])
   useEffect(() => { if (!allowed.includes(tab)) setTab(allowed[0]) }, [allowed.join()])
   const openOrder = (id) => { select(id); setTab('orders') }
 
   return (
-    <section className="desk" aria-label="Distributor order desk">
-      <div className="deskhead">
-        <div><h2>{status?.distributor?.name} · order desk</h2><p className="sub">Orders arrive here the moment a retailer says "haan".</p></div>
-        <Segmented className="tabs" options={tabs} value={tab} onChange={setTab} label="Desk sections" />
-      </div>
+    <section className="desk with-rail" aria-label="Distributor order desk">
+      <nav className="rail" aria-label="Desk sections">
+        {allowed.map((k) => {
+          const { label, Icon } = NAV[k]
+          return (
+            <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
+              <Icon className="icon lg" aria-hidden="true" />{label}
+              {k === 'orders' && counts.action > 0 && <span className="badge" aria-label={`${counts.action} need action`}>{counts.action}</span>}
+            </button>)
+        })}
+      </nav>
+      <div className="desk-main">
+      <p className="desk-title"><b>{status?.distributor?.name}</b> order desk</p>
 
       {tab === 'today' && <Home tick={tick} onOpenOrder={openOrder} onOrderForShop={onOrderForShop} />}
       {tab === 'agents' && <Agents tick={tick} />}
@@ -73,6 +85,7 @@ export default function Desk({ status, tick, refreshStatus, retailers, me, onOrd
         <OrderList orders={data.orders} selected={order?.id} onSelect={select} fresh={fresh} />
         {order && <Review o={order} products={products} refresh={refresh} key={order.id} me={me} />}
       </>}
+      </div>
     </section>
   )
 }
