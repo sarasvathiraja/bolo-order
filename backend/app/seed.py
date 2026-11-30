@@ -23,7 +23,7 @@ PRODUCTS = [
     ("SG1L", "Saffola Gold 1 L", "oil", "saffola", 1, 12, 210, 300, ["saffola", "safola", "saffola gold"]),
     ("FM1L", "Fortune Mustard Oil 1 L", "oil", "fortune mustard", 1, 12, 180, 300, ["sarson tel", "sarson ka tel", "mustard"]),
     ("SG5L", "Saffola Gold 5 L", "oil", "saffola", 2, 4, 1000, 120, ["saffola", "safola", "saffola gold"]),
-    ("SA1L", "Saffola Active 1 L", "oil", "saffola", 1, 12, 195, 200, ["saffola active", "safola active"]),
+    ("SA1L", "Saffola Active 1 L", "oil", "saffola", 1, 12, 195, 200, ["saffola active", "safola active", "saffola", "safola"]),
     ("GW1L", "Gold Winner Groundnut Oil 1 L", "oil", "gold winner", 1, 12, 190, 300,
      ["groundnut oil", "groundnut", "kadalai ennai", "kadalai ennei", "moongphali tel", "mungfali tel"]),
     ("GW5L", "Gold Winner Groundnut Oil 5 L", "oil", "gold winner", 2, 4, 900, 100,

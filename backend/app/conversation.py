@@ -49,7 +49,7 @@ def next_issue(conv, retailer, cat):
                 return {"i": i, "type": "partial", "can": can}
             alts = [x for x in cat.all() if x["cat"] == p["cat"] and x["sku"] != p["sku"]
                     and x["stock"] >= units_of(x, ln["qty"], ln["unit"])]
-            alts.sort(key=lambda x: abs(x["rank"] - p["rank"]))
+            alts.sort(key=lambda x: (x["brand"] != p["brand"], abs(x["rank"] - p["rank"])))  # same brand first
             return {"i": i, "type": "stock", "alt": alts[0]["sku"] if alts else None}
     return None
 
@@ -75,11 +75,23 @@ def ask_next(t, conv, retailer, cat):
             t.say("Woh item phir se boliye, naam aur quantity ke saath?")
     elif q["type"] == "choose":
         opts = [cat.get(s) for s in ln["ask"]]
+        gone = [p for p in opts if p["stock"] <= 0]
+        if gone and len(gone) < len(opts) and ln.get("kind") != "confirm":
+            # say which variety is out of stock and offer only the ones we can send
+            t.say(", ".join(p["name"] for p in gone) + " abhi stock mein nahi hai.")
+            opts = [p for p in opts if p["stock"] > 0]
+            ln["ask"] = [p["sku"] for p in opts]
+            if len(opts) == 1:
+                ln.update(sku=opts[0]["sku"], ask=None, conf=.9, cp=.9, ck=.9, src="only variety in stock",
+                          cat_chk=f"Only {opts[0]['name']} in stock")
+                t.say(f"Sirf {opts[0]['name']} stock mein hai.")
+                return ask_next(t, conv, retailer, cat)
         if ln.get("kind") == "confirm":
             t.say(f'"{said(ln)}" matlab {opts[0]["name"]}? Haan ya nahi?', buttons=["Haan", "Nahi"])
         elif ln.get("kind") == "pack":
             packs = [p["name"].replace(p["name"].rsplit(" ", 2)[0], "").strip() for p in opts]
-            if len(set(packs)) < len(packs):  # same size, different variety: say the full names
+            bases = {p["name"][: -len(pk)].strip() if pk else p["name"] for p, pk in zip(opts, packs, strict=False)}
+            if len(set(packs)) < len(packs) or len(bases) > 1:  # different varieties: say the full names
                 names = [p["name"] for p in opts]
                 t.say(f"{said(ln, cap=True)} kaunsa chahiye, {' ya '.join(names)}?", buttons=names)
             else:
@@ -127,6 +139,17 @@ def answer(t, conv, retailer, cat, learned, text):
             return t.say("Haan ya nahi boliye.")
     elif q["type"] == "choose":
         opts = [cat.get(s) for s in ln["ask"]]
+        gone = [p for p in opts if p["stock"] <= 0]
+        if gone and len(gone) < len(opts) and ln.get("kind") != "confirm":
+            # say which variety is out of stock and offer only the ones we can send
+            t.say(", ".join(p["name"] for p in gone) + " abhi stock mein nahi hai.")
+            opts = [p for p in opts if p["stock"] > 0]
+            ln["ask"] = [p["sku"] for p in opts]
+            if len(opts) == 1:
+                ln.update(sku=opts[0]["sku"], ask=None, conf=.9, cp=.9, ck=.9, src="only variety in stock",
+                          cat_chk=f"Only {opts[0]['name']} in stock")
+                t.say(f"Sirf {opts[0]['name']} stock mein hai.")
+                return ask_next(t, conv, retailer, cat)
         ranks = [p["rank"] for p in opts]
         words = n.split()
 

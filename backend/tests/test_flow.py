@@ -356,7 +356,7 @@ def test_spoken_pack_size_picks_the_pack(client):
     assert mode == "confirm" and "Saffola Gold 5 L" in text  # no needless question
     client.post("/api/chat/r1/reset")
     text, mode = say(client, "saffola 2 carton")
-    assert mode == "ask" and "1 L ya 5 L" in text             # two packs, none named: ask
+    assert mode == "ask" and "Saffola Gold 1 L ya Saffola Active 1 L ya Saffola Gold 5 L" in text  # varieties: ask
     client.post("/api/chat/r1/reset")
     text, _ = say(client, "Saffola active 2 carton")
     assert "Saffola Active 1 L" in text                       # the more specific words win
@@ -402,3 +402,16 @@ def test_long_sentence_is_not_added_as_an_item(client):
     say(client, "badlo")
     text, _ = say(client, "aap ne jo likha hai woh mujhe samajh nahi aaya bhai")
     assert "naam aur quantity" in text
+
+
+def test_variety_then_quantity_then_stock(client):
+    """Brand only: ask the variety, then the quantity; more than stock: offer what's there; sold out: other varieties."""
+    text, _ = say(client, "Saffola", rid="r6")
+    assert "Saffola Gold 1 L" in text and "Saffola Active 1 L" in text and "Saffola Gold 5 L" in text
+    say(client, "Saffola Gold 1 L", rid="r6")
+    text, _ = say(client, "500", rid="r6")
+    assert "300" in text                                    # only 300 in stock: asks before sending 300
+    say(client, "ஆமாம்", rid="r6")
+    say(client, "ஆமாம்", rid="r6")
+    text, _ = say(client, "Saffola", rid="r6")              # second time: Gold 1 L is sold out
+    assert "Saffola Gold 1 L" not in text and "Saffola Active 1 L" in text
