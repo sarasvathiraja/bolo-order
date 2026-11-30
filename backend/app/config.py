@@ -37,6 +37,7 @@ class Settings:
     minutes_per_manual_order: float = _f("MINUTES_PER_MANUAL_ORDER", 4)
     # Demo conveniences (sample data reset). Set DEMO_MODE=false for a real deployment.
     demo_mode: bool = os.getenv("DEMO_MODE", "true").lower() != "false"
+    first_shop: str = os.getenv("DEMO_FIRST_SHOP", "r6")  # the shop listed first in the demo (Murugan Stores)
     # Order desk login. Unset + DEMO_MODE: open for the demo. Unset + DEMO_MODE=false: refused.
     # (OPERATOR_TOKEN is the older name and still works.)
     operator_password: str = (os.getenv("OPERATOR_PASSWORD") or os.getenv("OPERATOR_TOKEN", "")).strip()

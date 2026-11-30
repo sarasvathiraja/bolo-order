@@ -30,7 +30,11 @@ export default function App() {
 
   const refreshStatus = () => api.status().then(setStatus)
   const refreshMe = () => api.me().then(setMe).catch(() => setMe(null))
-  const load = () => Promise.all([refreshStatus(), api.retailers().then(setRetailers)])
+  const load = () => Promise.all([refreshStatus(), api.retailers().then((rs) => {
+    setRetailers(rs)
+    // no shop picked yet in this tab: start with the first one listed (Murugan Stores in the demo)
+    try { if (!sessionStorage.getItem('bolo:rid') && rs[0]) setRidState(rs[0].id) } catch { if (rs[0]) setRidState(rs[0].id) }
+  })])
 
   useEffect(() => {
     const ask = () => enter(null)

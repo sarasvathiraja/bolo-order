@@ -7,6 +7,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from .. import ai, conversation, orders
+from ..config import settings
 from ..deps import CHAT_LIMIT, RETAILER, VOICE_LIMIT, retailer_or_404, store
 
 router = APIRouter(prefix="/api", dependencies=[RETAILER])
@@ -31,7 +32,8 @@ class SpeakIn(BaseModel):
 @router.get("/retailers")
 def retailers():
     """For the 'Chatting as' picker: names only, no balances."""
-    return [{"id": r["id"], "name": r["name"]} for r in store().retailers()]
+    rs = sorted(store().retailers(), key=lambda r: r["id"] != settings.first_shop)  # the demo shop first
+    return [{"id": r["id"], "name": r["name"]} for r in rs]
 
 
 @router.get("/chat/{rid}")
