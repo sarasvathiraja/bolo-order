@@ -508,7 +508,7 @@ def test_one_order_over_credit_and_an_item_runs_out_before_approval(client):
     a manager then approves the credit override."""
     say(client, "Saffola Active 1 L 150 packet, Lifebuoy anju petti", rid="r6")
     say(client, "aama", rid="r6")
-    text, _ = say(client, "aama", rid="r6")
+    say(client, "aama", rid="r6")
     o = client.get("/api/orders").json()[0]
     assert o["status"] == "Needs review" and o["over_credit"]
     main.store().set_stock("LB125", 0)                                   # ran out after the order was placed
