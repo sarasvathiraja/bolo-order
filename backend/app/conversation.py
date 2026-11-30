@@ -266,7 +266,22 @@ def readback(t, conv, retailer, cat):
                                       "available": avail, "over": over, "id": conv["card"]}, buttons=["Haan", "Badlo"])
 
 
+def _merge_same(lines):
+    """ "Lifebuoy 5 carton aur Lifebuoy 2 carton" in one message = 7 cartons; a bare number is not an item."""
+    out = []
+    for ln in lines:
+        if not ln.get("noise") and not ln.get("sku") and not ln.get("ask") and not (ln.get("phrase") or "").strip():
+            continue
+        twin = next((x for x in out if ln.get("sku") and x.get("sku") == ln["sku"] and x.get("unit") == ln.get("unit")), None)
+        if twin and twin.get("qty") and ln.get("qty"):
+            twin["qty"] += ln["qty"]
+        else:
+            out.append(ln)
+    return out
+
+
 def start_draft(t, conv, retailer, cat, lines, engine):
+    lines = _merge_same(lines or [])
     if not lines or all((ln.get("none") or ln.get("noise")) and ln.get("qty") is None for ln in lines):
         conv["mode"] = "idle"
         top = [cat.get(x[0]) for x in retailer["last"][:5]]
@@ -286,7 +301,7 @@ STATUS_HI = {"Ready for billing": "billing ke liye taiyaar hai", "Exported to bi
 HISTORY_RE = re.compile(r"\b(mere orders|my orders|orders dikhao|order history|history|en orders|ella orders|orders)\b")
 CANCEL_RE = re.compile(r"\b(order cancel|cancel karo|cancel kar do|cancel kardo|cancel)\b")
 EDIT_RE = re.compile(r"\b(order badalna|order badal|order change|change order|badalna|order edit)\b")
-LANG_RE = {"ta": re.compile(r"\btamil\b|தமிழ்"), "hinglish": re.compile(r"\bhindi\b|\bhinglish\b")}
+LANG_RE = {"ta": re.compile(r"\btamil\b|தமிழ்"), "hi": re.compile(r"\bhindi\b|हिंदी|हिन्दी"), "hinglish": re.compile(r"\bhinglish\b")}
 
 
 def intent(n):
@@ -384,7 +399,7 @@ def on_confirm(c):
         c.t.say("Haan ya badlo boliye.", buttons=["Haan", "Badlo"])
 
 
-ADD_WORDS = {"extra", "add", "more", "zyada", "jyada", "badhao", "badha"}
+ADD_WORDS = {"extra", "add", "more", "zyada", "jyada", "badhao", "badha", "jodo"}
 LESS_WORDS = {"kam", "less", "minus", "ghatao", "ghata"}
 REMOVE_RE = re.compile(r"\b(cancel|hata|hatao|hatado|hatana|remove|delete|nikal|nikalo|nikaal|galat|wrong)\b")
 ORDINAL = {"pehla": 1, "pehle": 1, "first": 1, "1st": 1, "doosra": 2, "dusra": 2, "second": 2, "2nd": 2,
@@ -483,24 +498,31 @@ def _target(c):
             i = k - 1 if k > 0 else len(draft) - 1
             if 0 <= i < len(draft):
                 return i
-    best, score = None, 0
+    best, score, tie = None, 0, False
     for i, ln in enumerate(draft):
         names = set(norm(ln.get("said") or ln["phrase"]).split())
         if ln.get("sku"):
             names |= set(norm(c.cat.get(ln["sku"])["name"]).split())
         hit = sum(1 for w in set(words) if len(w) > 2 and w not in _COMMON and w in names)
         if hit > score:
-            best, score = i, hit
-    return best
+            best, score, tie = i, hit, False
+        elif hit and hit == score:
+            tie = True
+    c.tie = tie  # two items match equally ("Saffola" with Gold and Active in the order): ask which
+    return None if tie else best
 
 
 def remove_item(c):
     """Remove one item by voice or text while the order is still open: "doosra item cancel karo", "Surf hatao"."""
     draft = c.conv["draft"]
     i = _target(c)
-    if i is None and c.conv["mode"] == "ask" and c.conv.get("q"):
-        i = c.conv["q"]["i"]  # "cancel that" while we were asking about an item: that item
+    if i is None and getattr(c, "tie", False):
+        names = [c.cat.get(ln["sku"])["name"] for ln in draft if ln.get("sku")]
+        c.conv["mode"] = "badlo"
+        return c.t.say("Kaunsa hatayein? " + " ya ".join(names) + "?", buttons=[f"{n} hatao" for n in names])
     asked = [x for x in _items_in(c) if x.get("sku") or x.get("ask")] if i is None else []
+    if i is None and not asked and c.conv["mode"] == "ask" and c.conv.get("q"):
+        i = c.conv["q"]["i"]  # "cancel that" while we were asking about an item: that item
     if i is None and not asked and len(draft) == 1 and "order" not in c.n:
         i = 0  # only one item in the order: that one
     if i is None:
@@ -534,20 +556,24 @@ def on_nahi(c):
 def on_badlo(c):
     if c.conv.get("draft") and (_fit_credit(c) or _qty_only(c)):
         return
-    new = [x for x in build_rules(c.text, c.retailer, c.learned, c.cat, c.store.match_threshold()) if not x.get("none")
-           and (x.get("sku") or x.get("ask") or len(x.get("phrase", "").split()) <= 3)]  # a long sentence is not a product name
+    new = [x for x in build_rules(c.text, c.retailer, c.learned, c.cat, c.store.match_threshold())
+           if (x.get("sku") or x.get("ask") or len(x.get("phrase", "").split()) <= 3)  # a long sentence is not a product name
+           and not (x.get("none") and x.get("qty") is None)]  # an unknown name with a quantity goes to the distributor to check
     if not new and YES_RE.search(c.n) and c.conv.get("draft"):  # nothing to change: read the order back
         return ask_next(c.t, c.conv, c.retailer, c.cat)
     if not new:
         return c.t.say("Item ka naam aur quantity boliye, jaise 'Surf 3 packet'.")
     draft, cat = c.conv["draft"], c.cat
+    new = _merge_same(new)
+    if not new:
+        return c.t.say("Item ka naam aur quantity boliye, jaise 'Surf 3 packet'.")
     for x in new:
         same = [k for k, ln in enumerate(draft) if ln.get("sku") and (  # same item, or another pack/variety of the same brand
             ln["sku"] == x.get("sku") or (x.get("sku") and cat.get(ln["sku"])["brand"] == cat.get(x["sku"])["brand"])
             or (x.get("ask") and ln["sku"] in x["ask"]))]
         if same:  # the same item again: a new quantity or pack for it, keeping what wasn't said
             old = draft[same[0]]
-            if x.get("ask") and old.get("sku") in x["ask"] and not pack_of(c.text):
+            if x.get("ask") and old.get("sku") in x["ask"]:
                 x.update(sku=old["sku"], ask=None, conf=old.get("conf", .95), cp=old.get("cp", .95), ck=old.get("ck", .95),
                          src=old.get("src", ""), cat_chk=old.get("cat_chk", ""))  # "Saffola" = the Saffola already in the order
             words = set(c.n.split())
@@ -592,6 +618,8 @@ def on_idle(c):
     else:
         lines, engine, raw = build_rules(c.text, retailer, c.learned, cat, c.store.match_threshold()), "rules", None
     conv["raw"] = raw
+    if lines and all(not ln.get("sku") and len(ln.get("phrase", "").split()) > 3 for ln in lines):
+        lines = []  # a sentence with no product in it is not an order: ask again
     start_draft(c.t, conv, retailer, cat, lines, engine)
 
 

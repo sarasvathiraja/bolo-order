@@ -46,6 +46,8 @@ def test_tamil_script_order():
 def test_language_switch_by_voice_and_api():
     c = client()
     rep = say(c, "hindi mein baat karo")
+    assert rep[-1]["text"].startswith("ठीक है") and c.get("/api/chat/r6").json()["lang"] == "hi"  # Hindi = Hindi script
+    rep = say(c, "hinglish mein baat karo")
     assert rep[-1]["text"].startswith("Theek hai") and c.get("/api/chat/r6").json()["lang"] == "hinglish"
     assert c.post("/api/chat/r1/lang", json={"lang": "hi"}).json()["lang"] == "hi"
     rep = say(c, "balance kitna hai", rid="r1")

@@ -44,7 +44,7 @@ _IN = {
     "டஜன்": "dozen", "பீஸ்": "piece", "கிலோ": "kilo", "பாட்டில்": "bottle",
     "periya": "bada", "periyadhu": "bada", "பெரிய": "bada", "chinna": "chhota", "சின்ன": "chhota", "சிறிய": "chhota",
     # yes / no / change / remove / cancel / send
-    "aama": "haan", "aamaa": "haan", "amam": "haan", "aamam": "haan", "sari": "haan", "seri": "haan", "podunga": "haan",
+    "aama": "haan", "aamaa": "haan", "aamaam": "haan", "amaam": "haan", "aamaan": "haan", "aamam,": "haan", "amam": "haan", "aamam": "haan", "sari": "haan", "seri": "haan", "podunga": "haan",
     "ஆமாம்": "haan", "ஆமா": "haan", "சரி": "haan",
     "venda": "nahi", "vendam": "nahi", "vendaam": "nahi", "venaam": "nahi", "illa": "nahi", "illai": "nahi",
     "வேண்டாம்": "nahi", "வேணாம்": "nahi", "இல்லை": "nahi", "இல்ல": "nahi",
@@ -152,6 +152,55 @@ _BRAND_BY_SOUND: dict = {}
 set_brands([p[3] for p in seed.PRODUCTS])
 
 
+# Hindi (Devanagari) -> Hinglish letters, so typed or spoken Hindi script reads like Hinglish.
+_HV = {"अ": "a", "आ": "aa", "इ": "i", "ई": "i", "उ": "u", "ऊ": "u", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऋ": "ri"}
+_HS = {"ा": "a", "ि": "i", "ी": "i", "ु": "u", "ू": "u", "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ृ": "ri"}
+_HC = {"क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "n", "च": "ch", "छ": "chh", "ज": "j", "झ": "jh", "ञ": "n",
+       "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n", "त": "t", "थ": "th", "द": "d", "ध": "dh", "न": "n",
+       "प": "p", "फ": "f", "ब": "b", "भ": "bh", "म": "m", "य": "y", "र": "r", "ल": "l", "व": "v", "श": "sh",
+       "ष": "sh", "स": "s", "ह": "h", "ड़": "r", "ढ़": "rh", "क़": "k", "ख़": "kh", "ग़": "g", "ज़": "z", "फ़": "f"}
+_HI_WORDS = {  # Hindi words whose spelling differs from the Hinglish the engine knows
+    "chahie": "chahiye", "bis": "bees", "paiket": "packet", "pekat": "packet", "kartan": "carton", "petti": "peti",
+    "litar": "litre", "matra": "quantity", "jodo": "add", "joro": "add", "jorie": "add", "jodie": "add",
+    "ghatao": "kam", "nikalo": "hatao", "han": "haan", "nahin": "nahi", "nahi": "nahi", "thik": "theek",
+    "sarf": "surf", "kaintsel": "cancel", "kainsal": "cancel", "kensal": "cancel", "dabbe": "dabbe", "unhen": "use", "aitam": "item", "aaitam": "item", "dusara": "doosra", "doosara": "doosra",
+    "pahala": "pehla", "pahla": "pehla", "tisara": "teesra", "akhiri": "aakhri", "aakhiri": "aakhri", "taid": "tide", "eksel": "excel",
+    "lait": "lite", "sabun": "sabun", "tel": "tel", "dabba": "dabba",
+}
+
+
+def hindi_to_latin(word: str) -> str:
+    word = word.replace("\u093c", "")  # nukta
+    out, i = [], 0
+    while i < len(word):
+        ch = word[i]
+        nxt = word[i + 1] if i + 1 < len(word) else ""
+        if ch in _HV:
+            out.append(_HV[ch])
+        elif ch in _HC:
+            out.append(_HC[ch])
+            if nxt in _HS:
+                out.append(_HS[nxt])
+                i += 1
+            elif nxt == "्":
+                i += 1
+            elif (nxt and nxt in "ंँ") or (nxt and nxt != "ः"):
+                out.append("a")
+        elif ch in "ंँ":
+            out.append("n")
+        elif ch.isascii():
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def hindi_word(w: str) -> str:
+    latin = hindi_to_latin(w).lower()
+    if latin in _HI_WORDS:
+        return _HI_WORDS[latin]
+    return _IN.get(latin, _BRAND_BY_SOUND.get(sound_key(latin), latin) if len(latin) > 4 else latin)
+
+
 def tamil_word(w: str) -> str:
     """A Tamil-script word not in the list: the brand it sounds like, else its English-letter spelling."""
     latin = tamil_to_latin(w)
@@ -165,7 +214,7 @@ def to_hinglish(text: str) -> str:
     words = []
     for w in re.split(r"\s+", text.strip()):
         k = w.lower()
-        words.append(_IN[k] if k in _IN else tamil_word(w) if _TAMIL.search(w) else w)
+        words.append(_IN[k] if k in _IN else tamil_word(w) if _TAMIL.search(w) else hindi_word(w) if _DEVANAGARI.search(w) else w)
     return " ".join(words)
 
 
@@ -295,6 +344,7 @@ _OUT = [
      "क्रेडिट लिमिट में कुछ नहीं आता। पहले बकाया भरिए।"),
     (r"Kaunsa item badlein\? Item ka naam aur quantity boliye, jaise '(.+?)'\.",
      r"எந்தப் பொருளை மாற்ற வேண்டும்? பெயரும் அளவும் சொல்லுங்கள், உதா. '\1'.", r"कौन सा आइटम बदलें? आइटम का नाम और मात्रा बोलिए, जैसे '\1'।"),
+    (r"Kaunsa hatayein\? (.+?)\?", r"எதை நீக்க வேண்டும்? \1?", r"कौन सा हटाएँ? \1?"),
     (r"Theek hai, (.+?) hata diya\.", r"சரி, \1 நீக்கப்பட்டது.", r"ठीक है, \1 हटा दिया।"),
     (r"Order khaali hai\. Kya bhejna hai\?", "ஆர்டர் காலியாக உள்ளது. என்ன அனுப்ப வேண்டும்?", "ऑर्डर ख़ाली है। क्या भेजना है?"),
     (r"(\d+) item · Total " + A + r"\.", r"\1 பொருள் · மொத்தம் \2.", r"\1 आइटम · कुल \2।"),

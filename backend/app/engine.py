@@ -17,6 +17,7 @@ FILLERS = {
     "extra", "add", "more", "zyada", "jyada", "kam", "less", "minus",  # "add more" / "less" words in an edit
     "bhai", "bhaiya", "ji", "woh", "vo", "wo", "wala", "wale", "wali", "ke", "ka", "ki", "bhej", "bhejna",
     "dena", "de", "please", "aur", "and", "chahiye", "order", "mujhe", "hume", "hamein", "bhi", "sir",
+    "kar", "karo", "kardo", "karna", "karein", "kijiye", "quantity", "qty", "use", "isko", "usko",
 }
 GENERIC = {"tel": "oil", "oil": "oil", "sabun": "soap", "soap": "soap", "powder": "detergent",
            "biscuit": "biscuit", "chai": "tea", "patti": "tea", "atta": "atta", "noodles": "noodles"}
@@ -224,6 +225,9 @@ def numbers(text: str) -> str:
     """Number words to digits ("pachas" -> 50), except "do", which is also "give" ("bhej do");
     then "100 50" -> 150 and "20 5" -> 25, as said in Tamil ("nootri aimbadhu", "iruvathu anju")."""
     text = re.sub(r"\b(" + "|".join(k for k in NUM if k != "do") + r")\b", lambda m: str(NUM[m.group(1).lower()]), text, flags=re.I)
+    # "5 100" (paanch sau) = 500, "2 1000" = 2000
+    text = re.sub(r"\b(\d)\s+(100|1000)\b", lambda m: str(int(m.group(1)) * int(m.group(2))), text)
+    text = re.sub(r"\bdo\s+(100|1000)\b", lambda m: str(2 * int(m.group(1))), text)
 
     def merge(m):
         a, b = int(m.group(1)), int(m.group(2))

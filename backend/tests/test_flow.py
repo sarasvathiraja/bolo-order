@@ -459,3 +459,24 @@ def test_over_credit_fit_to_limit_and_quantity_only_edits(client):
     assert "ஆர்டரில் இல்லை" in text
     say(client, "Oru porul mattumthaane irukkirathu adhai neekkungal.", rid="r6")  # the only item: removed
     assert client.get("/api/chat/r6").json()["messages"][-1]["text"].startswith("ஆர்டரில் எதுவும் இல்லை")
+
+
+def test_hindi_script_cart_and_edge_cases(client):
+    """Hindi script works like Hinglish; a bare number isn't an item; the same item twice in one message adds up;
+    an ambiguous "Saffola hatao" asks which one."""
+    say(client, "लाइफबॉय पांच कार्टन और सर्फ दो पैकेट", rid="r3")
+    say(client, "1 kg", rid="r3")
+    say(client, "दूसरा आइटम हटाओ", rid="r3")
+    say(client, "लाइफबॉय दो कार्टन और जोड़ो", rid="r3")
+    say(client, "हाँ", rid="r3")
+    o = client.get("/api/orders").json()[0]
+    assert [(ln["sku"], ln["qty"]) for ln in o["lines"]] == [("LB125", 7)]
+
+    text, mode = say(client, "5")
+    assert mode == "idle"                                         # "5" alone is not an order
+    text, _ = say(client, "Lifebuoy 5 carton aur Lifebuoy 2 carton")
+    assert "7 carton Lifebuoy" in text
+    client.post("/api/chat/r1/reset")
+    say(client, "Saffola Gold 1 L 2 carton aur Saffola Active 1 L 3 carton")
+    text, mode = say(client, "Saffola hatao")
+    assert mode == "badlo" and "Saffola Gold 1 L ya Saffola Active 1 L" in text
