@@ -480,3 +480,12 @@ def test_hindi_script_cart_and_edge_cases(client):
     say(client, "Saffola Gold 1 L 2 carton aur Saffola Active 1 L 3 carton")
     text, mode = say(client, "Saffola hatao")
     assert mode == "badlo" and "Saffola Gold 1 L ya Saffola Active 1 L" in text
+
+
+def test_remove_with_a_number_takes_that_many_off(client):
+    say(client, "Saffola Active 1 L 189 packet", rid="r6")
+    say(client, "aama", rid="r6")
+    text, _ = say(client, "Apollo Active oru liter aimbadhu paakkettai neekkavum", rid="r6")   # "remove 50 packets"
+    assert "139 பாக்கெட்" in text or "₹27,105" in text
+    text, _ = say(client, "Limitukkulla anuppungalen", rid="r6")                                # already within: says so
+    assert "₹27,105" in text

@@ -453,11 +453,13 @@ def _qty_only(c):
 
 def _fit_credit(c):
     """ "Send within my credit limit": lower the last items until the order fits the credit still available."""
-    if not ({"limit", "credit"} & set(c.n.split())):
+    if not re.search(r"\b(limit|credit)|லிமிட்|கிரெடிட்|लिमिट", c.n):  # "limitukkulla", "limit ke andar"
         return False
     total, avail, over = totals(c.conv, c.retailer, c.cat)
     if not over:
-        return False
+        c.t.say("Order pehle se credit limit ke andar hai.")
+        ask_next(c.t, c.conv, c.retailer, c.cat)
+        return True
     for ln in reversed(c.conv["draft"]):
         if total <= avail:
             break
@@ -535,8 +537,17 @@ def remove_item(c):
             return c.t.say("Order cancel kar diya.")
         c.conv["mode"] = "badlo"
         return c.t.say("Kaunsa item hatayein? Item ka naam ya number boliye, jaise 'doosra item hatao'.")
-    ln = draft.pop(i)
+    ln = draft[i]
     name = c.cat.get(ln["sku"])["name"] if ln.get("sku") else said(ln)
+    plain = re.sub(r"\b\d+(?:\.\d+)?\s*(ml|l|lt|ltr|litre|liter|kg|kilo|g|gm|gram|grams)\b", " ",
+                   numbers(re.sub(r"\b(ek)\s+(?=(litre|liter|l|kg|kilo)\b)", "1 ", c.n)))  # pack sizes aren't quantities
+    pw = plain.split()  # "50 packet" or "50": take off; "oru porul" (one item) is not a quantity
+    take = next((int(w) for k, w in enumerate(pw) if w.isdigit() and (int(w) > 1 or (k + 1 < len(pw) and UNIT_RE.match(pw[k + 1])))), None)
+    if take and ln.get("qty") and take < ln["qty"]:  # "50 packet neekkavum" = take 50 off, not the whole item
+        ln.update(qty=ln["qty"] - take, qty_ok=True)
+        c.t.say(f"Theek hai, {name} se {take} kam kar diya.")
+        return ask_next(c.t, c.conv, c.retailer, c.cat)
+    draft.pop(i)
     c.t.say(f"Theek hai, {name} hata diya.")
     if not draft:
         c.conv.update(mode="idle", draft=None)
