@@ -10,7 +10,7 @@ import re
 from .lang import original_phrase, to_hinglish
 
 NUM = {"ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6,
-       "saat": 7, "aath": 8, "nau": 9, "das": 10, "barah": 12, "pandrah": 15, "bees": 20, "pachas": 50}
+       "saat": 7, "aath": 8, "nau": 9, "das": 10, "barah": 12, "pandrah": 15, "bees": 20, "tees": 30, "chalis": 40, "pachas": 50, "sau": 100}
 UNIT_RE = re.compile(r"^(carton|cartons|peti|petti|dabba|dabbe|dibba|dibbe|packet|packets|pkt|darjan|dozen|piece|pieces|pc|bottle|bottles|kilo|kg)$")
 FILLERS = {
     "bhai", "bhaiya", "ji", "woh", "vo", "wo", "wala", "wale", "wali", "ke", "ka", "ki", "bhej", "bhejna",

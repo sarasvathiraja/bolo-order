@@ -121,14 +121,15 @@ def submit(store, t, conv, retailer, cat):
             return t.say(f"Yeh order pehle hi ban chuka hai: {dup['id']}. Wahi order ID wapas diya, duplicate nahi bana.")
     store.set_last_order(retailer["id"], [[ln["sku"], ln["qty"], ln["unit"]] for ln in lines if ln["sku"]])
     conv.update(submitted=oid, mode="idle")
-    items = sum(1 for ln in lines if ln["sku"] and not ln.get("free"))
+    items = sum(1 for ln in lines if not ln.get("free"))  # every item the shop asked for, checked or not
     when = delivery_label(dt.date.fromisoformat(order["delivery_date"]))
     if status == READY:
         t.say(f"✅ Order {oid} confirm. {items} item · ₹{total:,.0f}. Delivery {when}. Dhanyavaad!",
               receipt={"id": oid, "items": items, "total": total, "status": status,
                        "delivery": delivery_label(dt.date.fromisoformat(order["delivery_date"]), lang=store.language(retailer["id"]))})
     else:
-        t.say(f"⏳ Order {oid} (₹{total:,.0f}) distributor ki approval ke liye bheja hai. Abhi accept nahi hua hai; "
+        amount = f" (₹{total:,.0f})" if total else ""  # no "₹0" while the distributor still has to price it
+        t.say(f"⏳ Order {oid}{amount} distributor ki approval ke liye bheja hai. Abhi accept nahi hua hai; "
               f"approve hote hi bata denge.", receipt={"id": oid, "items": items, "total": total, "status": status})
     return order
 

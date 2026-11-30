@@ -56,3 +56,18 @@ def test_number_word_at_the_end_is_the_quantity():
         assert line["qty"] == 3, said
     # "bhej do" is "send", not the number two
     assert engine.parse_segment("Surf bhej do")["qty"] is None
+
+
+def test_spoken_pack_answer_and_no_zero_rupee_text(fresh_store):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from tests.test_flow import say
+    client = TestClient(app)
+    say(client, "kadalai ennai 2 dabba", rid="r6")
+    text, mode = say(client, "Oru liter rendu packet", rid="r6")   # "one litre" by voice picks the 1 L pack
+    assert mode == "confirm" and "Gold Winner Groundnut Oil 1 L" in text
+    client.post("/api/chat/r6/reset")
+    text, _ = say(client, "Gulabi tikki 3 packet")                  # only a name the distributor must check
+    assert "₹0" not in text
+    msgs = client.post("/api/chat", json={"retailer_id": "r1", "text": "haan"}).json()
+    assert all("₹0" not in m.get("text", "") for m in msgs["replies"])

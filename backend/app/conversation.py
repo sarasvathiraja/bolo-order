@@ -8,7 +8,7 @@ import threading
 import uuid
 
 from . import lang, orders
-from .engine import (NO_RE, NUM, YES_RE, build_rules, is_resolved, norm, units_of)
+from .engine import (NO_RE, NUM, YES_RE, build_rules, is_resolved, norm, pack_of, parse_segment, units_of)
 
 
 MAX_FIRST_QTY = 50  # confirm unusually large quantities even without order history
@@ -69,8 +69,10 @@ def ask_next(t, conv, retailer, cat):
     ln = conv["draft"][q["i"]]
     if q["type"] == "repeat":
         prev = conv["draft"][q["i"] - 1] if q["i"] > 0 else None
-        name = title(cat.get(prev["sku"])["brand"]) if prev and prev.get("sku") else "Pehle"
-        t.say(f"{name} ke baad wala item phir se boliye?")
+        if prev and prev.get("sku"):
+            t.say(f"{title(cat.get(prev['sku'])['brand'])} ke baad wala item phir se boliye?")
+        else:
+            t.say("Woh item phir se boliye, naam aur quantity ke saath?")
     elif q["type"] == "choose":
         opts = [cat.get(s) for s in ln["ask"]]
         if ln.get("kind") == "confirm":
@@ -134,6 +136,15 @@ def answer(t, conv, retailer, cat, learned, text):
                     or (any(w in n for w in ("bada", "bade", "badi")) and p["rank"] == max(ranks))
                     or (any(w in n for w in ("chhota", "chota", "chhote")) and p["rank"] == min(ranks)))
         pick = next((p for p in opts if fits(p)), None)
+        # a spoken pack size, also as number words: "oru liter" = "ek liter" = 1 L
+        spoken = " ".join(str(NUM[w]) if w in NUM else w for w in words)
+        pk = pack_of(spoken)
+        if pk and (not pick or ln.get("kind") == "pack"):
+            pick = next((p for p in opts if p["name"].lower().endswith(f" {pk[0]} {pk[1]}".lower())), pick)
+        if pick and pk:  # a quantity said with it ("1 liter 30 packet") updates the line
+            rest = parse_segment(re.sub(r"\d+(?:\.\d+)?\s*(ml|l|lt|ltr|litre|liter|litres|liters|kg|kilo|g|gm|gram|grams)\b", " ", spoken))
+            if rest and rest.get("qty"):
+                ln.update(qty=rest["qty"], unit=rest["unit"] if rest["unit"] != "pc" else ln.get("unit", "pc"))
         if pick:
             ln.update(sku=pick["sku"], ask=None, conf=.95, cp=.95, ck=.95, src="clarified by retailer",
                      cat_chk=f"Retailer chose {pick['name']}")
@@ -211,8 +222,11 @@ def readback(t, conv, retailer, cat):
     if over:
         over_by = retailer["outstanding"] + retailer.get("open", 0) + total - retailer["limit"]
         note += f" Aapki credit limit se ₹{over_by:,.0f} zyada hai, isliye order distributor approval ke liye jayega."
-    short = f"{len(said)} item · Total ₹{total:,.0f}." + note + " Order bhej doon?"
-    speech = (", ".join(said) + ". " if said else "") + f"Total ₹{total:,.0f}." + note + " Order bhej doon? Haan ya badlo?"
+    # nothing priced yet (only names the distributor must check): say that, not "0 item · Total ₹0"
+    short = (f"{len(said)} item · Total ₹{total:,.0f}." if said else "") + note + " Order bhej doon?"
+    short = short.strip()
+    speech = ((", ".join(said) + f". Total ₹{total:,.0f}.") if said else "") + note + " Order bhej doon? Haan ya badlo?"
+    speech = speech.strip()
     conv["card"] += 1
     t.say(short, speech=speech, card={"rows": rows, "total": total, "outstanding": retailer["outstanding"] + retailer.get("open", 0),
                                       "available": avail, "over": over, "id": conv["card"]}, buttons=["Haan", "Badlo"])

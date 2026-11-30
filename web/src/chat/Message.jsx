@@ -63,7 +63,7 @@ export function Receipt({ r, lang }) {
     <div className={'receipt-card ' + (ready ? 'done' : 'wait')} lang={uiLang(lang)}>
       {ready ? <CheckCircle2 className="icon lg" aria-hidden="true" /> : <Clock className="icon lg" aria-hidden="true" />}
       <div><b>{t.order} {r.id}</b><small>{r.items} {r.items === 1 ? t.item : t.items}{r.delivery ? ` · ${t.delivery} ${r.delivery}` : ''}</small></div>
-      <b className="money">{rupee(r.total)}</b>
+      {r.total > 0 && <b className="money">{rupee(r.total)}</b>}
     </div>
   )
 }

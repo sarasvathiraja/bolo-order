@@ -14,7 +14,7 @@ Built for **India Runs on Voice** (Scaler × Wispr Flow), theme: *Livelihoods an
 2. **The distributor gets a checked order, not a voice note to retype.** Every line is matched to a product and checked against stock, price and the shop's credit limit, and the shop confirms it with a "haan".
 3. **The AI Team drafts the next steps; a person approves each one.** It drafts reorder and payment reminders in the shop's own language, and Ask Bolo answers questions like "who owes the most?" It never changes orders, prices or payments.
 
-**Tests:** 209 backend tests and 13 web tests, all passing ([how to run them](#tests)).
+**Tests:** 210 backend tests and 13 web tests, all passing ([how to run them](#tests)).
 
 ## Run it
 
