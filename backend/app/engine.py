@@ -122,8 +122,9 @@ def parse_segment(seg: str):
         nxt = next((x for x in words[i + 1:] if x not in sizes), "")
         if w.isdigit() and qty is None:
             qty = int(w) or None  # "0 carton" is treated as missing, so the retailer is asked
-        elif w in NUM and qty is None and UNIT_RE.match(nxt):
-            qty = NUM[w]
+        elif w in NUM and qty is None and (UNIT_RE.match(nxt) or (
+                w != "do" and rest and all(x in FILLERS or x == "do" for x in words[i + 1:]))):
+            qty = NUM[w]  # "do bade packet", or a number word at the end: "Saffola moonu (anuppunga)"
         elif UNIT_RE.match(w) and not unit:
             unit = unit_name(w)
         elif w in ("bada", "bade", "badi", "big"):

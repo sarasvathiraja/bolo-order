@@ -47,3 +47,12 @@ def test_route_says_how_to_use_the_mic(keys, monkeypatch):
     r = TestClient(main.app).post("/api/chat/audio", data={"retailer_id": "r6", "seconds": "1"},
                                   files={"audio": ("note.webm", b"x", "audio/webm")})
     assert r.status_code == 422 and "Hold the mic" in r.json()["detail"]
+
+
+def test_number_word_at_the_end_is_the_quantity():
+    from app import engine, lang
+    for said in ("Saffola ennai moonu", "Saffola ennai moonu anuppunga", "Saffola teen bhej do"):
+        line = engine.parse_segment(engine.split_items(lang.to_hinglish(said))[0])
+        assert line["qty"] == 3, said
+    # "bhej do" is "send", not the number two
+    assert engine.parse_segment("Surf bhej do")["qty"] is None
