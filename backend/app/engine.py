@@ -10,7 +10,8 @@ import re
 from .lang import original_phrase, to_hinglish
 
 NUM = {"ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6,
-       "saat": 7, "aath": 8, "nau": 9, "das": 10, "barah": 12, "pandrah": 15, "bees": 20, "tees": 30, "chalis": 40, "pachas": 50, "sau": 100}
+       "saat": 7, "aath": 8, "nau": 9, "das": 10, "barah": 12, "pandrah": 15, "bees": 20, "tees": 30, "chalis": 40, "pachas": 50, "sau": 100,
+       "dosau": 200, "teensau": 300, "charsau": 400, "paanchsau": 500, "hazaar": 1000}
 UNIT_RE = re.compile(r"^(carton|cartons|peti|petti|dabba|dabbe|dibba|dibbe|packet|packets|pkt|darjan|dozen|piece|pieces|pc|bottle|bottles|kilo|kg)$")
 FILLERS = {
     "extra", "add", "more", "zyada", "jyada", "kam", "less", "minus",  # "add more" / "less" words in an edit
@@ -219,6 +220,18 @@ def split_items(seg: str) -> list:
     return [x for x in out if x.strip()]
 
 
+def numbers(text: str) -> str:
+    """Number words to digits ("pachas" -> 50), except "do", which is also "give" ("bhej do");
+    then "100 50" -> 150 and "20 5" -> 25, as said in Tamil ("nootri aimbadhu", "iruvathu anju")."""
+    text = re.sub(r"\b(" + "|".join(k for k in NUM if k != "do") + r")\b", lambda m: str(NUM[m.group(1).lower()]), text, flags=re.I)
+
+    def merge(m):
+        a, b = int(m.group(1)), int(m.group(2))
+        ok = (a % 100 == 0 and b < 100) or (a % 10 == 0 and a < 100 and b < 10)
+        return str(a + b) if a > b and ok else m.group(0)
+    return re.sub(r"\b(\d+)\s+(\d+)\b", merge, text)
+
+
 def build_rules(text: str, retailer: dict, learned: list, cat: Catalogue, bar: float = CONFIDENCE_BAR) -> list:
     """Rules reading of an order. A match below the distributor's confidence bar is asked ("X matlab Y?"),
     as the AI path does, instead of failing quietly at submit."""
@@ -230,8 +243,7 @@ def build_rules(text: str, retailer: dict, learned: list, cat: Catalogue, bar: f
                   lambda m: f"{NUM[m.group(1).lower()]} ", text, flags=re.I)
     units = r"(carton|cartons|peti|petti|dabba|dabbe|packet|packets|pkt|dozen|darjan|piece|pieces|bottle|bottles)"
     text = re.sub(r"\bdo\s+(?=(bade|badi|chhote|chhoti)?\s*" + units + r"\b)", "2 ", text, flags=re.I)  # "do packet" = 2
-    # other number words become digits too ("pachas" -> 50), except "do", which is also "give" ("bhej do")
-    text = re.sub(r"\b(" + "|".join(k for k in NUM if k != "do") + r")\b", lambda m: str(NUM[m.group(1).lower()]), text, flags=re.I)
+    text = numbers(text)
     segs = [p for seg in re.split(r",|\baur\b|\band\b", text, flags=re.I) for p in split_items(_glue_pack(seg))]
     for seg in segs:
         line = parse_segment(seg)

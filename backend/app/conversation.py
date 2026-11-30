@@ -8,7 +8,7 @@ import threading
 import uuid
 
 from . import lang, orders
-from .engine import (NO_RE, NUM, UNIT_RE, YES_RE, build_rules, is_resolved, norm, pack_of, parse_segment, unit_name, units_of)
+from .engine import (NO_RE, NUM, UNIT_RE, YES_RE, build_rules, is_resolved, norm, numbers, pack_of, parse_segment, unit_name, units_of)
 
 
 MAX_FIRST_QTY = 50  # confirm unusually large quantities even without order history
@@ -186,7 +186,7 @@ def answer(t, conv, retailer, cat, learned, text):
             names = [p["name"] for p in opts]
             return t.say("Samajh nahi aaya. " + " ya ".join(names) + "?", buttons=names)
     elif q["type"] == "qty":
-        num = next((int(w) for w in n.split() if w.isdigit() and int(w) > 0), None) or next((NUM[w] for w in n.split() if w in NUM), None)
+        num = next((int(w) for w in numbers(n).split() if w.isdigit() and int(w) > 0), None) or (2 if "do" in n.split() else None)
         if not num:
             return t.say("Kitna? Number boliye.")
         ln.update(qty=num, qty_ok=True)
@@ -194,7 +194,7 @@ def answer(t, conv, retailer, cat, learned, text):
         if unit:  # "anju petti" = 5 cartons, not 5 pieces
             ln["unit"] = unit_name(unit)
     elif q["type"] == "unusual":
-        num = next((int(w) for w in n.split() if w.isdigit()), None)
+        num = next((int(w) for w in numbers(n).split() if w.isdigit()), None)
         if num:
             ln.update(qty=num, qty_ok=True)
         elif YES_RE.search(n):
@@ -254,7 +254,8 @@ def readback(t, conv, retailer, cat):
                      f"{sc['buy'] - ln['qty']} {ln['unit']} aur lene par {sc['free']} free milega.")
     if over:
         over_by = retailer["outstanding"] + retailer.get("open", 0) + total - retailer["limit"]
-        note += f" Aapki credit limit se ₹{over_by:,.0f} zyada hai, isliye order distributor approval ke liye jayega."
+        note += (f" Aapki credit limit se ₹{over_by:,.0f} zyada hai, isliye order distributor approval ke liye jayega."
+                 " Limit ke andar chahiye toh 'limit ke andar' boliye.")
     # nothing priced yet (only names the distributor must check): say that, not "0 item · Total ₹0"
     short = (f"{len(said)} item · Total ₹{total:,.0f}." if said else "") + note + " Order bhej doon?"
     short = short.strip()
@@ -375,6 +376,8 @@ def on_confirm(c):
     elif NO_RE.search(c.n) and len(c.n.split()) <= 3:
         c.conv["mode"] = "nahi"
         c.t.say("Order badlein ya cancel karein?", buttons=["Badlo", "Cancel"])
+    elif _fit_credit(c) or _qty_only(c):
+        pass
     elif _items_in(c):  # "Saffola Gold 1 liter 50 chahiye" while confirming: change that item
         on_badlo(c)
     else:
@@ -389,8 +392,80 @@ ORDINAL = {"pehla": 1, "pehle": 1, "first": 1, "1st": 1, "doosra": 2, "dusra": 2
 _COMMON = {"oil", "tel", "packet", "carton", "dabba", "chahiye", "item", "order", "wala", "wali", "cancel", "hata", "galat"}
 
 
+def _one_line(c):
+    """The line meant when no item is named: the only item in the order, or the one named."""
+    draft = c.conv["draft"]
+    i = _target(c)
+    return i if i is not None else (0 if len(draft) == 1 else None)
+
+
+def _qty_only(c):
+    """A quantity change with no product named: "100 aur add karo", "quantity kam karo", "50 kar do"."""
+    plain = re.sub(r"\b\d+(?:\.\d+)?\s*(ml|l|lt|ltr|litre|liter|kg|kilo|g|gm|gram|grams)\b", " ",
+                   numbers(re.sub(r"\b(ek|1)\s+(?=(litre|liter|l|kg|kilo)\b)", "1 ", c.n)))  # pack sizes aren't quantities
+    words = set(plain.split())
+    nums = [int(w) for w in plain.split() if w.isdigit() and int(w) > 0]
+    named = [x for x in _items_in(c) if x.get("sku") or x.get("ask")]
+    if named or not (nums or words & (ADD_WORDS | LESS_WORDS) or "quantity" in words):
+        return False
+    i = _one_line(c)
+    if i is None:
+        c.conv["mode"] = "badlo"
+        c.t.say("Kaunsa item badlein? Item ka naam aur quantity boliye, jaise 'Surf 3 packet'.")
+        return True
+    ln = c.conv["draft"][i]
+    if not nums:  # "quantity kam karo" with no number: ask how many
+        ln.update(qty=None, qty_ok=False)
+    elif words & ADD_WORDS:
+        ln.update(qty=(ln.get("qty") or 0) + nums[0], qty_ok=True)
+    elif words & LESS_WORDS:
+        left = (ln.get("qty") or 0) - nums[0]
+        if left <= 0:
+            c.conv["draft"].pop(i)
+            c.t.say(f"Theek hai, {c.cat.get(ln['sku'])['name'] if ln.get('sku') else said(ln)} hata diya.")
+            if not c.conv["draft"]:
+                c.conv.update(mode="idle", draft=None)
+                c.t.say("Order mein kuch nahi bacha, isliye order cancel kar diya.")
+                return True
+        else:
+            ln.update(qty=left, qty_ok=True)
+    else:
+        ln.update(qty=nums[0], qty_ok=True)
+    ln["stock_ok"] = False
+    ask_next(c.t, c.conv, c.retailer, c.cat)
+    return True
+
+
+def _fit_credit(c):
+    """ "Send within my credit limit": lower the last items until the order fits the credit still available."""
+    if not ({"limit", "credit"} & set(c.n.split())):
+        return False
+    total, avail, over = totals(c.conv, c.retailer, c.cat)
+    if not over:
+        return False
+    for ln in reversed(c.conv["draft"]):
+        if total <= avail:
+            break
+        if not ln.get("sku"):
+            continue
+        p = c.cat.get(ln["sku"])
+        each = units_of(p, 1, ln["unit"]) * p["price"]
+        cut = min(ln["qty"], int(-(-(total - avail) // each)))
+        ln.update(qty=ln["qty"] - cut, qty_ok=True)
+        total -= cut * each
+    c.conv["draft"] = [ln for ln in c.conv["draft"] if not ln.get("sku") or ln["qty"] > 0]
+    if not c.conv["draft"]:
+        c.conv.update(mode="idle", draft=None)
+        c.t.say("Credit limit mein kuch nahi aata. Pehle bakaya bhariye.")
+        return True
+    c.t.say("Theek hai, credit limit ke andar kar diya.")
+    ask_next(c.t, c.conv, c.retailer, c.cat)
+    return True
+
+
 def _items_in(c):
-    return [x for x in build_rules(c.text, c.retailer, c.learned, c.cat, c.store.match_threshold()) if x.get("sku") or x.get("ask")]
+    return [x for x in build_rules(c.text, c.retailer, c.learned, c.cat, c.store.match_threshold())
+            if (x.get("sku") or x.get("ask")) and len(x.get("phrase", "").split()) <= 3]  # a long sentence is not an item
 
 
 def _named(c):
@@ -425,7 +500,14 @@ def remove_item(c):
     i = _target(c)
     if i is None and c.conv["mode"] == "ask" and c.conv.get("q"):
         i = c.conv["q"]["i"]  # "cancel that" while we were asking about an item: that item
+    asked = [x for x in _items_in(c) if x.get("sku") or x.get("ask")] if i is None else []
+    if i is None and not asked and len(draft) == 1 and "order" not in c.n:
+        i = 0  # only one item in the order: that one
     if i is None:
+        if asked:  # an item that isn't in this order
+            names = ", ".join(c.cat.get(ln["sku"])["name"] if ln.get("sku") else said(ln) for ln in draft)
+            c.conv["mode"] = "badlo"
+            return c.t.say(f"Yeh item order mein nahi hai. Order mein hai: {names}. Kaunsa hatayein?")
         if "order" in c.n:
             c.conv.update(mode="idle", draft=None)
             return c.t.say("Order cancel kar diya.")
@@ -450,6 +532,8 @@ def on_nahi(c):
 
 
 def on_badlo(c):
+    if c.conv.get("draft") and (_fit_credit(c) or _qty_only(c)):
+        return
     new = [x for x in build_rules(c.text, c.retailer, c.learned, c.cat, c.store.match_threshold()) if not x.get("none")
            and (x.get("sku") or x.get("ask") or len(x.get("phrase", "").split()) <= 3)]  # a long sentence is not a product name
     if not new and YES_RE.search(c.n) and c.conv.get("draft"):  # nothing to change: read the order back
@@ -599,6 +683,8 @@ def handle(store, rid, text, voice=False, interpret=None):
                 (REMOVE_RE.search(c.n) and not (mode == "nahi" and len(c.n.split()) <= 2))
                 or (NO_RE.search(c.n) and not any(ch.isdigit() for ch in c.n) and _named(c) is not None)):  # "Lifebuoy venda"
             remove_item(c)
+        elif mode in ("confirm", "badlo") and c.conv.get("draft") and _fit_credit(c):
+            pass  # "credit limit ke andar bhejo": checked before the balance question it sounds like
         elif kind == "lang":
             c.t.say(f"Theek hai, ab se {lang.LANGS[c.conv['lang']]} mein baat karenge.")
         elif kind in ("cancel", "edit") and mode != "idle":

@@ -444,3 +444,18 @@ def test_picking_a_variety_by_its_full_name(client):
     say(client, "Saffola", rid="r6")
     text, _ = say(client, "Active", rid="r6")
     assert "Saffola Active 1 L" in text
+
+
+def test_over_credit_fit_to_limit_and_quantity_only_edits(client):
+    say(client, "Saffola Gold 1 L 300 packet", rid="r6")
+    text, _ = say(client, "aama", rid="r6")                         # 300 is unusual: confirmed
+    assert "லிமிட்டுக்குள்" in text                                 # over the limit: says so, and how to fit it
+    text, _ = say(client, "Illa en credit limit-ku ullae anuppungal", rid="r6")
+    assert "₹63,000" not in text and "அதிகம்" not in text         # cut down to fit the credit left
+    say(client, "Saffola ondru littarai nootri aimbadhu quantityyaaga maaththungal", rid="r6")  # 150
+    text, _ = say(client, "Ippodhu innoru noorai add seyyungal.", rid="r6")                      # +100
+    assert "₹52,500" in text
+    text, _ = say(client, "Surf neekku", rid="r6")                  # not in the order: says so
+    assert "ஆர்டரில் இல்லை" in text
+    say(client, "Oru porul mattumthaane irukkirathu adhai neekkungal.", rid="r6")  # the only item: removed
+    assert client.get("/api/chat/r6").json()["messages"][-1]["text"].startswith("ஆர்டரில் எதுவும் இல்லை")
