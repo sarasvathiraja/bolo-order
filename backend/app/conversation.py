@@ -158,7 +158,12 @@ def answer(t, conv, retailer, cat, learned, text):
             return (p["brand"] in n or any(len(a) > 3 and a in n for a in p["al"]) or (size and size in words)
                     or (any(w in n for w in ("bada", "bade", "badi")) and p["rank"] == max(ranks))
                     or (any(w in n for w in ("chhota", "chota", "chhote")) and p["rank"] == min(ranks)))
-        pick = next((p for p in opts if fits(p)), None)
+        # the option named most fully wins ("Saffola Gold 1 L" is Gold, not the first Saffola in the list)
+        pick = next((p for p in opts if norm(p["name"]) in n), None)
+        if not pick:
+            scored = sorted(((sum(w in words for w in norm(p["name"]).split() if not w.isdigit()), p) for p in opts if fits(p)),
+                            key=lambda x: -x[0])
+            pick = scored[0][1] if scored and (len(scored) == 1 or scored[0][0] > scored[1][0]) else None  # a tie: ask again
         # a spoken pack size, also as number words: "oru liter" = "ek liter" = 1 L
         spoken = " ".join(str(NUM[w]) if w in NUM else w for w in words)
         pk = pack_of(spoken)

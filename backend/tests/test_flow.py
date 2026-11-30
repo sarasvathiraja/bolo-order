@@ -434,3 +434,13 @@ def test_cart_add_more_less_and_remove(client):
     say(client, "haan")
     o = client.get("/api/orders").json()[0]
     assert sorted((ln["sku"], ln["qty"]) for ln in o["lines"]) == [("LB125", 6), ("SE1K", 3)]
+
+
+def test_picking_a_variety_by_its_full_name(client):
+    say(client, "Saffola", rid="r6")
+    text, _ = say(client, "Saffola Gold 1 L", rid="r6")
+    assert "Saffola Gold 1 L" in text and "Active" not in text
+    client.post("/api/chat/r6/reset")
+    say(client, "Saffola", rid="r6")
+    text, _ = say(client, "Active", rid="r6")
+    assert "Saffola Active 1 L" in text
