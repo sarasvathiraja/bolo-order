@@ -489,3 +489,34 @@ def test_remove_with_a_number_takes_that_many_off(client):
     assert "139 பாக்கெட்" in text or "₹27,105" in text
     text, _ = say(client, "Limitukkulla anuppungalen", rid="r6")                                # already within: says so
     assert "₹27,105" in text
+
+
+def test_reduce_to_a_number_and_add_another_item_in_one_breath(client):
+    """Her real speech: "reduce TO 150", "add one more item: Lifebuoy 5 cartons", "only 50 Saffola, and one more item, Lifebuoy"."""
+    say(client, "Saffola Active 1 L 189 packet", rid="r6")
+    say(client, "aama", rid="r6")
+    say(client, "Saffola active quantity kuraikkavum noottri aimbadhu paakkettaga kuraikkavum", rid="r6")
+    say(client, "Oru item add panna vendum Lifebuoy soapum vendum aindhu cartoon box", rid="r6")
+    say(client, "Ly Safola Active aimbadhu packet thaan vendum innum oru item vendum adhu Ly Boy soap", rid="r6")
+    say(client, "aama", rid="r6")
+    o = client.get("/api/orders").json()[0]
+    assert sorted((ln["sku"], ln["qty"]) for ln in o["lines"]) == [("LB125", 5), ("SA1L", 50)]
+
+
+def test_one_order_over_credit_and_an_item_runs_out_before_approval(client):
+    """2 items, over the credit limit; one item runs out while the order waits; the shop takes the substitute in Tamil;
+    a manager then approves the credit override."""
+    say(client, "Saffola Active 1 L 150 packet, Lifebuoy anju petti", rid="r6")
+    say(client, "aama", rid="r6")
+    text, _ = say(client, "aama", rid="r6")
+    o = client.get("/api/orders").json()[0]
+    assert o["status"] == "Needs review" and o["over_credit"]
+    main.store().set_stock("LB125", 0)                                   # ran out after the order was placed
+    assert client.post(f"/api/orders/{o['id']}/approve", json={"reason": "regular shop"}).json()["status"] == "Waiting for retailer"
+    msg = client.get("/api/chat/r6").json()["messages"][-1]
+    assert "Lifebuoy 125 g ஸ்டாக் தீர்ந்துவிட்டது" in msg["text"] and "Lux 100 g" in msg["text"]
+    say(client, "aama, maathunga", rid="r6")
+    o = client.get(f"/api/orders/{o['id']}").json()
+    assert [ln["sku"] for ln in o["lines"]] == ["SA1L", "LX100"] and o["status"] == "Needs review"  # still over credit
+    assert client.post(f"/api/orders/{o['id']}/approve", json={"reason": "regular shop"}).json()["status"] == "Ready for billing"
+    assert "ஏற்கப்பட்டது" in client.get("/api/chat/r6").json()["messages"][-1]["text"]

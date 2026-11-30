@@ -26,6 +26,8 @@ _IN = {
     "anju": "paanch", "aindhu": "paanch", "ஐந்து": "paanch", "அஞ்சு": "paanch",
     "aaru": "chhe", "ஆறு": "chhe", "ezhu": "saat", "elu": "saat", "ஏழு": "saat",
     "ettu": "aath", "எட்டு": "aath", "onbadhu": "nau", "ombodhu": "nau", "ஒன்பது": "nau",
+    "noottri": "sau", "nootru": "sau", "noothi": "sau", "nooththi": "sau", "cartoon": "carton", "soapum": "sabun", "sopum": "sabun",
+    "thaan": "", "podhum": "",
     "ondru": "ek", "nooru": "sau", "noorai": "sau", "nootri": "sau", "noottru": "sau", "irunooru": "dosau", "munnooru": "teensau",
     "naanooru": "charsau", "naanuru": "charsau", "ainooru": "paanchsau", "ainnooru": "paanchsau", "ainuru": "paanchsau",
     "aayiram": "hazaar", "ayiram": "hazaar", "இருநூறு": "dosau", "ஐநூறு": "paanchsau", "ஆயிரம்": "hazaar",
@@ -209,13 +211,23 @@ def tamil_word(w: str) -> str:
     return _BRAND_BY_SOUND.get(sound_key(latin), latin)
 
 
+_PHRASES = [  # whole phrases first: "innum oru item" is "another item", not "1 more"
+    (re.compile(r"\b(innum|innoru|inoru|extra|aur|ek aur|one more)\s+(oru|ek|1|one)?\s*(item|porul|saman|cheez|product)\w*", re.I), " aur "),
+    (re.compile(r"\b(oru|ek|1|one)\s+(item|porul|product)\w*\s+(add|extra|aur|vendum|venum|chahiye)\w*", re.I), " aur "),
+    (re.compile(r"\b(ly|lai|lay|life)\s+(boy|buoy|boi)\b", re.I), "lifebuoy"),
+    (re.compile(r"\b(ly|lai)\s+(saf+ola)\b", re.I), "saffola"),
+]
+
+
 def to_hinglish(text: str) -> str:
     """Tamil-script and Tanglish words -> Hinglish words; everything else unchanged."""
     if not text:
         return text
+    for rx, to in _PHRASES:
+        text = rx.sub(to, text)
     words = []
     for w in re.split(r"\s+", text.strip()):
-        k = w.lower()
+        k = w.lower().strip(".,!?;:")
         words.append(_IN[k] if k in _IN else tamil_word(w) if _TAMIL.search(w) else hindi_word(w) if _DEVANAGARI.search(w) else w)
     return " ".join(words)
 

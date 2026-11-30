@@ -399,6 +399,15 @@ def on_confirm(c):
         c.t.say("Haan ya badlo boliye.", buttons=["Haan", "Badlo"])
 
 
+TO_WORDS = {"tak", "to", "varai", "mattum", "sirf", "bas", "only"}  # "150 tak kam karo" = make it 150
+
+
+def _to_target(c):
+    """ "noottri aimbadhu paakkettaga kuraikkavum" (reduce TO 150): a target, not an amount to take off."""
+    raw = [w.strip(".,!?").lower() for w in (c.text or "").split()]
+    return bool(set(c.n.split()) & TO_WORDS) or any(w.endswith(("aaga", "aga", "aaka")) for w in raw) or "thaan" in raw
+
+
 ADD_WORDS = {"extra", "add", "more", "zyada", "jyada", "badhao", "badha", "jodo"}
 LESS_WORDS = {"kam", "less", "minus", "ghatao", "ghata"}
 REMOVE_RE = re.compile(r"\b(cancel|hata|hatao|hatado|hatana|remove|delete|nikal|nikalo|nikaal|galat|wrong)\b")
@@ -431,6 +440,8 @@ def _qty_only(c):
     ln = c.conv["draft"][i]
     if not nums:  # "quantity kam karo" with no number: ask how many
         ln.update(qty=None, qty_ok=False)
+    elif _to_target(c):
+        ln.update(qty=nums[0], qty_ok=True)
     elif words & ADD_WORDS:
         ln.update(qty=(ln.get("qty") or 0) + nums[0], qty_ok=True)
     elif words & LESS_WORDS:
@@ -482,7 +493,7 @@ def _fit_credit(c):
 
 def _items_in(c):
     return [x for x in build_rules(c.text, c.retailer, c.learned, c.cat, c.store.match_threshold())
-            if (x.get("sku") or x.get("ask")) and len(x.get("phrase", "").split()) <= 3]  # a long sentence is not an item
+            if x.get("sku") or (x.get("ask") and len(x.get("phrase", "").split()) <= 3)]  # a long sentence is not an item
 
 
 def _named(c):
@@ -588,7 +599,9 @@ def on_badlo(c):
                 x.update(sku=old["sku"], ask=None, conf=old.get("conf", .95), cp=old.get("cp", .95), ck=old.get("ck", .95),
                          src=old.get("src", ""), cat_chk=old.get("cat_chk", ""))  # "Saffola" = the Saffola already in the order
             words = set(c.n.split())
-            if x.get("qty") and old.get("qty") and words & ADD_WORDS:      # "Saffola innum 5" = 5 more
+            if _to_target(c) and len(new) == 1:
+                pass                                                         # "Saffola 50 thaan" = make it 50
+            elif x.get("qty") and old.get("qty") and words & ADD_WORDS:      # "Saffola innum 5" = 5 more
                 x["qty"] = old["qty"] + x["qty"]
             elif x.get("qty") and old.get("qty") and words & LESS_WORDS:   # "Saffola 2 kammi" = 2 fewer
                 left = old["qty"] - x["qty"]
