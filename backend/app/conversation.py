@@ -148,6 +148,12 @@ def answer(t, conv, retailer, cat, learned, text):
         if pick:
             ln.update(sku=pick["sku"], ask=None, conf=.95, cp=.95, ck=.95, src="clarified by retailer",
                      cat_chk=f"Retailer chose {pick['name']}")
+        elif NO_RE.search(n):  # "illa" / "nahi": not this item at all
+            conv["draft"].pop(q["i"])
+            t.say("Theek hai, woh item hata diya.")
+            if not conv["draft"]:
+                conv.update(mode="idle", draft=None)
+                return t.say("Order mein kuch nahi bacha, isliye order cancel kar diya.")
         else:
             ln["tries"] = ln.get("tries", 0) + 1
             if ln["tries"] >= 2:
@@ -322,6 +328,10 @@ class Ctx:
 
 
 def on_ask(c):
+    q = c.conv.get("q") or {}
+    # a whole item said instead of a short answer ("Lifebuoy 10 petti"): treat it as a change to the order
+    if q.get("type") in ("qty", "unusual", "partial") and any(x.get("sku") and x.get("qty") for x in _items_in(c)):
+        return on_badlo(c)
     answer(c.t, c.conv, c.retailer, c.cat, c.learned, c.text)
 
 
@@ -330,12 +340,71 @@ def on_confirm(c):
         orders.submit(c.store, c.t, c.conv, c.retailer, c.cat)
     elif "badl" in c.n or "change" in c.n:
         c.conv["mode"] = "badlo"
-        c.t.say("Kaunsa item badlein? Naya item boliye, jaise 'Surf 3 packet'.")
-    elif NO_RE.search(c.n):
+        c.t.say("Kaunsa item badlein? Naya item boliye, ya hatane ke liye 'Surf hatao' boliye.")
+    elif NO_RE.search(c.n) and len(c.n.split()) <= 3:
         c.conv["mode"] = "nahi"
         c.t.say("Order badlein ya cancel karein?", buttons=["Badlo", "Cancel"])
+    elif _items_in(c):  # "Saffola Gold 1 liter 50 chahiye" while confirming: change that item
+        on_badlo(c)
     else:
         c.t.say("Haan ya badlo boliye.", buttons=["Haan", "Badlo"])
+
+
+REMOVE_RE = re.compile(r"\b(cancel|hata|hatao|hatado|hatana|remove|delete|nikal|nikalo|nikaal|galat|wrong)\b")
+ORDINAL = {"pehla": 1, "pehle": 1, "first": 1, "1st": 1, "doosra": 2, "dusra": 2, "second": 2, "2nd": 2,
+           "teesra": 3, "tisra": 3, "third": 3, "3rd": 3, "aakhri": -1, "last": -1, "pichli": -1}
+_COMMON = {"oil", "tel", "packet", "carton", "dabba", "chahiye", "item", "order", "wala", "wali", "cancel", "hata", "galat"}
+
+
+def _items_in(c):
+    return [x for x in build_rules(c.text, c.retailer, c.learned, c.cat, c.store.match_threshold()) if x.get("sku") or x.get("ask")]
+
+
+def _named(c):
+    """A draft line named in the message ("Lifebuoy venda"), or None."""
+    i = _target(c)
+    return i if i is not None and not any(w in ORDINAL for w in c.n.split()) else None
+
+
+def _target(c):
+    """Which draft line the retailer means: "doosra item", or a word from its name ("Surf wala hatao")."""
+    draft, words = c.conv["draft"], c.n.split()
+    for w in words:
+        if w in ORDINAL:
+            k = ORDINAL[w]
+            i = k - 1 if k > 0 else len(draft) - 1
+            if 0 <= i < len(draft):
+                return i
+    best, score = None, 0
+    for i, ln in enumerate(draft):
+        names = set(norm(ln.get("said") or ln["phrase"]).split())
+        if ln.get("sku"):
+            names |= set(norm(c.cat.get(ln["sku"])["name"]).split())
+        hit = sum(1 for w in set(words) if len(w) > 2 and w not in _COMMON and w in names)
+        if hit > score:
+            best, score = i, hit
+    return best
+
+
+def remove_item(c):
+    """Remove one item by voice or text while the order is still open: "doosra item cancel karo", "Surf hatao"."""
+    draft = c.conv["draft"]
+    i = _target(c)
+    if i is None and c.conv["mode"] == "ask" and c.conv.get("q"):
+        i = c.conv["q"]["i"]  # "cancel that" while we were asking about an item: that item
+    if i is None:
+        if "order" in c.n:
+            c.conv.update(mode="idle", draft=None)
+            return c.t.say("Order cancel kar diya.")
+        c.conv["mode"] = "badlo"
+        return c.t.say("Kaunsa item hatayein? Item ka naam ya number boliye, jaise 'doosra item hatao'.")
+    ln = draft.pop(i)
+    name = c.cat.get(ln["sku"])["name"] if ln.get("sku") else said(ln)
+    c.t.say(f"Theek hai, {name} hata diya.")
+    if not draft:
+        c.conv.update(mode="idle", draft=None)
+        return c.t.say("Order mein kuch nahi bacha, isliye order cancel kar diya.")
+    ask_next(c.t, c.conv, c.retailer, c.cat)
 
 
 def on_nahi(c):
@@ -348,7 +417,8 @@ def on_nahi(c):
 
 
 def on_badlo(c):
-    new = [x for x in build_rules(c.text, c.retailer, c.learned, c.cat, c.store.match_threshold()) if not x.get("none")]
+    new = [x for x in build_rules(c.text, c.retailer, c.learned, c.cat, c.store.match_threshold()) if not x.get("none")
+           and (x.get("sku") or x.get("ask") or len(x.get("phrase", "").split()) <= 3)]  # a long sentence is not a product name
     if not new and YES_RE.search(c.n) and c.conv.get("draft"):  # nothing to change: read the order back
         return ask_next(c.t, c.conv, c.retailer, c.cat)
     if not new:
@@ -358,7 +428,14 @@ def on_badlo(c):
         same = [k for k, ln in enumerate(draft) if ln.get("sku") and (
             ln["sku"] == x.get("sku") or (x.get("sku") and cat.get(ln["sku"])["cat"] == cat.get(x["sku"])["cat"])
             or (x.get("ask") and ln["sku"] in x["ask"]))]
-        if same:
+        if same:  # the same item again: a new quantity or pack for it, keeping what wasn't said
+            old = draft[same[0]]
+            if x.get("unit") == "pc" and old.get("unit") and old["unit"] != "pc":
+                x["unit"] = old["unit"]
+            if x.get("qty") is None:
+                x["qty"] = old.get("qty")
+            else:
+                x["qty_ok"] = True  # a quantity the retailer just corrected on purpose: don't ask "sahi hai?" again
             draft[same[0]] = x
         else:
             draft.append(x)
@@ -467,6 +544,10 @@ def handle(store, rid, text, voice=False, interpret=None):
             orders.resolve_substitution(store, c.t, c.conv, yes=False)
         elif sub_answer and YES_RE.search(c.n):
             orders.resolve_substitution(store, c.t, c.conv, yes=True)
+        elif mode in ("ask", "confirm", "badlo", "nahi") and c.conv.get("draft") and (
+                (REMOVE_RE.search(c.n) and not (mode == "nahi" and len(c.n.split()) <= 2))
+                or (NO_RE.search(c.n) and not any(ch.isdigit() for ch in c.n) and _named(c) is not None)):  # "Lifebuoy venda"
+            remove_item(c)
         elif kind == "lang":
             c.t.say(f"Theek hai, ab se {lang.LANGS[c.conv['lang']]} mein baat karenge.")
         elif kind in ("cancel", "edit") and mode != "idle":

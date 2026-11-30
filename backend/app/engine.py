@@ -224,6 +224,11 @@ def build_rules(text: str, retailer: dict, learned: list, cat: Catalogue, bar: f
     out = []
     original = re.sub(r"([,.!?])", r" \1 ", text)
     text = to_hinglish(original)  # Tamil "matrum" -> "aur" before splitting
+    # a pack size in number words is a pack size: "ek liter" -> "1 liter", "paanch kilo" -> "5 kilo"
+    text = re.sub(r"\b(" + "|".join(NUM) + r")\s+(?=(ml|l|lt|ltr|litre|liter|litres|liters|kg|kilo|g|gm|gram|grams)\b)",
+                  lambda m: f"{NUM[m.group(1).lower()]} ", text, flags=re.I)
+    # other number words become digits too ("pachas" -> 50), except "do", which is also "give" ("bhej do")
+    text = re.sub(r"\b(" + "|".join(k for k in NUM if k != "do") + r")\b", lambda m: str(NUM[m.group(1).lower()]), text, flags=re.I)
     segs = [p for seg in re.split(r",|\baur\b|\band\b", text, flags=re.I) for p in split_items(_glue_pack(seg))]
     for seg in segs:
         line = parse_segment(seg)

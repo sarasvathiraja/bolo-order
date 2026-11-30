@@ -373,3 +373,32 @@ def test_desk_keeps_the_shops_own_words_and_language(client):
     assert 'Retailer confirmed ("ஆமாம்")' in o["audit"][0]["event"]
     receipt = [m for m in client.get("/api/chat/r6").json()["messages"] if m.get("receipt")]
     assert receipt and "kal" not in receipt[-1]["receipt"].get("delivery", "")
+
+
+def test_edit_by_voice_change_quantity_and_remove_items(client):
+    """While the order is open the shop can change a quantity or remove an item, in Tamil or Hinglish."""
+    say(client, "Saffola Gold oru liter muppadhu packet, Surf 2 packet, Lifebuoy anju petti", rid="r6")
+    say(client, "1 kg", rid="r6")
+    text, _ = say(client, "Saffola Gold oru liter aimbadhu vendum", rid="r6")       # 30 -> 50, same item
+    assert "50 பாக்கெட் Saffola Gold 1 L" in text or "₹21,720" in text
+    text, _ = say(client, "Neenga irandavathu porulaa cancel pannunga", rid="r6")    # "cancel the second item"
+    assert "Surf" not in text.split("நீக்கப்பட்டது")[-1]
+    say(client, "Lifebuoy venda", rid="r6")                                          # "don't want Lifebuoy"
+    say(client, "ஆமாம்", rid="r6")
+    o = client.get("/api/orders").json()[0]
+    assert [(ln["sku"], ln["qty"]) for ln in o["lines"]] == [("SG1L", 50)]
+
+    say(client, "Lifebuoy 5 carton aur Surf 2 bade packet")
+    replies = client.post("/api/chat", json={"retailer_id": "r1", "text": "Surf hatao"}).json()["replies"]
+    assert "Surf Excel 1 kg hata diya" in replies[0]["text"]
+    say(client, "Lifebuoy 8 carton")                                       # new quantity, Hinglish
+    say(client, "haan")
+    o = client.get("/api/orders").json()[0]
+    assert [(ln["sku"], ln["qty"]) for ln in o["lines"]] == [("LB125", 8)]
+
+
+def test_long_sentence_is_not_added_as_an_item(client):
+    say(client, "Lifebuoy 5 carton")
+    say(client, "badlo")
+    text, _ = say(client, "aap ne jo likha hai woh mujhe samajh nahi aaya bhai")
+    assert "naam aur quantity" in text
