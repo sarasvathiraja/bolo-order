@@ -8,7 +8,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from .. import catalogue_import, insights, lang
+from .. import catalogue_import, insights, lang, orders
 from ..deps import OPERATOR, OWNER, bad_request, store
 
 router = APIRouter(prefix="/api/products")
@@ -136,7 +136,8 @@ def save_product(sku: str, body: ProductIn, user: dict = OWNER):
         diff = catalogue_import.changes(old, p)
         s.log_activity("product", f"Edited {p['name']} ({p['sku']}): " + (
             "; ".join(f"{c['label']} {_short(c['from'])} → {_short(c['to'])}" for c in diff) or "no changes"), user, p["sku"])
-    return {"added": bool(added), "product": s.product(p["sku"])}
+    rechecked = orders.recheck_stock(s, p["sku"]) if old and p["stock"] < old.get("stock", 0) else []
+    return {"added": bool(added), "product": s.product(p["sku"]), "rechecked": rechecked}
 
 
 def _short(v):

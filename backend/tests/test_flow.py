@@ -534,3 +534,23 @@ def test_speech_spellings_lie_boy_innoaru_irubadhu(client):
     say(client, "aama", rid="r6")
     o = client.get("/api/orders").json()[0]
     assert [(ln["sku"], ln["qty"]) for ln in o["lines"]] == [("SA1L", 150)]
+
+
+def test_stock_to_zero_asks_the_shop_at_once_then_credit_approval(client):
+    """Setting a product's stock to 0 asks shops with open orders straight away, not at approval;
+    after the shop says yes, totals and credit are worked out again and the order waits for credit approval."""
+    say(client, "Saffola Active 1 L 150 packet, Lifebuoy anju petti", rid="r6")
+    say(client, "aama", rid="r6")
+    say(client, "aama", rid="r6")
+    o = client.get("/api/orders").json()[0]
+    lb = main.store().product("LB125")
+    body = {"name": lb["name"], "price": lb["price"], "stock": 0, "brand": lb.get("brand", ""), "category": lb.get("cat", ""),
+            "pack_rank": lb.get("rank", 1), "per_carton": lb.get("per_carton", 72), "aliases": "|".join(lb.get("aliases", []))}
+    r = client.put("/api/products/LB125", json=body).json()
+    assert o["id"] in r["rechecked"]
+    assert client.get(f"/api/orders/{o['id']}").json()["status"] == "Waiting for retailer"   # at once, before approval
+    assert "Lux 100 g" in client.get("/api/chat/r6").json()["messages"][-1]["text"]
+    say(client, "aama, maathunga", rid="r6")
+    o = client.get(f"/api/orders/{o['id']}").json()
+    assert o["status"] == "Needs review" and o["reason"] == "Credit limit exceeded" and o["total"] == 41490
+    assert client.post(f"/api/orders/{o['id']}/approve", json={"reason": "pays on time"}).json()["status"] == "Ready for billing"

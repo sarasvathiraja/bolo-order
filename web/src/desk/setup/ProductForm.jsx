@@ -45,8 +45,10 @@ export default function ProductForm({ start, isNew, products, onSaved, onCancel 
     const body = { name: f.name.trim(), price: Number(f.price), stock: Number(f.stock), aliases: f.aliases, category: f.category.trim(),
       brand: f.brand.trim(), per_carton: Number(f.per_carton), pack_rank: Number(f.pack_rank), description: f.description.trim() }
     try {
-      await (isNew ? api.addProduct(sku, body) : api.editProduct(sku, body))
-      onSaved(isNew ? `Added ${body.name}. Shops can order it now.` : `Saved ${body.name}.`)
+      const r = await (isNew ? api.addProduct(sku, body) : api.editProduct(sku, body))
+      const asked = r?.rechecked || []  // open orders now short of this product: the shops were asked at once
+      onSaved(isNew ? `Added ${body.name}. Shops can order it now.`
+        : `Saved ${body.name}.` + (asked.length ? ` Not enough stock for ${asked.join(', ')}: the shop was asked about a substitute.` : ''))
     } catch (x) { setErr(x.message) } finally { setBusy(false) }
   }
   const input = (k, extra = {}) => (a) => <input {...a} value={f[k]} onChange={set(k)} {...extra} />

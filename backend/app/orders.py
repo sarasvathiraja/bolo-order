@@ -340,6 +340,32 @@ def request_substitution(store, oid, i, sub_sku=None, reason="operator"):
     return o
 
 
+def recheck_stock(store, sku):
+    """Stock of a product went down (the desk edited it): ask the shops with open orders for it right away,
+    instead of waiting for someone to approve the order. Returns the order IDs that changed."""
+    changed = []
+    for o in store.orders():
+        if o["status"] not in (REVIEW, READY) or o.get("pending_sub"):
+            continue
+        cat = store.catalogue(exclude_order=o["id"])
+        for i, ln in enumerate(o["lines"]):
+            if ln.get("sku") != sku or ln.get("removed") or not cat.get(sku):
+                continue
+            if units_of(cat.get(sku), ln["qty"], ln["unit"]) <= cat.get(sku)["stock"]:
+                continue
+            if substitutes(cat, ln):
+                o["audit"].append({"at": now(), "event": f'{cat.get(sku)["name"]} stock went down; asking the retailer about a substitute'})
+                store.save_order(o, expect_status=o["status"])
+                request_substitution(store, o["id"], i, reason="recheck")
+            else:
+                o["recheck_failed"] = f'Out of stock now: {cat.get(sku)["name"]}'
+                o["audit"].append({"at": now(), "event": "Stock went down: " + o["recheck_failed"]})
+                store.save_order(o, expect_status=o["status"])
+            changed.append(o["id"])
+            break
+    return changed
+
+
 def resolve_substitution(store, t, conv, yes: bool):
     sub = conv.pop("sub")
     o, cat = store.order(sub["oid"]), store.catalogue(exclude_order=sub["oid"])
@@ -364,8 +390,8 @@ def resolve_substitution(store, t, conv, yes: bool):
     elif (ps["prev_status"] == READY or o.get("approved_by_operator")) and not short and not o["over_credit"] \
             and all(x["ok"] or x.get("approved") for x in left):
         o["status"], o["reason"] = READY, None
-    else:
-        o["status"], o["reason"] = REVIEW, "Recheck after substitution"
+    else:  # say why it still needs a person: the credit limit, or a line to check
+        o["status"], o["reason"] = REVIEW, ("Credit limit exceeded" if o["over_credit"] else "Recheck after substitution")
     o["audit"].append({"at": now(), "event": f'Rechecked stock, price (₹{o["total"]:,.0f}) and credit. Status: {o["status"]}'})
     store.save_order(o, expect_status=WAITING)
     if yes:
