@@ -1,8 +1,60 @@
 # Bolo Order
 
-Voice ordering for kirana stores and their distributors. A shop owner speaks a restocking order in Hindi or Hinglish; the distributor receives a checked, confirmed order instead of a voice note to decode and retype.
+**Voice ordering for kirana stores and their distributors.**
 
 Built for **India Runs on Voice** (Scaler × Wispr Flow), theme: *Livelihoods and small business*.
+
+**▶ Demo video (3 min):** VIDEO_LINK
+
+![The shop's chat on the left and the distributor's order desk on the right: a spoken order becomes order BO-1001, ready for billing](docs/demo.png)
+
+## What it does
+
+1. **The shop owner speaks the order** in Tamil, Hindi or Hinglish, the way they already talk to the distributor ("laal wala sabun 5 carton…"). If something is unclear, like which oil or which pack size, Bolo Order asks instead of guessing.
+2. **The distributor gets a checked order, not a voice note to retype.** Every line is matched to a product and checked against stock, price and the shop's credit limit, and the shop confirms it with a "haan".
+3. **The AI Team drafts the next steps; a person approves each one.** It drafts reorder and payment reminders in the shop's own language, and Ask Bolo answers questions like "who owes the most?" It never changes orders, prices or payments.
+
+**Tests:** 208 backend tests and 13 web tests, all passing ([how to run them](#tests)).
+
+## Run it
+
+```bash
+docker compose up --build
+```
+
+Open **http://localhost:8010** and choose **Retailer and desk side by side** on the sign-in page. No keys are needed: without an AI key, the rules engine runs the whole flow and the dashboard says "AI key not set".
+
+Optional: copy `.env.example` to `.env` and add free keys, then run `docker compose up --build` again:
+
+| Key | Turns on |
+|---|---|
+| `SARVAM_API_KEY` | Indian-language speech-to-text (Saaras) and a natural Hindi voice for replies (Bulbul) |
+| `GROQ_API_KEY` | AI interpretation of the order (LLM returns JSON per line); backup speech-to-text |
+
+The dashboard shows which provider is active for interpretation, speech-to-text and voice.
+
+## Try the core flow (2 minutes)
+
+| Step | Do this | What happens |
+|---|---|---|
+| 1 | Open **Try a sample** and tap **1 · Order in Hinglish** (or hold the mic and say it) | "Bhai, laal wala sabun 5 carton, Surf ke 2 bade packet, aur tel ke 10 dabbe bhej dena" |
+| 2 | Answer **Fortune** | It asked "Tel kaunsa chahiye, Fortune ya Saffola?" instead of guessing |
+| 3 | Tap **Haan** | Read-back with total and credit; the order appears on the dashboard as *Ready for billing* |
+| 4 | Tap **2 · Local name**, choose **80 g**, then **Haan** | "Gulabi tikki" isn't in the catalogue, so the order goes to *Needs review* |
+| 5 | On the desk, open the order, pick **Lux 100 g** for "Gulabi tikki", tap **Use Lux 100 g**, then **Approve order** | The retailer is told it's accepted; the phrase is learned for this retailer |
+| 6 | Tap **2 · Local name** again | "Gulabi tikki" is now recognised as Lux 100 g, with no question |
+
+Retailers can also ask by voice, without placing an order:
+
+| Say | Reply |
+|---|---|
+| "Mera balance kitna hai?" | Outstanding, credit limit and how much they can still order |
+| "Mera order kahan hai?" | Latest order ID, value and status |
+| "Mujhe distributor se baat karni hai" | Flagged to the order desk as a call-back request |
+
+**Out of stock after the order:** on any order line on the desk, open its **…** menu, tap **Mark out of stock**, pick a substitute and **Ask retailer**. The retailer gets a spoken message ("Lifebuoy 125 g ka stock khatam ho gaya. Uski jagah Lux 100 g bhej dein? Haan ya nahi?"). "Haan, badal do" swaps the item; "Nahi, hata do" removes it. Stock, price and credit are rechecked and logged. If approval finds an item short, Bolo Order asks the retailer automatically. **Call retailer** adds a call-back request if there's no answer. (In a pilot, a telephony service can place this as an automated phone call.)
+
+Other samples cover a noisy note, an unusual quantity, partial stock, out of stock, a repeat order ("pichli baar jaisa") and a note with nothing understood. Pick **Gupta General Store** and send the main order to see the credit-limit check.
 
 ## Code layout
 
@@ -43,46 +95,6 @@ If a Sarvam call fails, the reply falls back to the templates, so the retailer a
 - WhatsApp at no cost: "Reorder reminder on WhatsApp" and "Send update on WhatsApp" open the distributor's own WhatsApp with the
   message already typed in the retailer's language (click-to-chat link, no API or template). The distributor presses send.
   At scale, the same messages move to the WhatsApp Business API.
-
-## Run it
-
-```bash
-docker compose up --build
-```
-
-Open **http://localhost:8010**. No keys are needed: without an AI key, the rules engine runs the whole flow and the dashboard says "AI key not set".
-
-Optional: copy `.env.example` to `.env` and add free keys, then run `docker compose up --build` again:
-
-| Key | Turns on |
-|---|---|
-| `SARVAM_API_KEY` | Indian-language speech-to-text (Saaras) and a natural Hindi voice for replies (Bulbul) |
-| `GROQ_API_KEY` | AI interpretation of the order (LLM returns JSON per line); backup speech-to-text |
-
-The dashboard shows which provider is active for interpretation, speech-to-text and voice.
-
-## Try the core flow (2 minutes)
-
-| Step | Do this | What happens |
-|---|---|---|
-| 1 | Tap the **Main order** sample (or hold the mic and say it) | "Bhai, laal wala sabun 5 carton, Surf ke 2 bade packet, aur tel ke 10 dabbe bhej dena" |
-| 2 | Answer **Fortune** | It asked "Tel kaunsa chahiye, Fortune ya Saffola?" instead of guessing |
-| 3 | Tap **Haan** | Read-back with total and credit; the order appears on the dashboard as *Ready for billing* |
-| 4 | Tap **Unknown name**, choose **80 g**, then **Haan** | "Gulabi tikki" isn't in the catalogue, so the order goes to *Needs review* |
-| 5 | In the review panel, choose **Lux 100 g**, **Approve**, then **Approve order** | The retailer is told it's accepted; the phrase is learned for this retailer |
-| 6 | Tap **Unknown name** again | "Gulabi tikki" is now recognised as Lux 100 g, with no question |
-
-Retailers can also ask by voice, without placing an order:
-
-| Say | Reply |
-|---|---|
-| "Mera balance kitna hai?" | Outstanding, credit limit and how much they can still order |
-| "Mera order kahan hai?" | Latest order ID, value and status |
-| "Mujhe distributor se baat karni hai" | Flagged to the order desk as a call-back request |
-
-**Out of stock after the order:** on any order line in the dashboard, tap **Out of stock?**, pick a substitute and **Ask retailer**. The retailer gets a spoken message ("Lifebuoy 125 g ka stock khatam ho gaya. Uski jagah Lux 100 g bhej dein? Haan ya nahi?"). "Haan, badal do" swaps the item; "Nahi, hata do" removes it. Stock, price and credit are rechecked and logged. If approval finds an item short, Bolo Order asks the retailer automatically. **Call retailer** adds a call-back request if there's no answer. (In a pilot, a telephony service can place this as an automated phone call.)
-
-Other samples cover a noisy note, an unusual quantity, partial stock, out of stock, a repeat order ("pichli baar jaisa") and a note with nothing understood. Pick **Gupta General Store** and send the main order to see the credit-limit check.
 
 ## How it works
 
