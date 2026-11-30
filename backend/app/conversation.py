@@ -8,7 +8,7 @@ import threading
 import uuid
 
 from . import lang, orders
-from .engine import (NO_RE, NUM, YES_RE, build_rules, is_resolved, norm, pack_of, parse_segment, units_of)
+from .engine import (NO_RE, NUM, UNIT_RE, YES_RE, build_rules, is_resolved, norm, pack_of, parse_segment, unit_name, units_of)
 
 
 MAX_FIRST_QTY = 50  # confirm unusually large quantities even without order history
@@ -177,18 +177,17 @@ def answer(t, conv, retailer, cat, learned, text):
             if not conv["draft"]:
                 conv.update(mode="idle", draft=None)
                 return t.say("Order mein kuch nahi bacha, isliye order cancel kar diya.")
-        else:
-            ln["tries"] = ln.get("tries", 0) + 1
-            if ln["tries"] >= 2:
-                ln.update(unknown=True, src="unresolved")
-                t.say("Theek hai, distributor isko confirm karega.")
-            else:
-                return t.say("Samajh nahi aaya. " + " ya ".join(p["name"] for p in opts) + "?")
+        else:  # keep asking, with buttons, rather than send an item nobody chose
+            names = [p["name"] for p in opts]
+            return t.say("Samajh nahi aaya. " + " ya ".join(names) + "?", buttons=names)
     elif q["type"] == "qty":
         num = next((int(w) for w in n.split() if w.isdigit() and int(w) > 0), None) or next((NUM[w] for w in n.split() if w in NUM), None)
         if not num:
             return t.say("Kitna? Number boliye.")
         ln.update(qty=num, qty_ok=True)
+        unit = next((w for w in n.split() if UNIT_RE.match(w)), None)
+        if unit:  # "anju petti" = 5 cartons, not 5 pieces
+            ln["unit"] = unit_name(unit)
     elif q["type"] == "unusual":
         num = next((int(w) for w in n.split() if w.isdigit()), None)
         if num:
@@ -353,8 +352,12 @@ class Ctx:
 def on_ask(c):
     q = c.conv.get("q") or {}
     # a whole item said instead of a short answer ("Lifebuoy 10 petti"): treat it as a change to the order
-    if q.get("type") in ("qty", "unusual", "partial") and any(x.get("sku") and x.get("qty") for x in _items_in(c)):
+    items = _items_in(c) if len(c.n.split()) > 1 else []
+    if q.get("type") in ("qty", "unusual", "partial") and any(x.get("sku") and x.get("qty") for x in items):
         return on_badlo(c)
+    asked = set((c.conv["draft"][q["i"]].get("ask") or [])) if q.get("type") == "choose" else set()
+    if asked and any(x.get("qty") and not ({x.get("sku")} | set(x.get("ask") or [])) & asked for x in items):
+        return on_badlo(c)  # another item said while we asked about this one: change that, then ask again
     answer(c.t, c.conv, c.retailer, c.cat, c.learned, c.text)
 
 
@@ -373,6 +376,8 @@ def on_confirm(c):
         c.t.say("Haan ya badlo boliye.", buttons=["Haan", "Badlo"])
 
 
+ADD_WORDS = {"extra", "add", "more", "zyada", "jyada", "badhao", "badha"}
+LESS_WORDS = {"kam", "less", "minus", "ghatao", "ghata"}
 REMOVE_RE = re.compile(r"\b(cancel|hata|hatao|hatado|hatana|remove|delete|nikal|nikalo|nikaal|galat|wrong)\b")
 ORDINAL = {"pehla": 1, "pehle": 1, "first": 1, "1st": 1, "doosra": 2, "dusra": 2, "second": 2, "2nd": 2,
            "teesra": 3, "tisra": 3, "third": 3, "3rd": 3, "aakhri": -1, "last": -1, "pichli": -1}
@@ -448,11 +453,24 @@ def on_badlo(c):
         return c.t.say("Item ka naam aur quantity boliye, jaise 'Surf 3 packet'.")
     draft, cat = c.conv["draft"], c.cat
     for x in new:
-        same = [k for k, ln in enumerate(draft) if ln.get("sku") and (
-            ln["sku"] == x.get("sku") or (x.get("sku") and cat.get(ln["sku"])["cat"] == cat.get(x["sku"])["cat"])
+        same = [k for k, ln in enumerate(draft) if ln.get("sku") and (  # same item, or another pack/variety of the same brand
+            ln["sku"] == x.get("sku") or (x.get("sku") and cat.get(ln["sku"])["brand"] == cat.get(x["sku"])["brand"])
             or (x.get("ask") and ln["sku"] in x["ask"]))]
         if same:  # the same item again: a new quantity or pack for it, keeping what wasn't said
             old = draft[same[0]]
+            if x.get("ask") and old.get("sku") in x["ask"] and not pack_of(c.text):
+                x.update(sku=old["sku"], ask=None, conf=old.get("conf", .95), cp=old.get("cp", .95), ck=old.get("ck", .95),
+                         src=old.get("src", ""), cat_chk=old.get("cat_chk", ""))  # "Saffola" = the Saffola already in the order
+            words = set(c.n.split())
+            if x.get("qty") and old.get("qty") and words & ADD_WORDS:      # "Saffola innum 5" = 5 more
+                x["qty"] = old["qty"] + x["qty"]
+            elif x.get("qty") and old.get("qty") and words & LESS_WORDS:   # "Saffola 2 kammi" = 2 fewer
+                left = old["qty"] - x["qty"]
+                if left <= 0:
+                    draft.pop(same[0])
+                    c.t.say(f"Theek hai, {c.cat.get(old['sku'])['name'] if old.get('sku') else said(old)} hata diya.")
+                    continue
+                x["qty"] = left
             if x.get("unit") == "pc" and old.get("unit") and old["unit"] != "pc":
                 x["unit"] = old["unit"]
             if x.get("qty") is None:
@@ -477,6 +495,11 @@ def on_idle(c):
         return start_draft(c.t, conv, retailer, cat, lines, "repeat order")
     if c.interpret:
         lines, engine, raw = c.interpret(c.text, retailer, c.learned, cat)
+        said_n = re.sub(r"\d+(?:\.\d+)?\s*(ml|l|lt|ltr|litre|liter|kg|kilo|g|gm|gram|grams)\b", " ", c.n)  # a pack size is not a quantity
+        if not re.search(r"\d", said_n) and not any(w in NUM and w != "ek" for w in said_n.split()):
+            for ln in lines:  # no number was said: ask "kitna?" instead of the model's guess of 1
+                if not ln.get("noise"):
+                    ln["qty"] = None
     else:
         lines, engine, raw = build_rules(c.text, retailer, c.learned, cat, c.store.match_threshold()), "rules", None
     conv["raw"] = raw

@@ -13,6 +13,7 @@ NUM = {"ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch":
        "saat": 7, "aath": 8, "nau": 9, "das": 10, "barah": 12, "pandrah": 15, "bees": 20, "tees": 30, "chalis": 40, "pachas": 50, "sau": 100}
 UNIT_RE = re.compile(r"^(carton|cartons|peti|petti|dabba|dabbe|dibba|dibbe|packet|packets|pkt|darjan|dozen|piece|pieces|pc|bottle|bottles|kilo|kg)$")
 FILLERS = {
+    "extra", "add", "more", "zyada", "jyada", "kam", "less", "minus",  # "add more" / "less" words in an edit
     "bhai", "bhaiya", "ji", "woh", "vo", "wo", "wala", "wale", "wali", "ke", "ka", "ki", "bhej", "bhejna",
     "dena", "de", "please", "aur", "and", "chahiye", "order", "mujhe", "hume", "hamein", "bhi", "sir",
 }
@@ -227,6 +228,8 @@ def build_rules(text: str, retailer: dict, learned: list, cat: Catalogue, bar: f
     # a pack size in number words is a pack size: "ek liter" -> "1 liter", "paanch kilo" -> "5 kilo"
     text = re.sub(r"\b(" + "|".join(NUM) + r")\s+(?=(ml|l|lt|ltr|litre|liter|litres|liters|kg|kilo|g|gm|gram|grams)\b)",
                   lambda m: f"{NUM[m.group(1).lower()]} ", text, flags=re.I)
+    units = r"(carton|cartons|peti|petti|dabba|dabbe|packet|packets|pkt|dozen|darjan|piece|pieces|bottle|bottles)"
+    text = re.sub(r"\bdo\s+(?=(bade|badi|chhote|chhoti)?\s*" + units + r"\b)", "2 ", text, flags=re.I)  # "do packet" = 2
     # other number words become digits too ("pachas" -> 50), except "do", which is also "give" ("bhej do")
     text = re.sub(r"\b(" + "|".join(k for k in NUM if k != "do") + r")\b", lambda m: str(NUM[m.group(1).lower()]), text, flags=re.I)
     segs = [p for seg in re.split(r",|\baur\b|\band\b", text, flags=re.I) for p in split_items(_glue_pack(seg))]

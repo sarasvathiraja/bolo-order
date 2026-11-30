@@ -415,3 +415,22 @@ def test_variety_then_quantity_then_stock(client):
     say(client, "ஆமாம்", rid="r6")
     text, _ = say(client, "Saffola", rid="r6")              # second time: Gold 1 L is sold out
     assert "Saffola Gold 1 L" not in text and "Saffola Active 1 L" in text
+
+
+def test_cart_add_more_less_and_remove(client):
+    """Like a cart: add more, take some off, remove, add a new item, in Tamil and Hinglish."""
+    say(client, "Saffola Gold 1 L anju petti, Surf 1 kg rendu packet", rid="r6")
+    say(client, "Saffola innum moonu petti", rid="r6")            # 5 + 3
+    say(client, "Surf oru packet kammi", rid="r6")                 # 2 - 1
+    say(client, "Surf oru packet kammi", rid="r6")                 # 1 - 1: removed
+    say(client, "aama", rid="r6")
+    o = client.get("/api/orders").json()[0]
+    assert [(ln["sku"], ln["qty"]) for ln in o["lines"]] == [("SG1L", 8)]
+
+    say(client, "Lifebuoy 5 carton, Surf 2 bade packet")
+    say(client, "Lifebuoy 3 carton aur add karo")
+    say(client, "Lifebuoy 2 carton kam karo")
+    say(client, "Surf 1 packet zyada")
+    say(client, "haan")
+    o = client.get("/api/orders").json()[0]
+    assert sorted((ln["sku"], ln["qty"]) for ln in o["lines"]) == [("LB125", 6), ("SE1K", 3)]

@@ -17,7 +17,9 @@ SPEECH_CODE = {"hinglish": "hi-IN", "hi": "hi-IN", "ta": "ta-IN"}
 # ---------- input: Tamil / Tanglish words -> Hinglish words ----------
 _IN = {
     # numbers
-    "onnu": "ek", "oru": "ek", "ஒன்று": "ek", "ஒரு": "ek", "ஒண்ணு": "ek",
+    "onnu": "ek", "oru": "ek", "ondu": "ek", "el": "l", "ஒன்று": "ek", "ஒரு": "ek", "ஒண்ணு": "ek",
+    "innum": "extra", "innu": "extra", "kooduthala": "extra", "kooduthal": "extra", "இன்னும்": "extra",
+    "kammi": "kam", "korachu": "kam", "kuraichu": "kam", "koraiyunga": "kam", "kuraiyunga": "kam", "குறைச்சு": "kam", "கம்மி": "kam",
     "rendu": "do", "irandu": "do", "இரண்டு": "do", "ரெண்டு": "do",
     "moonu": "teen", "munu": "teen", "moondru": "teen", "மூன்று": "teen", "மூணு": "teen",
     "naalu": "char", "nalu": "char", "நான்கு": "char", "நாலு": "char",
