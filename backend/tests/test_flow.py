@@ -520,3 +520,17 @@ def test_one_order_over_credit_and_an_item_runs_out_before_approval(client):
     assert [ln["sku"] for ln in o["lines"]] == ["SA1L", "LX100"] and o["status"] == "Needs review"  # still over credit
     assert client.post(f"/api/orders/{o['id']}/approve", json={"reason": "regular shop"}).json()["status"] == "Ready for billing"
     assert "ஏற்கப்பட்டது" in client.get("/api/chat/r6").json()["messages"][-1]["text"]
+
+
+def test_speech_spellings_lie_boy_innoaru_irubadhu(client):
+    """As the speech recogniser wrote it: "Lie Boy", "Live boy", "Lyboy", "innoaru item", "irubadhu", "50-a"."""
+    text, _ = say(client, "Saffola Act oru littaru enakku nootri aimbadhu packet podhum innoaru item vendum adhu Lifebuoy soap", rid="r6")
+    assert text.startswith("Saffola Active 1 L: 150")              # names the item it is checking
+    say(client, "aama", rid="r6")
+    say(client, "Lyboy soap irubadhu petti", rid="r6")
+    text, _ = say(client, "50-a neekkungal idhil.", rid="r6")        # a number but no item: asks which
+    assert "நீக்க" in text
+    say(client, "Live boy soapai neekkavum", rid="r6")
+    say(client, "aama", rid="r6")
+    o = client.get("/api/orders").json()[0]
+    assert [(ln["sku"], ln["qty"]) for ln in o["lines"]] == [("SA1L", 150)]

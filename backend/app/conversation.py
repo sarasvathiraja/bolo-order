@@ -102,7 +102,9 @@ def ask_next(t, conv, retailer, cat):
     elif q["type"] == "qty":
         t.say(f"{cat.get(ln['sku'])['name']} kitna chahiye?")
     elif q["type"] == "unusual":
-        t.say(f"{ln['qty']} {ln['unit']}, sahi hai?", buttons=["Haan", "Nahi"])
+        # name the item and why we ask, so the shop knows which line this is about
+        t.say(f"{cat.get(ln['sku'])['name']}: {ln['qty']} {ln['unit']}, sahi hai? Yeh aam order se kaafi zyada hai.",
+              buttons=["Haan", "Nahi"])
     elif q["type"] == "partial":
         t.say(f"{cat.get(ln['sku'])['name']} sirf {q['can']} {ln['unit']} hai. {q['can']} {ln['unit']} bhej dein? Haan ya nahi?",
               buttons=["Haan", "Nahi"])

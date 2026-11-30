@@ -26,6 +26,7 @@ _IN = {
     "anju": "paanch", "aindhu": "paanch", "ஐந்து": "paanch", "அஞ்சு": "paanch",
     "aaru": "chhe", "ஆறு": "chhe", "ezhu": "saat", "elu": "saat", "ஏழு": "saat",
     "ettu": "aath", "எட்டு": "aath", "onbadhu": "nau", "ombodhu": "nau", "ஒன்பது": "nau",
+    "irubadhu": "bees", "irubathu": "bees", "littaru": "litre", "act": "active",
     "noottri": "sau", "nootru": "sau", "noothi": "sau", "nooththi": "sau", "cartoon": "carton", "soapum": "sabun", "sopum": "sabun",
     "thaan": "", "podhum": "",
     "ondru": "ek", "nooru": "sau", "noorai": "sau", "nootri": "sau", "noottru": "sau", "irunooru": "dosau", "munnooru": "teensau",
@@ -212,9 +213,10 @@ def tamil_word(w: str) -> str:
 
 
 _PHRASES = [  # whole phrases first: "innum oru item" is "another item", not "1 more"
-    (re.compile(r"\b(innum|innoru|inoru|extra|aur|ek aur|one more)\s+(oru|ek|1|one)?\s*(item|porul|saman|cheez|product)\w*", re.I), " aur "),
+    (re.compile(r"\b(innum|inn?o+a?ru|innaru|extra|aur|ek aur|one more)\s+(oru|ek|1|one)?\s*(item|porul|saman|cheez|product)\w*", re.I), " aur "),
     (re.compile(r"\b(oru|ek|1|one)\s+(item|porul|product)\w*\s+(add|extra|aur|vendum|venum|chahiye)\w*", re.I), " aur "),
-    (re.compile(r"\b(ly|lai|lay|life)\s+(boy|buoy|boi)\b", re.I), "lifebuoy"),
+    (re.compile(r"\b(ly|lai|lay|life|lie|live|lyf|laif)\s*-?\s*(boy|buoy|boi|bay)\b", re.I), "lifebuoy"),
+    (re.compile(r"\b(\d+)-?(a|ai|um)\b", re.I), r"\1"),  # Tamil endings on numbers: "50-a", "50ai"
     (re.compile(r"\b(ly|lai)\s+(saf+ola)\b", re.I), "saffola"),
 ]
 
@@ -327,6 +329,8 @@ _OUT = [
     (r"(.+?) kaunsa pack, (.+?)\?", r"\1 எந்த பேக், \2?", r"\1 कौन सा पैक, \2?"),
     (r"(.+?) kaunsa chahiye, (.+?)\?", r"\1: எது வேண்டும், \2?", r"\1 कौन सा चाहिए, \2?"),
     (r"(.+?) kitna chahiye\?", r"\1 எவ்வளவு வேண்டும்?", r"\1 कितना चाहिए?"),
+    (r"(.+?): (\d+ \w+), sahi hai\? Yeh aam order se kaafi zyada hai\.", r"\1: \2, சரியா? இது வழக்கமான அளவை விட மிக அதிகம்.",
+     r"\1: \2, सही है? यह आम ऑर्डर से काफ़ी ज़्यादा है।"),
     (r"(\d+ \w+), sahi hai\?", r"\1, சரியா?", r"\1, सही है?"),
     (r"(.+?) sirf (\d+ \w+) hai\. (\d+ \w+) bhej dein\? Haan ya nahi\?",
      r"\1 \2 மட்டுமே உள்ளது. \3 அனுப்பலாமா? ஆமாம் அல்லது வேண்டாம்?",

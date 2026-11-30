@@ -15,6 +15,7 @@ NUM = {"ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch":
 UNIT_RE = re.compile(r"^(carton|cartons|peti|petti|dabba|dabbe|dibba|dibbe|packet|packets|pkt|darjan|dozen|piece|pieces|pc|bottle|bottles|kilo|kg)$")
 FILLERS = {
     "extra", "add", "more", "zyada", "jyada", "kam", "less", "minus",  # "add more" / "less" words in an edit
+    "hata", "hatao", "cancel", "remove", "idhil", "adhu", "idhu", "enakku", "vendum", "venum", "andha", "intha",
     "bhai", "bhaiya", "ji", "woh", "vo", "wo", "wala", "wale", "wali", "ke", "ka", "ki", "bhej", "bhejna",
     "dena", "de", "please", "aur", "and", "chahiye", "order", "mujhe", "hume", "hamein", "bhi", "sir",
     "kar", "karo", "kardo", "karna", "karein", "kijiye", "quantity", "qty", "use", "isko", "usko",
