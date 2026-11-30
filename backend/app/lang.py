@@ -44,7 +44,8 @@ _IN = {
     "டஜன்": "dozen", "பீஸ்": "piece", "கிலோ": "kilo", "பாட்டில்": "bottle",
     "periya": "bada", "periyadhu": "bada", "பெரிய": "bada", "chinna": "chhota", "சின்ன": "chhota", "சிறிய": "chhota",
     # yes / no / change / remove / cancel / send
-    "aama": "haan", "aamaa": "haan", "aamaam": "haan", "amaam": "haan", "aamaan": "haan", "aamam,": "haan", "amam": "haan", "aamam": "haan", "sari": "haan", "seri": "haan", "podunga": "haan",
+    "aama": "haan", "aamaa": "haan", "aamaam": "haan", "amaam": "haan", "aamaan": "haan",
+    "amam": "haan", "aamam": "haan", "sari": "haan", "seri": "haan", "podunga": "haan",
     "ஆமாம்": "haan", "ஆமா": "haan", "சரி": "haan",
     "venda": "nahi", "vendam": "nahi", "vendaam": "nahi", "venaam": "nahi", "illa": "nahi", "illai": "nahi",
     "வேண்டாம்": "nahi", "வேணாம்": "nahi", "இல்லை": "nahi", "இல்ல": "nahi",
@@ -163,7 +164,8 @@ _HI_WORDS = {  # Hindi words whose spelling differs from the Hinglish the engine
     "chahie": "chahiye", "bis": "bees", "paiket": "packet", "pekat": "packet", "kartan": "carton", "petti": "peti",
     "litar": "litre", "matra": "quantity", "jodo": "add", "joro": "add", "jorie": "add", "jodie": "add",
     "ghatao": "kam", "nikalo": "hatao", "han": "haan", "nahin": "nahi", "nahi": "nahi", "thik": "theek",
-    "sarf": "surf", "kaintsel": "cancel", "kainsal": "cancel", "kensal": "cancel", "dabbe": "dabbe", "unhen": "use", "aitam": "item", "aaitam": "item", "dusara": "doosra", "doosara": "doosra",
+    "sarf": "surf", "kaintsel": "cancel", "kainsal": "cancel", "kensal": "cancel", "dabbe": "dabbe", "unhen": "use", "aitam": "item",
+    "aaitam": "item", "dusara": "doosra", "doosara": "doosra",
     "pahala": "pehla", "pahla": "pehla", "tisara": "teesra", "akhiri": "aakhri", "aakhiri": "aakhri", "taid": "tide", "eksel": "excel",
     "lait": "lite", "sabun": "sabun", "tel": "tel", "dabba": "dabba",
 }
