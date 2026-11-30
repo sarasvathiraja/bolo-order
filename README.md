@@ -4,7 +4,7 @@
 
 Built for **India Runs on Voice** (Scaler × Wispr Flow), theme: *Livelihoods and small business*.
 
-**▶ Demo video (3 min):** https://youtu.be/WD3L8dcdte4
+**▶ Demo video (3 min):** https://youtu.be/2OB-8iuCXkc
 
 ![The shop's chat on the left and the distributor's order desk on the right: a spoken order becomes order BO-1001, ready for billing](docs/demo.png)
 
