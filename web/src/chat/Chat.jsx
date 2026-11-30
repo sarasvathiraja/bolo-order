@@ -17,7 +17,7 @@ export default function Chat({ retailers, rid, setRid, status, onChange, fixed =
   const [note, setNote] = useState('')
   const [voiceOut, setVoiceOut] = useState(true)
   const [menu, setMenu] = useState(false)
-  const box = useRef(null), seen = useRef(0), input = useRef(null)
+  const box = useRef(null), seen = useRef(0), input = useRef(null), sending = useRef(false)
   const t = labels(lang)
   const voice = (s, l) => speak(s, { on: voiceOut, server: status?.voice_server, rid, lang: l })
 
@@ -30,8 +30,9 @@ export default function Chat({ retailers, rid, setRid, status, onChange, fixed =
   useEffect(() => { seen.current = 0; load().then((m) => { seen.current = m.length }).catch(() => {}) }, [rid])
   useEffect(() => {  // pick up messages the distributor sends (approvals, substitutes, reminders)
     const id = setInterval(async () => {
+      if (sending.current) return  // our own reply is on its way: it is spoken once, by send()
       const m = await load().catch(() => null)
-      if (!m) return
+      if (!m || sending.current) return
       m.slice(seen.current).filter((x) => x.who === 'bot' && x.notice).forEach((x) => voice(x.speech || x.text, x.lang))
       seen.current = m.length
     }, 3000)
@@ -42,14 +43,14 @@ export default function Chat({ retailers, rid, setRid, status, onChange, fixed =
   const send = async (s, isVoice = false) => {
     s = (s || '').trim()
     if (!s || busy) return
-    setBusy(true); setText(''); setMenu(false)
+    setBusy(true); setText(''); setMenu(false); sending.current = true
     setMsgs((m) => [...m, { who: 'retailer', text: s, voice: isVoice, at: new Date().toISOString() }, { who: 'bot', text: t.thinking, pending: true }])
     try {
       const r = await api.send(rid, s, isVoice)
+      seen.current = (await load()).length  // mark these replies as seen before speaking, so the poll never repeats them
       voice(r.replies.map((x) => x.speech || x.text).join(' '), r.replies[0]?.lang)
-      seen.current = (await load()).length
       onChange()
-    } catch (e) { setNote(e.message); load().catch(() => {}) } finally { setBusy(false) }
+    } catch (e) { setNote(e.message); load().catch(() => {}) } finally { setBusy(false); sending.current = false }
   }
 
   const mic = useHoldToTalk({ rid, lang, serverSpeech: status?.speech_server, onText: (s) => send(s, true), onNote: setNote })
